@@ -300,6 +300,7 @@ def projects_viralize_photo(project_id: str, payload: ViralizePhotoRequest) -> V
     if directory not in source_path.parents or not source_path.is_file():
         raise HTTPException(status_code=404, detail="Source photo file not found")
 
+    result: ViralizePhotoResponse | None = None
     try:
         result = run_photo_viralize(
             project_id=project_id,
@@ -314,8 +315,16 @@ def projects_viralize_photo(project_id: str, payload: ViralizePhotoRequest) -> V
         update_project(project_id, ProjectUpdate(edit_state=result.edit_state))
         return result
     except APIError as exc:
+        if result is not None:
+            relative_output = Path(str(result.edit_state.get("output_path", "")))
+            if not relative_output.is_absolute() and ".." not in relative_output.parts:
+                (directory / relative_output).unlink(missing_ok=True)
         raise HTTPException(status_code=502, detail="Creative agent request failed. Check API access and the configured agent model.") from exc
     except (ValueError, RuntimeError, OSError) as exc:
+        if result is not None:
+            relative_output = Path(str(result.edit_state.get("output_path", "")))
+            if not relative_output.is_absolute() and ".." not in relative_output.parts:
+                (directory / relative_output).unlink(missing_ok=True)
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
 
