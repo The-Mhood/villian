@@ -23,7 +23,11 @@ export default function Home() {
   const [analyzingReferenceId, setAnalyzingReferenceId] = useState<string | null>(null);
   const [remoteVisionConfigured, setRemoteVisionConfigured] = useState(false);
   const [remoteAiConsent, setRemoteAiConsent] = useState(false);
-  const [selectedBlueprintAssetId, setSelectedBlueprintAssetId] = useState<string | null>(null);\n  const [selectedPhotoSourceId, setSelectedPhotoSourceId] = useState<string | null>(null);\n  const [selectedPhotoReferenceId, setSelectedPhotoReferenceId] = useState<string | null>(null);\n  const [viralizeRemoteConsent, setViralizeRemoteConsent] = useState(false);\n  const [viralizeResult, setViralizeResult] = useState<PhotoViralizeResult | null>(null);
+  const [selectedBlueprintAssetId, setSelectedBlueprintAssetId] = useState<string | null>(null);
+  const [selectedPhotoSourceId, setSelectedPhotoSourceId] = useState<string | null>(null);
+  const [selectedPhotoReferenceId, setSelectedPhotoReferenceId] = useState<string | null>(null);
+  const [viralizeRemoteConsent, setViralizeRemoteConsent] = useState(false);
+  const [viralizeResult, setViralizeResult] = useState<PhotoViralizeResult | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
@@ -130,7 +134,20 @@ export default function Home() {
     finally { setBusy(false); }
   };
 
-  const viralizePhoto = async () => {\n    if (!project || !selectedPhotoSource || !selectedPhotoReference) return;\n    setBusy(true); setError(''); setViralizeResult(null);\n    try {\n      const result = await localProjects.viralizePhoto(project.id, selectedPhotoSource.id, selectedPhotoReference.id, viralizeRemoteConsent);\n      const refreshed = await localProjects.get(project.id);\n      setProject(refreshed);\n      setProjects((rows) => rows.map((row) => row.id === refreshed.id ? refreshed : row));\n      setViralizeResult(result);\n    } catch (cause) { setError(cause instanceof Error ? cause.message : 'VIRALIZE photo processing failed'); }\n    finally { setBusy(false); setViralizeRemoteConsent(false); }\n  };\n\n  const analyzeReference = async (assetId: string) => {
+  const viralizePhoto = async () => {
+    if (!project || !selectedPhotoSource || !selectedPhotoReference) return;
+    setBusy(true); setError(''); setViralizeResult(null);
+    try {
+      const result = await localProjects.viralizePhoto(project.id, selectedPhotoSource.id, selectedPhotoReference.id, viralizeRemoteConsent);
+      const refreshed = await localProjects.get(project.id);
+      setProject(refreshed);
+      setProjects((rows) => rows.map((row) => row.id === refreshed.id ? refreshed : row));
+      setViralizeResult(result);
+    } catch (cause) { setError(cause instanceof Error ? cause.message : 'VIRALIZE photo processing failed'); }
+    finally { setBusy(false); setViralizeRemoteConsent(false); }
+  };
+
+  const analyzeReference = async (assetId: string) => {
     if (!project) return;
     setSelectedBlueprintAssetId(assetId);
     setAnalyzingReferenceId(assetId); setError('');
