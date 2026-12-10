@@ -81,6 +81,121 @@ class AnalyzeReferenceRequest(BaseModel):
 
 
 
+
+class PlannedVideoOperation(BaseModel):
+    model_config = {"extra": "forbid"}
+    operation: Literal["trim", "crop", "resize", "exposure", "contrast", "saturation", "sharpness", "set_fps", "audio_volume", "audio_fade"]
+    start_seconds: float | None = Field(default=None, ge=0)
+    end_seconds: float | None = Field(default=None, gt=0)
+    left: float | None = Field(default=None, ge=0, le=1)
+    top: float | None = Field(default=None, ge=0, le=1)
+    right: float | None = Field(default=None, ge=0, le=1)
+    bottom: float | None = Field(default=None, ge=0, le=1)
+    width: int | None = Field(default=None, ge=2, le=8192)
+    height: int | None = Field(default=None, ge=2, le=8192)
+    stops: float | None = Field(default=None, ge=-1, le=1)
+    factor: float | None = Field(default=None, ge=0.5, le=1.6)
+    fps: float | None = Field(default=None, ge=15, le=60)
+    volume_factor: float | None = Field(default=None, ge=0, le=2)
+    fade_in_seconds: float | None = Field(default=None, ge=0, le=5)
+    fade_out_seconds: float | None = Field(default=None, ge=0, le=5)
+    rationale: str = Field(min_length=1, max_length=500)
+    confidence: Confidence = Confidence.MEDIUM
+
+    @model_validator(mode="after")
+    def require_video_operation_parameters(self) -> "PlannedVideoOperation":
+        field_map = {
+            "trim": {"start_seconds", "end_seconds"},
+            "crop": {"left", "top", "right", "bottom"},
+            "resize": {"width", "height"},
+            "exposure": {"stops"},
+            "contrast": {"factor"},
+            "saturation": {"factor"},
+            "sharpness": {"factor"},
+            "set_fps": {"fps"},
+            "audio_volume": {"volume_factor"},
+            "audio_fade": {"fade_in_seconds", "fade_out_seconds"},
+        }
+        parameter_fields = set().union(*field_map.values())
+        provided = {name for name in parameter_fields if getattr(self, name) is not None}
+        expected = field_map[self.operation]
+        if self.operation == "audio_fade":
+            if not provided or not any((self.fade_in_seconds or 0) > 0 or (self.fade_out_seconds or 0) > 0 for _ in [0]):
+                raise ValueError("Audio fade requires a positive fade-in or fade-out duration")
+        elif provided != expected:
+            raise ValueError(f"{self.operation} operation must provide only {sorted(expected)}")
+        if self.operation == "trim" and self.end_seconds <= self.start_seconds:
+            raise ValueError("Trim end must be after trim start")
+        if self.operation == "crop" and not (self.left < self.right and self.top < self.bottom):
+            raise ValueError("Crop bounds must be normalized and ordered")
+        if self.operation == "crop" and (self.right - self.left) * (self.bottom - self.top) < 0.1:
+            raise ValueError("Crop may not remove more than 90% of the source area")
+        return self
+
+    @property
+    def parameters(self) -> dict[str, float]:
+        field_map = {
+            "trim": ("start_seconds", "end_seconds"),
+            "crop": ("left", "top", "right", "bottom"),
+            "resize": ("width", "height"),
+            "exposure": ("stops",),
+            "contrast": ("factor",),
+            "saturation": ("factor",),
+            "sharpness": ("factor",),
+            "set_fps": ("fps",),
+            "audio_volume": ("volume_factor",),
+            "audio_fade": tuple(name for name in ("fade_in_seconds", "fade_out_seconds") if getattr(self, name) is not None),
+        }
+        return {name: float(getattr(self, name)) for name in field_map[self.operation]}
+
+
+class VideoEditPlan(BaseModel):
+    model_config = {"extra": "forbid"}
+    summary: str = Field(min_length=1, max_length=1000)
+    operations: list[PlannedVideoOperation] = Field(max_length=12)
+    confidence: Confidence = Confidence.MEDIUM
+    limitations: list[str] = Field(default_factory=list, max_length=20)
+    provider: Literal["local-planner", "openai-agent"] = "local-planner"
+
+
+class VideoQualityReview(BaseModel):
+    model_config = {"extra": "forbid"}
+    passed: bool
+    visual_consistency_score: float = Field(ge=0, le=1)
+    plan_adherence_score: float = Field(ge=0, le=1)
+    motion_consistency: bool | None = None
+    audio_preserved: bool | None = None
+    artifact_flags: list[str] = Field(default_factory=list, max_length=20)
+    summary: str = Field(min_length=1, max_length=1000)
+    revision_instructions: str | None = Field(default=None, max_length=1500)
+
+    @model_validator(mode="after")
+    def enforce_video_quality_thresholds(self) -> "VideoQualityReview":
+        if self.passed and (self.visual_consistency_score < 0.75 or self.plan_adherence_score < 0.75 or self.motion_consistency is False):
+            raise ValueError("A passing video review requires visual consistency and plan adherence >= 0.75")
+        return self
+
+
+class ViralizeVideoRequest(BaseModel):
+    source_asset_id: str = Field(pattern=r"^[0-9a-f]{32}$")
+    reference_asset_id: str = Field(pattern=r"^[0-9a-f]{32}$")
+    remote_ai_consent: bool = False
+
+
+class ViralizeVideoResponse(BaseModel):
+    status: Literal["ready", "failed"]
+    run_id: str
+    source_asset_id: str
+    reference_asset_id: str
+    snapshot_id: str
+    output_url: str
+    plan: VideoEditPlan
+    edit_state: dict[str, object]
+    quality_review: VideoQualityReview | None = None
+    quality_checks: dict[str, bool | float | str]
+    message: str
+
+
 class ViralizePhotoRequest(BaseModel):
     source_asset_id: str = Field(pattern=r"^[0-9a-f]{32}$")
     reference_asset_id: str = Field(pattern=r"^[0-9a-f]{32}$")
