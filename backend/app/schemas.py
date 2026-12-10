@@ -265,6 +265,11 @@ class VideoEditPlan(BaseModel):
             for operation in self.operations:
                 if operation.operation == "audio_fade" and any(value is not None and value > effective_duration for value in (operation.fade_in_seconds, operation.fade_out_seconds)):
                     raise ValueError("Audio fade duration cannot exceed the planned trimmed video duration")
+        indices = [shot.reference_shot_index for shot in self.shot_coverage]
+        if len(indices) != len(set(indices)):
+            raise ValueError("Reference shot coverage indices must be unique")
+        if indices != sorted(indices):
+            raise ValueError("Reference shot coverage must preserve reference sequence order")
         return self
 
 

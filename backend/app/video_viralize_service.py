@@ -44,6 +44,36 @@ def _quality_checks_from_review(review: VideoQualityReview, revision_attempts: i
     return checks
 
 
+def reconcile_shot_coverage(plan: VideoEditPlan, reference_blueprint: VideoBlueprint, source_duration_seconds: float | None) -> VideoEditPlan:
+    """Align planner coverage to reference shots, replacing missing/invalid matches with uncertainty."""
+    if not reference_blueprint.shot_sequence:
+        plan.shot_coverage = []
+        return plan
+
+    by_index = {shot.reference_shot_index: shot for shot in plan.shot_coverage}
+    reconciled = []
+    for reference_shot in reference_blueprint.shot_sequence:
+        candidate = by_index.get(reference_shot.shot_index)
+        if candidate is None or abs(candidate.reference_time_seconds - reference_shot.sample_time_seconds) > 0.02:
+            reconciled.append({
+                "reference_shot_index": reference_shot.shot_index,
+                "reference_time_seconds": reference_shot.sample_time_seconds,
+                "coverage": "uncertain",
+                "suggested_source_time_seconds": None,
+                "rationale": "Planner coverage was missing or its timestamp did not align with the reference; source matching remains unverified.",
+            })
+            continue
+        suggested_time = candidate.suggested_source_time_seconds
+        if suggested_time is not None and source_duration_seconds is not None and suggested_time > source_duration_seconds:
+            candidate.coverage = "uncertain"
+            candidate.suggested_source_time_seconds = None
+            candidate.rationale = "Suggested source timestamp falls outside the source duration; matching remains unverified."
+        candidate.reference_time_seconds = reference_shot.sample_time_seconds
+        reconciled.append(candidate)
+    plan.shot_coverage = reconciled
+    return plan
+
+
 def run_video_viralize(
     project_id: str,
     project_directory: Path,
@@ -58,6 +88,7 @@ def run_video_viralize(
     snapshot_id = uuid4().hex
     source_profile = probe_video(source_path)
     plan = plan_video_edit(source_path, reference_blueprint, remote_ai_consent)
+    plan = reconcile_shot_coverage(plan, reference_blueprint, source_profile.get('duration_seconds'))
     if len(plan.operations) > 12:
         raise ValueError("Creative video plan exceeded the maximum operation count")
     for operation in plan.operations:

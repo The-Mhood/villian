@@ -4,7 +4,8 @@ import shutil
 from fastapi.testclient import TestClient
 
 from app.main import app
-from app.schemas import Confidence, PlannedVideoOperation, VideoBlueprint, VideoEditPlan, VideoQualityReview, SourceReferenceCompatibility
+from app.schemas import Confidence, PlannedVideoOperation, VideoBlueprint, VideoEditPlan, VideoQualityReview, SourceReferenceCompatibility, VideoReferenceShot
+from app.video_viralize_service import reconcile_shot_coverage
 
 
 PROFILE = {
@@ -139,3 +140,58 @@ def test_video_agent_quality_loop_requests_one_targeted_revision(tmp_path, monke
     assert result["quality_checks"]["ai_revision_attempts"] == 1
     assert len(planner_feedback) == 2
     assert planner_feedback[1] is not None
+
+
+def test_reconcile_shot_coverage_fills_missing_and_rejects_out_of_range_source_time():
+    reference = VideoBlueprint(
+        shot_sequence=[
+            VideoReferenceShot(shot_index=1, sample_time_seconds=1.25, confidence=Confidence.HIGH),
+            VideoReferenceShot(shot_index=2, sample_time_seconds=3.5, confidence=Confidence.HIGH),
+        ]
+    )
+    plan = VideoEditPlan(
+        summary="Shot coverage report",
+        operations=[],
+        provider="openai-agent",
+        shot_coverage=[
+            {
+                "reference_shot_index": 1,
+                "reference_time_seconds": 1.25,
+                "coverage": "source_match_possible",
+                "suggested_source_time_seconds": 7.0,
+                "rationale": "Potential match",
+            }
+        ],
+    )
+    reconciled = reconcile_shot_coverage(plan, reference, source_duration_seconds=4.0)
+    assert len(reconciled.shot_coverage) == 2
+    assert reconciled.shot_coverage[0].coverage == "uncertain"
+    assert reconciled.shot_coverage[0].suggested_source_time_seconds is None
+    assert reconciled.shot_coverage[1].reference_shot_index == 2
+    assert reconciled.shot_coverage[1].coverage == "uncertain"
+    assert "missing" in reconciled.shot_coverage[1].rationale
+
+
+def test_reconcile_shot_coverage_corrects_timestamp_mismatch_to_uncertain():
+    reference = VideoBlueprint(
+        shot_sequence=[VideoReferenceShot(shot_index=1, sample_time_seconds=2.0)]
+    )
+    plan = VideoEditPlan(
+        summary="Shot coverage report",
+        operations=[],
+        provider="openai-agent",
+        shot_coverage=[
+            {
+                "reference_shot_index": 1,
+                "reference_time_seconds": 2.8,
+                "coverage": "adaptation_needed",
+                "suggested_source_time_seconds": 1.0,
+                "rationale": "Potential match",
+            }
+        ],
+    )
+    reconciled = reconcile_shot_coverage(plan, reference, source_duration_seconds=4.0)
+    shot = reconciled.shot_coverage[0]
+    assert shot.reference_time_seconds == 2.0
+    assert shot.coverage == "uncertain"
+    assert shot.suggested_source_time_seconds is None
