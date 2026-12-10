@@ -123,3 +123,30 @@ def test_manual_video_endpoint_uses_stable_base_and_recovery_snapshot(tmp_path, 
     restored = client.post(f"/api/projects/{project['id']}/snapshots/{result.json()['snapshot_id']}/restore")
     assert restored.status_code == 200
     assert restored.json()["edit_state"] == seeded_state
+
+
+
+def test_video_asset_profile_uses_current_stable_edit_base(tmp_path, monkeypatch):
+    monkeypatch.setenv("VILLIAN_HOME", str(tmp_path / "projects"))
+    probed_paths = []
+    monkeypatch.setattr("app.main.probe_video", lambda path: (probed_paths.append(path) or dict(VIDEO_PROFILE, duration_seconds=2.75)))
+    client = TestClient(app)
+    project = client.post("/api/projects", json={"title": "Video profile"}).json()
+    upload = client.post(
+        f"/api/projects/{project['id']}/assets",
+        data={"media_kind": "video", "category": "media"},
+        files={"file": ("source.mp4", b"source bytes", "video/mp4")},
+    )
+    source_id = upload.json()["assets"][0]["id"]
+    project_dir = tmp_path / "projects" / project["id"]
+    base_path = project_dir / "renders" / "current.mp4"
+    base_path.parent.mkdir(parents=True, exist_ok=True)
+    base_path.write_bytes(b"current edited base")
+    state = {"mode": "viralize", "source_asset_id": source_id, "output_path": "renders/current.mp4", "run_id": "current"}
+    seeded = client.put(f"/api/projects/{project['id']}", json={"edit_state": state})
+    assert seeded.status_code == 200
+
+    response = client.get(f"/api/projects/{project['id']}/assets/{source_id}/profile")
+    assert response.status_code == 200, response.text
+    assert response.json()["profile"]["duration_seconds"] == 2.75
+    assert probed_paths[0] == base_path
