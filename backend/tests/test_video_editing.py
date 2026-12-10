@@ -163,7 +163,7 @@ def test_video_quality_review_downgrades_inconsistent_pass():
         visual_consistency_score=0.9,
         plan_adherence_score=0.9,
         motion_consistency=False,
-        audio_preserved=True,
+        audio_stream_retained=True,
         summary="Motion consistency was not preserved.",
     )
     assert review.passed is False
