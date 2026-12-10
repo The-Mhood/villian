@@ -53,6 +53,8 @@ def test_photo_viralize_runs_saves_snapshot_and_serves_output(tmp_path, monkeypa
     result = response.json()
     assert result["status"] == "ready"
     assert result["plan"]["provider"] == "local-planner"
+    assert result["plan"]["operations"]
+    assert all("parameters" not in operation for operation in result["plan"]["operations"])
     assert result["quality_checks"]["output_decodes"] is True
     assert result["quality_checks"]["source_original_preserved"] is True
 
