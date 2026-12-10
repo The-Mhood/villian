@@ -62,6 +62,7 @@ export const localProjects = {
   },
   analyzeReference: (projectId: string, assetId: string, remoteAiConsent = false) => request<{ status: string; media_kind: 'video' | 'photo'; blueprint: Record<string, unknown> | null; message: string; provider?: string }>(`/api/projects/${encodeURIComponent(projectId)}/references/${encodeURIComponent(assetId)}/analyze`, { method: 'POST', body: JSON.stringify({ remote_ai_consent: remoteAiConsent }) }),
   viralizePhoto: (projectId: string, sourceAssetId: string, referenceAssetId: string, remoteAiConsent = false) => request<PhotoViralizeResult>(`/api/projects/${encodeURIComponent(projectId)}/viralize/photo`, { method: 'POST', body: JSON.stringify({ source_asset_id: sourceAssetId, reference_asset_id: referenceAssetId, remote_ai_consent: remoteAiConsent }) }),
-  renderUrl: (projectId: string, renderId: string) => `${API_BASE}/api/projects/${encodeURIComponent(projectId)}/renders/${encodeURIComponent(renderId)}`,\n  restoreSnapshot: (projectId: string, snapshotId: string) => request<LocalProject>(`/api/projects/${encodeURIComponent(projectId)}/snapshots/${encodeURIComponent(snapshotId)}/restore`, { method: 'POST' }),
+  renderUrl: (projectId: string, renderId: string) => `${API_BASE}/api/projects/${encodeURIComponent(projectId)}/renders/${encodeURIComponent(renderId)}`,
+  restoreSnapshot: (projectId: string, snapshotId: string) => request<LocalProject>(`/api/projects/${encodeURIComponent(projectId)}/snapshots/${encodeURIComponent(snapshotId)}/restore`, { method: 'POST' }),
   assetUrl: (projectId: string, assetId: string) => `${API_BASE}/api/projects/${encodeURIComponent(projectId)}/assets/${encodeURIComponent(assetId)}`,
 };
