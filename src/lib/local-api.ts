@@ -1,3 +1,18 @@
+export type VideoGenerationCapabilities = {
+  provider_id: string;
+  display_name: string;
+  configured: boolean;
+  supports_text_to_video: boolean;
+  supports_image_to_video: boolean;
+  supports_video_to_video: boolean;
+  supports_reference_guidance: boolean;
+  supports_character_consistency: boolean;
+  supports_camera_controls: boolean;
+  supports_audio_generation: boolean;
+  supports_async_jobs: boolean;
+  notes: string[];
+};
+
 export type ReferenceRequirement = {
   key: string;
   tier: 'recommended' | 'helpful' | 'essential';
@@ -119,6 +134,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 }
 export const localProjects = {
   capabilities: () => request<{ remote_vision_configured: boolean; remote_vision_requires_consent: boolean }>('/api/capabilities'),
+  videoGenerationCapabilities: () => request<VideoGenerationCapabilities>('/api/video-generation/capabilities'),
   list: () => request<LocalProject[]>('/api/projects'),
   create: (title: string) => request<LocalProject>('/api/projects', { method: 'POST', body: JSON.stringify({ title }) }),
   get: (id: string) => request<LocalProject>(`/api/projects/${encodeURIComponent(id)}`),
