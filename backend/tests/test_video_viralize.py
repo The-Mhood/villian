@@ -1,0 +1,136 @@
+from pathlib import Path
+import shutil
+
+from fastapi.testclient import TestClient
+
+from app.main import app
+from app.schemas import Confidence, PlannedVideoOperation, VideoBlueprint, VideoEditPlan, VideoQualityReview
+
+
+PROFILE = {
+    "width": 1280,
+    "height": 720,
+    "aspect_ratio": "16:9",
+    "fps": 30.0,
+    "duration_seconds": 4.0,
+    "audio_present": True,
+    "audio_codec": "aac",
+    "video_codec": "h264",
+}
+
+
+def prepare_video_project(client: TestClient, title: str):
+    project = client.post("/api/projects", json={"title": title}).json()
+    source_upload = client.post(
+        f"/api/projects/{project['id']}/assets",
+        data={"media_kind": "video", "category": "media"},
+        files={"file": ("source.mp4", b"source video bytes", "video/mp4")},
+    )
+    reference_upload = client.post(
+        f"/api/projects/{project['id']}/assets",
+        data={"media_kind": "video", "category": "reference"},
+        files={"file": ("reference.mp4", b"reference video bytes", "video/mp4")},
+    )
+    source_id = source_upload.json()["assets"][0]["id"]
+    reference_id = next(asset["id"] for asset in reference_upload.json()["assets"] if asset["category"] == "reference")
+    return project, source_id, reference_id
+
+
+def fake_apply_video(source_path: Path, output_path: Path, plan: VideoEditPlan):
+    shutil.copyfile(source_path, output_path)
+    return {
+        "output_decodes": True,
+        "source_original_preserved": True,
+        "output_resolution": "1280x720",
+        "output_duration_seconds": 2.0,
+        "output_frame_rate_fps": 30.0,
+        "output_audio_present": True,
+        "output_file_bytes": output_path.stat().st_size,
+    }
+
+
+def test_video_viralize_endpoint_persists_render_and_restorable_snapshot(tmp_path, monkeypatch):
+    monkeypatch.setenv("VILLIAN_HOME", str(tmp_path / "projects"))
+    reference_blueprint = VideoBlueprint(aspect_ratio="16:9", source_frame_rate_fps=30.0, target_duration_seconds=2.0, confidence=Confidence.MEDIUM)
+    monkeypatch.setattr("app.main.analyze_reference", lambda path, kind: reference_blueprint)
+    monkeypatch.setattr("app.video_viralize_service.probe_video", lambda path: dict(PROFILE))
+    monkeypatch.setattr(
+        "app.video_viralize_service.plan_video_edit",
+        lambda *args, **kwargs: VideoEditPlan(
+            summary="Trim to the reference duration.",
+            operations=[PlannedVideoOperation(operation="trim", start_seconds=0.0, end_seconds=2.0, rationale="Match duration.")],
+            provider="local-planner",
+        ),
+    )
+    monkeypatch.setattr("app.video_viralize_service.apply_video_plan", fake_apply_video)
+
+    client = TestClient(app)
+    project, source_id, reference_id = prepare_video_project(client, "Video VIRALIZE")
+    seeded = client.put(f"/api/projects/{project['id']}", json={"edit_state": {"previous": "manual"}})
+    assert seeded.status_code == 200
+    analyzed = client.post(f"/api/projects/{project['id']}/references/{reference_id}/analyze")
+    assert analyzed.status_code == 200, analyzed.text
+
+    response = client.post(
+        f"/api/projects/{project['id']}/viralize/video",
+        json={"source_asset_id": source_id, "reference_asset_id": reference_id, "remote_ai_consent": False},
+    )
+    assert response.status_code == 200, response.text
+    result = response.json()
+    assert result["status"] == "ready"
+    assert result["plan"]["provider"] == "local-planner"
+    assert result["quality_checks"]["output_decodes"] is True
+    assert result["quality_checks"]["source_original_preserved"] is True
+
+    persisted = client.get(f"/api/projects/{project['id']}").json()
+    assert persisted["edit_state"]["mode"] == "viralize"
+    snapshot_path = tmp_path / "projects" / project["id"] / "snapshots" / f"{result['snapshot_id']}.json"
+    assert snapshot_path.is_file()
+    render = client.get(f"/api/projects/{project['id']}/renders/{result['run_id']}")
+    assert render.status_code == 200
+    assert render.content == b"source video bytes"
+
+    restored = client.post(f"/api/projects/{project['id']}/snapshots/{result['snapshot_id']}/restore")
+    assert restored.status_code == 200
+    assert restored.json()["edit_state"] == {"previous": "manual"}
+
+
+def test_video_agent_quality_loop_requests_one_targeted_revision(tmp_path, monkeypatch):
+    monkeypatch.setenv("VILLIAN_HOME", str(tmp_path / "projects"))
+    reference_blueprint = VideoBlueprint(aspect_ratio="16:9", target_duration_seconds=2.0, confidence=Confidence.MEDIUM)
+    monkeypatch.setattr("app.main.analyze_reference", lambda path, kind: reference_blueprint)
+    monkeypatch.setattr("app.video_viralize_service.probe_video", lambda path: dict(PROFILE))
+    planner_feedback = []
+
+    def fake_plan(source_path, reference, remote_ai_consent, revision_feedback=None, previous_plan=None):
+        planner_feedback.append(revision_feedback)
+        return VideoEditPlan(
+            summary="Conservative AI-directed video trim.",
+            operations=[PlannedVideoOperation(operation="trim", start_seconds=0.0, end_seconds=2.0, rationale="Match reference duration.")],
+            provider="openai-agent",
+        )
+
+    reviews = iter([
+        VideoQualityReview(passed=False, visual_consistency_score=0.6, plan_adherence_score=0.6, motion_consistency=False, audio_preserved=True, artifact_flags=["Cut feels abrupt."], summary="The trim creates an abrupt cut.", revision_instructions="Adjust the trim slightly to avoid the abrupt cut."),
+        VideoQualityReview(passed=True, visual_consistency_score=0.9, plan_adherence_score=0.9, motion_consistency=True, audio_preserved=True, summary="The revised cut is coherent and follows the plan."),
+    ])
+    monkeypatch.setattr("app.video_viralize_service.plan_video_edit", fake_plan)
+    monkeypatch.setattr("app.video_viralize_service.review_video_quality", lambda *args: next(reviews))
+    monkeypatch.setattr("app.video_viralize_service.apply_video_plan", fake_apply_video)
+
+    client = TestClient(app)
+    project, source_id, reference_id = prepare_video_project(client, "Video QC revision")
+    analyzed = client.post(f"/api/projects/{project['id']}/references/{reference_id}/analyze")
+    assert analyzed.status_code == 200, analyzed.text
+
+    response = client.post(
+        f"/api/projects/{project['id']}/viralize/video",
+        json={"source_asset_id": source_id, "reference_asset_id": reference_id, "remote_ai_consent": True},
+    )
+    assert response.status_code == 200, response.text
+    result = response.json()
+    assert result["plan"]["provider"] == "openai-agent"
+    assert result["quality_review"]["passed"] is True
+    assert result["quality_checks"]["ai_revision_attempts"] == 1
+    assert len(planner_feedback) == 2
+    assert planner_feedback[1] is not None
