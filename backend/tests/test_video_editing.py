@@ -139,3 +139,16 @@ def test_video_plan_schema_uses_strict_typed_operations():
     assert operation_schema["additionalProperties"] is False
     assert "parameters" not in properties
     assert properties["operation"]["enum"] == ["trim", "crop", "resize", "exposure", "contrast", "saturation", "sharpness", "set_fps", "audio_volume", "audio_fade"]
+
+
+
+def test_video_plan_bounds_audio_fade_to_trimmed_duration():
+    with pytest.raises(ValueError, match="planned trimmed video duration"):
+        VideoEditPlan(
+            summary="Invalid fade exceeds output duration",
+            operations=[
+                PlannedVideoOperation(operation="trim", start_seconds=0, end_seconds=2, rationale="Short output."),
+                PlannedVideoOperation(operation="audio_fade", fade_out_seconds=3, rationale="Fade exceeds output."),
+            ],
+            provider="local-planner",
+        )
