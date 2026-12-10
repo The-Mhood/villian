@@ -68,6 +68,28 @@ class ReferenceCreate(BaseModel):
     url: HttpUrl | None = None
     imported_path: str | None = None
 
+class ReferenceRequirement(BaseModel):
+    key: str
+    tier: Literal["recommended", "helpful", "essential"]
+    title: str
+    expectation: str
+    rationale: str
+    source_status: str = "unknown"
+    villian_can: list[str] = Field(default_factory=list)
+    user_may_need: list[str] = Field(default_factory=list)
+    confidence: Confidence = Confidence.LOW
+    source_observation: str | None = None
+
+
+class ReferenceRequirementsResponse(BaseModel):
+    status: Literal["guidance"]
+    title: str
+    decision: Literal["not_evaluated"] = "not_evaluated"
+    assist_first: bool = True
+    requirements: list[ReferenceRequirement]
+    notice: str
+
+
 class BlueprintResponse(BaseModel):
     status: Literal["pending", "ready", "unsupported", "failed"]
     media_kind: MediaKind
