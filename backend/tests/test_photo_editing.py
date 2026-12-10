@@ -42,10 +42,11 @@ def test_local_photo_plan_executes_and_preserves_original(tmp_path):
 
 
 def test_photo_operation_allowlist_rejects_unsafe_factor():
-    operation = PlannedPhotoOperation(
+    operation = PlannedPhotoOperation.model_construct(
         operation="contrast",
-        parameters={"factor": 3.0},
+        factor=3.0,
         rationale="test deliberately out of bounds",
+        confidence=Confidence.MEDIUM,
     )
     with pytest.raises(ValueError, match="factor between"):
         validate_operation(operation)
