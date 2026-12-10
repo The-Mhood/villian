@@ -5,7 +5,7 @@ import {
   Aperture, AudioLines, Clapperboard, FolderOpen, Image as ImageIcon, Layers3,
   Plus, Settings2, Sparkles, Upload, Video, WandSparkles, X, RefreshCw,
 } from 'lucide-react';
-import { localProjects, type LocalProject, type PhotoViralizeResult } from '@/lib/local-api';
+import { localProjects, type LocalProject, type PhotoViralizeResult, type VideoViralizeResult } from '@/lib/local-api';
 
 type Mode = 'video' | 'photo';
 const prettySize = (bytes: number) => bytes >= 1024 * 1024 * 1024
@@ -25,8 +25,12 @@ export default function Home() {
   const [selectedBlueprintAssetId, setSelectedBlueprintAssetId] = useState<string | null>(null);
   const [selectedPhotoSourceId, setSelectedPhotoSourceId] = useState<string | null>(null);
   const [selectedPhotoReferenceId, setSelectedPhotoReferenceId] = useState<string | null>(null);
+  const [selectedVideoSourceId, setSelectedVideoSourceId] = useState<string | null>(null);
+  const [selectedVideoReferenceId, setSelectedVideoReferenceId] = useState<string | null>(null);
   const [viralizeRemoteConsent, setViralizeRemoteConsent] = useState(false);
+  const [viralizeVideoRemoteConsent, setViralizeVideoRemoteConsent] = useState(false);
   const [viralizeResult, setViralizeResult] = useState<PhotoViralizeResult | null>(null);
+  const [viralizeVideoResult, setViralizeVideoResult] = useState<VideoViralizeResult | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
@@ -88,6 +92,10 @@ export default function Home() {
   const photoReferenceAssets = project ? project.assets.filter((asset) => asset.category === 'reference' && asset.media_kind === 'photo' && project.references.some((item) => item.asset_id === asset.id && item.status === 'ready')) : [];
   const selectedPhotoSource = photoSourceAssets.find((asset) => asset.id === selectedPhotoSourceId) ?? photoSourceAssets[0];
   const selectedPhotoReference = photoReferenceAssets.find((asset) => asset.id === selectedPhotoReferenceId) ?? photoReferenceAssets[0];
+  const videoSourceAssets = project?.assets.filter((asset) => asset.category === 'media' && asset.media_kind === 'video') ?? [];
+  const videoReferenceAssets = project ? project.assets.filter((asset) => asset.category === 'reference' && asset.media_kind === 'video' && project.references.some((item) => item.asset_id === asset.id && item.status === 'ready')) : [];
+  const selectedVideoSource = videoSourceAssets.find((asset) => asset.id === selectedVideoSourceId) ?? videoSourceAssets[0];
+  const selectedVideoReference = videoReferenceAssets.find((asset) => asset.id === selectedVideoReferenceId) ?? videoReferenceAssets[0];
 
   const createProject = async () => {
     setBusy(true); setError('');
@@ -147,6 +155,31 @@ export default function Home() {
       setViralizeResult(null);
     } catch (cause) { setError(cause instanceof Error ? cause.message : 'Snapshot restore failed'); }
     finally { setBusy(false); }
+  };
+
+  const restoreVideoViralizeSnapshot = async () => {
+    if (!project || !viralizeVideoResult) return;
+    setBusy(true); setError('');
+    try {
+      const restored = await localProjects.restoreSnapshot(project.id, viralizeVideoResult.snapshot_id);
+      setProject(restored);
+      setProjects((rows) => rows.map((row) => row.id === restored.id ? restored : row));
+      setViralizeVideoResult(null);
+    } catch (cause) { setError(cause instanceof Error ? cause.message : 'Video snapshot restore failed'); }
+    finally { setBusy(false); }
+  };
+
+  const viralizeVideo = async () => {
+    if (!project || !selectedVideoSource || !selectedVideoReference) return;
+    setBusy(true); setError(''); setViralizeVideoResult(null);
+    try {
+      const result = await localProjects.viralizeVideo(project.id, selectedVideoSource.id, selectedVideoReference.id, viralizeVideoRemoteConsent);
+      const refreshed = await localProjects.get(project.id);
+      setProject(refreshed);
+      setProjects((rows) => rows.map((row) => row.id === refreshed.id ? refreshed : row));
+      setViralizeVideoResult(result);
+    } catch (cause) { setError(cause instanceof Error ? cause.message : 'VIRALIZE video processing failed'); }
+    finally { setBusy(false); setViralizeVideoRemoteConsent(false); }
   };
 
   const viralizePhoto = async () => {
