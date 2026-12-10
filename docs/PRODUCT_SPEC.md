@@ -114,3 +114,19 @@ Low capture quality (resolution, noise, exposure, focus) is a quality-enhancemen
 - Keep thresholds configurable and explain them; avoid a single duration-ratio rule that rejects valid shorter edits or approves impossible longer ones.
 - Rejected preflight requests must not create render outputs or replace edit state. Preserve the user's current state.
 - Cover duration insufficiency, objective mismatch, indoor/outdoor mismatch, unknown metadata, limitation decisions, and generated-coverage/identity constraints with tests.
+
+
+## Reference requirements side panel and assist-first policy
+
+Immediately after reference analysis (whether the reference was imported as a file or provided by a URL and acquired through a supported path), the workspace presents a persistent side panel titled “What your video needs” (or equivalent). This panel translates the blueprint into understandable, practical source-video expectations before the user begins VIRALIZE. It is not a hidden validator shown only after failure.
+
+Requirements are advisory by default and should be permissive. Give ranges rather than exact matching where reasonable (e.g. a ~60-second reference might recommend roughly 50–60 seconds of source footage, adjusted for expected trims and pacing). Express requirements as tiers such as recommended, helpful, and essential. State why each item matters and what flexibility exists. Include relevant expectations for duration/usable footage, creative objective/content, environment, subject/action beats, and audio structure. Do not demand that users reproduce the reference's capture quality, camera, lighting, movement skill, or production polish; those are core areas VIRALIZE should help improve.
+
+Assist-first decision policy:
+- Prefer proceeding with limitations and an explicit explanation over rejection when the source can reasonably be adapted.
+- Do not reject solely for imperfect duration, indoor/outdoor mismatch, camera quality, framing, lighting, audio quality, or missing nonessential beats. Explore trimming, pacing adaptation, audio enhancement, reframing, grading, transitions, or consented generative coverage as applicable.
+- Reserve rejection for fundamental incompatibility where the intended outcome cannot responsibly be produced (e.g. source is extremely short relative to a reference requiring sustained distinct content, unrelated objective/subject with no meaningful adaptation, or essential scene/action cannot be supplied or generated with adequate confidence).
+- Requirements should be tolerant, configurable, and evidence-based. Explain unknowns and avoid false precision. Use “recommended” instead of “must” unless genuinely essential.
+- A user can inspect the side panel before VIRALIZE and see which properties Villian can create/enhance versus which need to exist in the source. Re-evaluate on selected source media and update the checklist accordingly.
+
+The compatibility result should communicate readiness as a helpful state (ready, ready with adaptations, or needs source footage) and include concrete options. “Needs source footage” is a soft stop only for essential missing content; provide actionable guidance rather than repeatedly rejecting. Users retain control over proceeding where feasible, with honest warnings about expected quality/continuity.
