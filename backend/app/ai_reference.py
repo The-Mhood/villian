@@ -59,7 +59,7 @@ def analyze_photo_with_vision(path: Path) -> PhotoBlueprint:
     return parsed
 
 
-def _sample_video_frames(path: Path, limit: int = 6) -> list[str]:
+def _sample_video_frames(path: Path, limit: int = 6) -> list[tuple[float, str]]:
     executable = shutil.which("ffmpeg")
     if not executable:
         raise RuntimeError("ffmpeg is required for AI video reference interpretation")
@@ -76,7 +76,7 @@ def _sample_video_frames(path: Path, limit: int = 6) -> list[str]:
             duration = 0.0
     times = [duration * (index + 1) / (limit + 1) for index in range(limit)] if duration else [0.5]
     import tempfile
-    data_urls: list[str] = []
+    data_urls: list[tuple[float, str]] = []
     with tempfile.TemporaryDirectory(prefix="villian-reference-frames-") as temp:
         folder = Path(temp)
         for index, timestamp in enumerate(times):
@@ -85,7 +85,7 @@ def _sample_video_frames(path: Path, limit: int = 6) -> list[str]:
             subprocess.run(command, capture_output=True, timeout=45, check=True)
             if target.is_file() and target.stat().st_size:
                 encoded = base64.b64encode(target.read_bytes()).decode("ascii")
-                data_urls.append(f"data:image/jpeg;base64,{encoded}")
+                data_urls.append((timestamp, f"data:image/jpeg;base64,{encoded}"))
     return data_urls
 
 def analyze_video_with_vision(path: Path) -> VideoBlueprint:
@@ -98,7 +98,10 @@ def analyze_video_with_vision(path: Path) -> VideoBlueprint:
         "distinct moments that appear in the sequence); subject_actions (visible subject actions); camera_angles (observable "
         "shot angles/scales such as eye-level, low/high angle, wide, medium, close-up, over-the-shoulder); camera_movements "
         "(only if discernible, e.g. static, pan, tilt, tracking, handheld); visual_realism_notes (observable continuity, "
-        "lighting/shadow, perspective, texture, and motion characteristics). "
+        "lighting/shadow, perspective, texture, and motion characteristics); shot_sequence (one structured observation per "
+        "sampled frame, with shot_index, sample_time_seconds copied from the timestamp label, shot_scale, camera_angle, "
+        "camera_movement, subject_action, scene_setting, lighting_character, composition_notes, continuity_notes, and "
+        "confidence). These timestamps mark sample observations, not exact cut boundaries. "
         "Use null for unsupported scalar values and empty lists for unsupported list fields. Do not invent events between "
         "sampled frames, claim exact camera/lens specs, or infer audio characteristics from silent frames. Explain uncertainty "
         "and sampling limitations. Do not recommend generic flashy effects. Use duration only when independently known."
@@ -107,7 +110,9 @@ def analyze_video_with_vision(path: Path) -> VideoBlueprint:
     if not frame_data_urls:
         raise RuntimeError("Could not extract sample frames from the video")
     content: list[dict[str, object]] = [{"type": "input_text", "text": prompt}]
-    content.extend({"type": "input_image", "image_url": frame, "detail": "high"} for frame in frame_data_urls)
+    for index, (timestamp, frame) in enumerate(frame_data_urls, start=1):
+        content.append({"type": "input_text", "text": f"Ordered sampled frame {index}; sample timestamp {timestamp:.3f} seconds."})
+        content.append({"type": "input_image", "image_url": frame, "detail": "high"})
     response = _client().responses.parse(
         model=os.getenv("VILLIAN_VISION_MODEL", "gpt-6.2-astra"),
         input=[{"role": "user", "content": content}],
