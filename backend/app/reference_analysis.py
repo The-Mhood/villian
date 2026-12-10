@@ -30,6 +30,7 @@ def analyze_photo(path: Path) -> PhotoBlueprint:
         orientation = "landscape" if ratio > 1.05 else "portrait" if ratio < 0.95 else "square"
         saturation = ImageStat.Stat(rgb.convert("HSV")).mean[1] / 255
         sharpness = ImageStat.Stat(rgb.convert("L").filter(ImageFilter.FIND_EDGES)).mean[0] / 255
+        mean_luminance = ImageStat.Stat(rgb.convert("L")).mean[0] / 255
         limitations = [
             "Subject, composition intent, lighting setup, focus point, and depth of field require AI visual interpretation; this local pass does not infer them.",
             "Focal length and shutter duration are reported only when present in EXIF metadata. Actual focal length is not equivalent focal length.",
@@ -39,9 +40,10 @@ def analyze_photo(path: Path) -> PhotoBlueprint:
             crop=f"source aspect ratio {width}:{height}",
             focal_length_mm=focal_mm,
             exposure_time_seconds=exposure_seconds,
-            contrast=round(contrast, 4),
-            saturation=round(saturation, 4),
-            sharpness=round(sharpness, 4),
+            measured_contrast=round(contrast, 4),
+            measured_saturation=round(saturation, 4),
+            measured_sharpness=round(sharpness, 4),
+            mean_luminance=round(mean_luminance, 4),
             confidence=Confidence.LOW,
             limitations=limitations,
         )
