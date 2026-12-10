@@ -90,13 +90,18 @@ def _sample_video_frames(path: Path, limit: int = 6) -> list[str]:
 
 def analyze_video_with_vision(path: Path) -> VideoBlueprint:
     prompt = (
-        "Act as a professional short-form video reference analyst. Inspect the provided ordered sampled frames "
-        "from one video. Infer a useful creative blueprint: framing, apparent lens look (estimate only), zoom, "
-        "focus/depth of field, lighting, exposure, color grade, sharpness, caption style, transitions, pacing, "
-        "cut density, and audio profile only when evidence supports it. Do not claim exact camera/lens specs or "
-        "audio characteristics from silent frames. Keep unsupported values null and explain limitations. "
-        "Do not recommend generic flashy effects or fabricate motion/audio that frames cannot show. "
-        "Use duration only when independently known; frame sequence can support broad editorial observations."
+        "Act as a professional short-form video reference analyst. Inspect the ordered sampled frames from one video. "
+        "Infer a detailed but evidence-bound creative blueprint. In addition to framing, apparent lens look (estimate only), "
+        "zoom, focus/depth of field, lighting, exposure, color grade, sharpness, caption style, transitions, pacing, and cut density, "
+        "describe: creative_objective (the apparent purpose/format such as product showcase, tutorial, talking-head, podcast, "
+        "music performance, or action sequence); scene_setting (indoor/outdoor and visible environment); content_beats (ordered "
+        "distinct moments that appear in the sequence); subject_actions (visible subject actions); camera_angles (observable "
+        "shot angles/scales such as eye-level, low/high angle, wide, medium, close-up, over-the-shoulder); camera_movements "
+        "(only if discernible, e.g. static, pan, tilt, tracking, handheld); visual_realism_notes (observable continuity, "
+        "lighting/shadow, perspective, texture, and motion characteristics). "
+        "Use null for unsupported scalar values and empty lists for unsupported list fields. Do not invent events between "
+        "sampled frames, claim exact camera/lens specs, or infer audio characteristics from silent frames. Explain uncertainty "
+        "and sampling limitations. Do not recommend generic flashy effects. Use duration only when independently known."
     )
     frame_data_urls = _sample_video_frames(path)
     if not frame_data_urls:
