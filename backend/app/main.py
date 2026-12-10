@@ -218,6 +218,10 @@ def projects_analyze_reference(project_id: str, asset_id: str, payload: AnalyzeR
             if media_kind == "photo":
                 blueprint.focal_length_mm = local_blueprint.focal_length_mm
                 blueprint.exposure_time_seconds = local_blueprint.exposure_time_seconds
+                blueprint.measured_contrast = local_blueprint.measured_contrast
+                blueprint.measured_saturation = local_blueprint.measured_saturation
+                blueprint.measured_sharpness = local_blueprint.measured_sharpness
+                blueprint.mean_luminance = local_blueprint.mean_luminance
                 blueprint.limitations.extend(item for item in local_blueprint.limitations if item not in blueprint.limitations)
             else:
                 blueprint.aspect_ratio = local_blueprint.aspect_ratio
