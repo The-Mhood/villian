@@ -247,5 +247,6 @@ def projects_analyze_reference(project_id: str, asset_id: str, payload: AnalyzeR
         status="ready",
         media_kind=MediaKind(media_kind),
         blueprint=blueprint,
+        provider=provider,
         message=("OpenAI vision interpretation completed; reference media was sent to the configured provider." if provider == "openai-vision" else "Local reference measurements completed. Remote vision was not used."),
     )
