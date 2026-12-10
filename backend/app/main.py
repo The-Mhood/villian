@@ -539,3 +539,54 @@ def projects_manual_video_edit(project_id: str, payload: ManualVideoEditRequest)
             if not output_relative.is_absolute() and ".." not in output_relative.parts:
                 (directory / output_relative).unlink(missing_ok=True)
         raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+
+@app.get("/api/projects/{project_id}/assets/{asset_id}/profile", response_model=AssetProfileResponse)
+def projects_asset_profile(project_id: str, asset_id: str) -> AssetProfileResponse:
+    try:
+        project = get_project(project_id)
+        directory = project_directory(project_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail="Invalid project id") from exc
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail="Project not found") from exc
+
+    asset = next(
+        (item for item in project.assets if item.get("id") == asset_id and item.get("category") == "media"),
+        None,
+    )
+    if asset is None:
+        raise HTTPException(status_code=404, detail="Source media asset not found")
+    relative = Path(str(asset.get("storage_path", "")))
+    if relative.is_absolute() or ".." in relative.parts:
+        raise HTTPException(status_code=400, detail="Invalid source asset path")
+
+    try:
+        base_path, _ = _resolve_base(directory, asset_id, relative.as_posix(), project.edit_state, str(asset.get("media_kind")))
+        if asset.get("media_kind") == "video":
+            profile = probe_video(base_path)
+        elif asset.get("media_kind") == "photo":
+            with Image.open(base_path) as image:
+                width, height = image.size
+                exif = image.getexif()
+                focal = exif.get(37386)
+                exposure = exif.get(33434)
+                profile = {
+                    "width": width,
+                    "height": height,
+                    "aspect_ratio": round(width / height, 5) if height else None,
+                    "orientation": "landscape" if width > height else "portrait" if height > width else "square",
+                    "mode": image.mode,
+                    "focal_length_mm": float(focal) if isinstance(focal, (int, float)) else None,
+                    "exposure_seconds": float(exposure) if isinstance(exposure, (int, float)) else None,
+                    **measure_photo(base_path),
+                }
+        else:
+            raise ValueError("Unsupported media kind")
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail="Profile base media file not found") from exc
+    except (ValueError, RuntimeError, OSError, subprocess.SubprocessError) as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+    return AssetProfileResponse(asset_id=asset_id, media_kind=MediaKind(str(asset.get("media_kind"))), profile=profile)
