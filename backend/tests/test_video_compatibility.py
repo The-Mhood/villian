@@ -46,3 +46,33 @@ def test_reference_semantics_are_distinguished_from_source_match_status():
     assert objective["status"] == "reference_observed_source_unassessed"
     assert "tutorial" in objective["detail"]
     assert "introduce topic" in beats["detail"]
+
+
+
+def test_high_confidence_fundamental_semantic_mismatch_soft_stops():
+    blueprint = VideoBlueprint(target_duration_seconds=60)
+    review = SourceReferenceCompatibility(
+        compatibility="fundamental_mismatch",
+        confidence="high",
+        creative_objective_match=False,
+        missing_essential_elements=["The source is unrelated to the reference's core objective"],
+        soft_stop_reason="Source is a landscape montage; reference is a detailed instructional demonstration.",
+        summary="The creative objectives are fundamentally unrelated.",
+    )
+    result = evaluate_video_compatibility(blueprint, {"duration_seconds": 60}, review)
+    assert result["decision"] == "soft_stop"
+    assert result["limitations"][-1]["key"] == "semantic_fundamental_mismatch"
+    assert "comparable creative objective" in result["limitations"][-1]["remedy"]
+
+
+def test_semantic_adaptation_review_does_not_soft_stop():
+    blueprint = VideoBlueprint(target_duration_seconds=60)
+    review = SourceReferenceCompatibility(
+        compatibility="adapt",
+        confidence="medium",
+        adaptation_recommendations=["Prioritize the available demonstration beats"],
+        summary="The format is similar but source coverage is incomplete.",
+    )
+    result = evaluate_video_compatibility(blueprint, {"duration_seconds": 58}, review)
+    assert result["decision"] == "adapt"
+    assert "Prioritize the available demonstration beats" in result["adaptation_actions"]
