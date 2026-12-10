@@ -168,6 +168,11 @@ def apply_photo_plan(source_path: Path, output_path: Path, plan: PhotoEditPlan) 
     save_options = {"quality": 95} if save_format == "JPEG" else {}
     image.save(output_path, format=save_format, **save_options)
 
+    return evaluate_photo_output(source_path, output_path)
+
+
+def evaluate_photo_output(source_path: Path, output_path: Path) -> dict[str, bool | float | str]:
+    original_hash = hashlib.sha256(source_path.read_bytes()).hexdigest()
     with Image.open(output_path) as rendered:
         rendered.load()
         output_width, output_height = rendered.size
