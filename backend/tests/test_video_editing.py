@@ -1,0 +1,98 @@
+from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
+
+from app.schemas import Confidence, PlannedVideoOperation, VideoBlueprint, VideoEditPlan
+from app.video_editing import apply_video_plan, build_local_video_plan, validate_video_operation
+
+
+PROFILE = {
+    "width": 1280,
+    "height": 720,
+    "aspect_ratio": "16:9",
+    "fps": 24.0,
+    "duration_seconds": 10.0,
+    "audio_present": True,
+    "audio_codec": "aac",
+    "video_codec": "h264",
+}
+
+
+def test_local_video_planner_uses_safe_duration_and_fps_metadata(monkeypatch, tmp_path):
+    source = tmp_path / "source.mp4"
+    source.write_bytes(b"fake video")
+    monkeypatch.setattr("app.video_editing.probe_video", lambda path: dict(PROFILE))
+    reference = VideoBlueprint(
+        aspect_ratio="16:9",
+        source_frame_rate_fps=30.0,
+        target_duration_seconds=7.0,
+        confidence=Confidence.MEDIUM,
+    )
+    plan = build_local_video_plan(source, reference)
+    assert plan.provider == "local-planner"
+    assert [operation.operation for operation in plan.operations] == ["trim", "set_fps"]
+    assert plan.operations[0].end_seconds == 7.0
+    assert plan.operations[1].fps == 30.0
+
+
+def test_ffmpeg_executor_builds_allowlisted_filters_and_checks_output(monkeypatch, tmp_path):
+    source = tmp_path / "source.mp4"
+    source.write_bytes(b"immutable source video bytes")
+    output = tmp_path / "render.mp4"
+    monkeypatch.setattr("app.video_editing.probe_video", lambda path: dict(PROFILE))
+    monkeypatch.setattr("app.video_editing.shutil.which", lambda name: "ffmpeg")
+    commands = []
+
+    def fake_run(command, **kwargs):
+        commands.append(command)
+        if command[-1] != "-":
+            Path(command[-1]).write_bytes(b"mock encoded video bytes")
+        return SimpleNamespace(stdout="", stderr="")
+
+    monkeypatch.setattr("app.video_editing.subprocess.run", fake_run)
+    plan = VideoEditPlan(
+        summary="Short conservative video match",
+        operations=[
+            PlannedVideoOperation(operation="trim", start_seconds=0.0, end_seconds=7.0, rationale="Match reference duration."),
+            PlannedVideoOperation(operation="exposure", stops=0.2, rationale="Small exposure adjustment."),
+            PlannedVideoOperation(operation="contrast", factor=1.1, rationale="Match contrast."),
+            PlannedVideoOperation(operation="audio_fade", fade_out_seconds=0.5, rationale="Soft audio ending."),
+        ],
+        provider="local-planner",
+    )
+    checks = apply_video_plan(source, output, plan)
+    assert output.is_file()
+    assert checks["output_decodes"] is True
+    assert checks["source_original_preserved"] is True
+    assert checks["output_resolution"] == "1280x720"
+    assert len(commands) == 2
+    render_command = commands[0]
+    assert "-vf" in render_command
+    video_filter = render_command[render_command.index("-vf") + 1]
+    assert "trim=start=0.000:end=7.000" in video_filter
+    assert "exposure=exposure=0.200" in video_filter
+    assert "eq=contrast=1.100" in video_filter
+    audio_filter = render_command[render_command.index("-af") + 1]
+    assert "afade=t=out" in audio_filter
+    assert not any(kwargs.get("shell") for kwargs in [{}])
+
+
+def test_video_operation_schema_rejects_odd_resize_and_empty_audio_fade():
+    with pytest.raises(ValueError, match="even"):
+        PlannedVideoOperation(operation="resize", width=641, height=360, rationale="Odd dimension.")
+    with pytest.raises(ValueError, match="positive fade"):
+        PlannedVideoOperation(operation="audio_fade", fade_in_seconds=0.0, fade_out_seconds=0.0, rationale="No-op fade.")
+
+
+def test_video_crop_validation_limits_removed_area():
+    operation = PlannedVideoOperation(
+        operation="crop",
+        left=0.0,
+        top=0.0,
+        right=0.5,
+        bottom=0.5,
+        rationale="Crop down to one quarter of the image.",
+    )
+    with pytest.raises(ValueError, match="90%"):
+        validate_video_operation(operation, PROFILE)
