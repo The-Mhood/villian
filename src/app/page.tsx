@@ -54,7 +54,9 @@ export default function Home() {
     let active = true;
     (async () => {
       try {
-        const capabilities = await localProjects.capabilities();\n        if (active) setRemoteVisionConfigured(capabilities.remote_vision_configured);\n        const rows = await localProjects.list();
+        const capabilities = await localProjects.capabilities();
+        if (active) setRemoteVisionConfigured(capabilities.remote_vision_configured);
+        const rows = await localProjects.list();
         if (!active) return;
         setProjects(rows);
         const selected = rows.length ? await localProjects.get(rows[0].id) : await localProjects.create('Untitled project');
@@ -136,7 +138,7 @@ export default function Home() {
       setProject(refreshed);
       setProjects((rows) => rows.map((row) => row.id === refreshed.id ? refreshed : row));
     } catch (cause) { setError(cause instanceof Error ? cause.message : 'Reference analysis failed'); }
-    finally { setAnalyzingReferenceId(null); }
+    finally { setAnalyzingReferenceId(null); setRemoteAiConsent(false); }
   };
 
   const renameProject = async () => {
@@ -198,7 +200,8 @@ export default function Home() {
           <section className="panel reference-panel"><div className="panel-heading"><div><span className="step">01</span><h2>Reference</h2></div><span className="tag">STYLE SOURCE</span></div><p className="panel-desc">Add a {mode==='video'?'viral video':'viral photo'} to extract its creative blueprint.</p>
             <div className="reference-drop"><div className="drop-icon"><Sparkles size={21}/></div><strong>Bring in your reference</strong><span>Paste a supported link or import a local file</span><div className="reference-input"><input value={referenceUrl} onChange={(e)=>setReferenceUrl(e.target.value)} placeholder="Paste reference URL…" disabled={busy}/><button title="Save reference link" onClick={()=>{void saveReferenceUrl();}} disabled={busy || !referenceUrl.trim()}><WandSparkles size={16}/></button></div>
               <label className="outline-button"><Upload size={15}/> Import reference<input type="file" accept={mode==='video'?'video/*':'image/*'} hidden onChange={(e)=>{void importFiles(e.target.files,'reference');e.currentTarget.value='';}} disabled={busy}/></label>
-              {remoteVisionConfigured && <label className="reference-saved"><input type="checkbox" checked={remoteAiConsent} onChange={(e)=>setRemoteAiConsent(e.target.checked)} /> I consent to sending this reference media (photo or sampled video frames) to OpenAI for AI visual analysis. This is optional; without consent, only local measurements run.</label>}\n              {(referenceAssets.length + (project?.references.filter((item) => item.media_kind === mode && !item.asset_id).length ?? 0)) > 0 && <div className="reference-saved">{referenceAssets.length + (project?.references.filter((item) => item.media_kind === mode && !item.asset_id).length ?? 0)} reference item(s) saved to this project</div>}
+              {remoteVisionConfigured && <label className="reference-saved"><input type="checkbox" checked={remoteAiConsent} onChange={(e)=>setRemoteAiConsent(e.target.checked)} /> I consent to sending this reference media (photo or sampled video frames) to OpenAI for AI visual analysis. This is optional; without consent, only local measurements run.</label>}
+              {(referenceAssets.length + (project?.references.filter((item) => item.media_kind === mode && !item.asset_id).length ?? 0)) > 0 && <div className="reference-saved">{referenceAssets.length + (project?.references.filter((item) => item.media_kind === mode && !item.asset_id).length ?? 0)} reference item(s) saved to this project</div>}
               {referenceAssets.map((asset) => { const saved = project?.references.find((item) => item.asset_id === asset.id && item.status === 'ready'); return <div className="asset-row" key={asset.id}><span className="asset-icon">{mode==='video'?<Video size={16}/>:<ImageIcon size={16}/>}</span><span className="asset-name">{asset.original_name}<small>{saved ? 'Blueprint analyzed and saved locally' : 'Local reference · analysis pending'}</small></span><button className="asset-open" onClick={() => { void analyzeReference(asset.id); }} disabled={busy || analyzingReferenceId !== null || (remoteVisionConfigured && !remoteAiConsent)}>{analyzingReferenceId === asset.id ? 'Analyzing…' : saved ? 'Re-analyze' : 'Analyze'}</button></div>; })}
             </div><div className="panel-foot"><span className="dot-lime"/> Blueprint covers composition, lens look, focus, lighting, color, quality{mode==='video'?', pacing, cuts and audio':''}.</div>
           </section>
