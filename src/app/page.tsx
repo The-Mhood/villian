@@ -5,7 +5,7 @@ import {
   Aperture, AudioLines, Clapperboard, FolderOpen, Image as ImageIcon, Layers3,
   Plus, Settings2, Sparkles, Upload, Video, WandSparkles, X, RefreshCw,
 } from 'lucide-react';
-import { localProjects, type LocalProject, type PhotoViralizeResult, type VideoViralizeResult, type ManualEditResult, type ManualEditOperation, type AssetProfile } from '@/lib/local-api';
+import { localProjects, type LocalProject, type PhotoViralizeResult, type VideoViralizeResult, type ManualEditResult, type ManualEditOperation, type AssetProfile, type AgentChatResult } from '@/lib/local-api';
 
 type Mode = 'video' | 'photo';
 const prettySize = (bytes: number) => bytes >= 1024 * 1024 * 1024
@@ -48,6 +48,9 @@ export default function Home() {
   const [manualVideoCropZoom, setManualVideoCropZoom] = useState(1);
   const [manualVideoTrimStart, setManualVideoTrimStart] = useState(0);
   const [manualVideoTrimEnd, setManualVideoTrimEnd] = useState(0);
+  const [agentChatMessage, setAgentChatMessage] = useState('');
+  const [agentChatRemoteConsent, setAgentChatRemoteConsent] = useState(false);
+  const [agentChatResult, setAgentChatResult] = useState<AgentChatResult | null>(null);
   const [videoProfile, setVideoProfile] = useState<AssetProfile['profile'] | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -148,6 +151,7 @@ export default function Home() {
     setManualPhotoExposure(0); setManualPhotoContrast(1); setManualPhotoSaturation(1); setManualPhotoSharpness(1); setManualPhotoCropZoom(1); setManualPhotoRotation(0);
     setManualVideoExposure(0); setManualVideoContrast(1); setManualVideoSaturation(1); setManualVideoSharpness(1); setManualVideoCropZoom(1);
     setManualVideoVolume(1); setManualVideoFadeOut(0); setManualVideoTrimStart(0); setManualVideoTrimEnd(0); setVideoProfile(null);
+    setAgentChatMessage(''); setAgentChatRemoteConsent(false); setAgentChatResult(null);
   };
 
   const createProject = async () => {
@@ -326,6 +330,25 @@ export default function Home() {
       setProjects((rows) => rows.map((row) => row.id === refreshed.id ? refreshed : row));
     } catch (cause) { setError(cause instanceof Error ? cause.message : 'Reference analysis failed'); }
     finally { setAnalyzingReferenceId(null); setRemoteAiConsent(false); }
+  };
+
+  const sendAgentChat = async () => {
+    if (!project || !agentChatMessage.trim()) return;
+    const source = mode === 'photo' ? selectedPhotoSource : selectedVideoSource;
+    if (!source) { setError(`Choose a ${mode} source asset before chatting with the agent.`); return; }
+    if (!agentChatRemoteConsent) { setError('Agent chat sends source media and candidate frames to OpenAI. Explicit consent is required.'); return; }
+    setBusy(true); setError(''); setAgentChatResult(null);
+    try {
+      const result = mode === 'photo'
+        ? await localProjects.agentChatPhoto(project.id, source.id, agentChatMessage.trim(), agentChatRemoteConsent)
+        : await localProjects.agentChatVideo(project.id, source.id, agentChatMessage.trim(), agentChatRemoteConsent);
+      const refreshed = await localProjects.get(project.id);
+      setProject(refreshed);
+      setProjects((rows) => rows.map((row) => row.id === refreshed.id ? refreshed : row));
+      setAgentChatResult(result);
+      setAgentChatMessage('');
+    } catch (cause) { setError(cause instanceof Error ? cause.message : 'Editing agent chat failed'); }
+    finally { setBusy(false); }
   };
 
   const renameProject = async () => {
