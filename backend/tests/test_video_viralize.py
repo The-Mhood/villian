@@ -111,8 +111,8 @@ def test_video_agent_quality_loop_requests_one_targeted_revision(tmp_path, monke
         )
 
     reviews = iter([
-        VideoQualityReview(passed=False, visual_consistency_score=0.6, plan_adherence_score=0.6, motion_consistency=False, audio_preserved=True, artifact_flags=["Cut feels abrupt."], summary="The trim creates an abrupt cut.", revision_instructions="Adjust the trim slightly to avoid the abrupt cut."),
-        VideoQualityReview(passed=True, visual_consistency_score=0.9, plan_adherence_score=0.9, motion_consistency=True, audio_preserved=True, summary="The revised cut is coherent and follows the plan."),
+        VideoQualityReview(passed=False, visual_consistency_score=0.6, plan_adherence_score=0.6, motion_consistency=False, audio_stream_retained=True, artifact_flags=["Cut feels abrupt."], summary="The trim creates an abrupt cut.", revision_instructions="Adjust the trim slightly to avoid the abrupt cut."),
+        VideoQualityReview(passed=True, visual_consistency_score=0.9, plan_adherence_score=0.9, motion_consistency=True, audio_stream_retained=True, summary="The revised cut is coherent and follows the plan."),
     ])
     monkeypatch.setattr("app.video_viralize_service.plan_video_edit", fake_plan)
     monkeypatch.setattr("app.video_viralize_service.review_video_quality", lambda *args: next(reviews))
