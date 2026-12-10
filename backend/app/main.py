@@ -14,9 +14,10 @@ from dotenv import load_dotenv
 
 from app.ai_reference import analyze_photo_with_vision, analyze_video_with_vision, is_configured
 from app.reference_analysis import analyze_reference
-from app.schemas import AnalyzeReferenceRequest, BlueprintResponse, MediaKind, PhotoBlueprint, ViralizePhotoRequest, ViralizePhotoResponse, VideoBlueprint, ViralizeVideoRequest, ViralizeVideoResponse
+from app.schemas import AnalyzeReferenceRequest, BlueprintResponse, MediaKind, PhotoBlueprint, ViralizePhotoRequest, ViralizePhotoResponse, VideoBlueprint, ViralizeVideoRequest, ViralizeVideoResponse, ManualPhotoEditRequest, ManualVideoEditRequest, ManualEditResponse
 from app.viralize_service import run_photo_viralize
 from app.video_viralize_service import run_video_viralize
+from app.manual_edit_service import apply_manual_photo_edit, apply_manual_video_edit
 
 from app.projects import (
     LocalProject,
