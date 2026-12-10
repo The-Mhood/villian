@@ -2,12 +2,13 @@ from __future__ import annotations
 
 from typing import Any
 
-from app.schemas import VideoBlueprint
+from app.schemas import VideoBlueprint, SourceReferenceCompatibility
 
 
 def evaluate_video_compatibility(
     blueprint: VideoBlueprint,
     source_profile: dict[str, Any] | None,
+    semantic_review: SourceReferenceCompatibility | None = None,
 ) -> dict[str, Any]:
     """Evaluate hard feasibility separately from ordinary quality/adaptation gaps.
 
@@ -60,6 +61,26 @@ def evaluate_video_compatibility(
             "remedy": "Choose a source video; this checklist will update.",
         })
 
+    if semantic_review is not None:
+        if semantic_review.compatibility == "fundamental_mismatch" and semantic_review.confidence.value == "high":
+            decision = "soft_stop"
+            confidence = "high"
+            reason = semantic_review.soft_stop_reason or semantic_review.summary
+            limitations.append({
+                "key": "semantic_fundamental_mismatch",
+                "severity": "fundamental_content_gap",
+                "title": "The creative objective or an essential requirement is fundamentally mismatched",
+                "detail": reason,
+                "remedy": "Choose footage with a comparable creative objective or supply the essential scene/action. Villian will not fabricate an uncertain essential match.",
+            })
+        elif semantic_review.compatibility == "adapt" and decision == "proceed":
+            decision = "adapt"
+            confidence = semantic_review.confidence.value
+            actions.extend(semantic_review.adaptation_recommendations)
+        elif semantic_review.compatibility == "uncertain" and decision == "proceed":
+            decision = "adapt"
+            confidence = semantic_review.confidence.value
+            actions.append("Proceed conservatively; semantic compatibility is uncertain and should be reviewed.")
     # Scene setting, objective, actions, and content beats are not reliably
     # available in the present blueprint schema. Keep them explicitly unknown.
     semantic_dimensions = [
@@ -87,5 +108,6 @@ def evaluate_video_compatibility(
         "limitations": limitations,
         "adaptation_actions": actions,
         "unknown_dimensions": unknowns,
+        "semantic_review": semantic_review.model_dump(mode="json") if semantic_review is not None else None,
         "notice": "This is a conservative preflight, not a verdict on creative quality. Ordinary capture weaknesses are enhancement targets. Semantic scene and action matching are not assessed until shot-level analysis is implemented.",
     }
