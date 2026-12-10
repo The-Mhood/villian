@@ -30,3 +30,19 @@ def test_duration_sufficient_does_not_claim_semantic_match():
 def test_no_source_profile_requests_measurement():
     result = evaluate_video_compatibility(VideoBlueprint(target_duration_seconds=60), None)
     assert result["decision"] == "needs_source_measurement"
+
+
+
+def test_reference_semantics_are_distinguished_from_source_match_status():
+    blueprint = VideoBlueprint(
+        target_duration_seconds=60,
+        creative_objective="tutorial",
+        scene_setting="indoor studio",
+        content_beats=["introduce topic", "demonstrate step", "recap"],
+    )
+    result = evaluate_video_compatibility(blueprint, {"duration_seconds": 58})
+    objective = next(item for item in result["unknown_dimensions"] if item["key"] == "creative_objective")
+    beats = next(item for item in result["unknown_dimensions"] if item["key"] == "content_beats")
+    assert objective["status"] == "reference_observed_source_unassessed"
+    assert "tutorial" in objective["detail"]
+    assert "introduce topic" in beats["detail"]
