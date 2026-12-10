@@ -1,5 +1,5 @@
 from app.reference_requirements import build_video_requirements
-from app.schemas import VideoBlueprint, ReferenceRequirementsResponse
+from app.schemas import VideoBlueprint, ReferenceRequirementsResponse, VideoReferenceShot
 
 
 def test_requirements_are_advisory_and_duration_is_a_range():
@@ -55,3 +55,26 @@ def test_reference_semantic_fields_appear_as_guidance_without_claiming_source_ma
     assert "opening wide shot" in beats["expectation"]
     assert "low angle" in angles["expectation"]
     assert all(item["source_status"] == "unknown" for item in [objective, beats, angles])
+
+
+
+def test_timestamped_shot_sequence_becomes_readable_camera_coverage_guidance():
+    blueprint = VideoBlueprint(
+        shot_sequence=[
+            VideoReferenceShot(
+                shot_index=1,
+                sample_time_seconds=4.25,
+                shot_scale="close-up",
+                camera_angle="low angle",
+                camera_movement="slow push-in",
+                subject_action="turns toward camera",
+                confidence="high",
+            ),
+        ],
+    )
+    result = build_video_requirements(blueprint)
+    shots = next(item for item in result["requirements"] if item["key"] == "shot_sequence")
+    assert "Shot 1 @ 4.2s" in shots["expectation"]
+    assert "close-up" in shots["expectation"]
+    assert "slow push-in" in shots["expectation"]
+    assert "not exact cut boundaries" in shots["rationale"]
