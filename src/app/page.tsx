@@ -119,6 +119,7 @@ export default function Home() {
   const videoReferenceAssets = project ? project.assets.filter((asset) => asset.category === 'reference' && asset.media_kind === 'video' && project.references.some((item) => item.asset_id === asset.id && item.status === 'ready')) : [];
   const selectedVideoSource = videoSourceAssets.find((asset) => asset.id === selectedVideoSourceId) ?? videoSourceAssets[0];
   const selectedVideoReference = videoReferenceAssets.find((asset) => asset.id === selectedVideoReferenceId) ?? videoReferenceAssets[0];
+  const effectivePreflightConsent = viralizeVideoRemoteConsent && Boolean(selectedVideoSource);
   const videoDurationSeconds = typeof videoProfile?.duration_seconds === 'number' ? videoProfile.duration_seconds : 0;
   const effectiveVideoDuration = Math.max(0, manualVideoTrimEnd - manualVideoTrimStart);
 
@@ -148,8 +149,8 @@ export default function Home() {
       return;
     }
     let cancelled = false;
-    localProjects.referenceRequirements(project.id, selectedVideoReference.id, selectedVideoSource?.id, viralizeVideoRemoteConsent)
-      .then((result) => { if (!cancelled) setReferenceRequirements({ referenceId: selectedVideoReference.id, sourceAssetId: selectedVideoSource?.id ?? null, remoteAiConsent: viralizeVideoRemoteConsent, result }); })
+    localProjects.referenceRequirements(project.id, selectedVideoReference.id, selectedVideoSource?.id, effectivePreflightConsent)
+      .then((result) => { if (!cancelled) setReferenceRequirements({ referenceId: selectedVideoReference.id, sourceAssetId: selectedVideoSource?.id ?? null, remoteAiConsent: effectivePreflightConsent, result }); })
       .catch((cause) => {
         if (!cancelled) {
           setReferenceRequirements(null);
@@ -158,7 +159,7 @@ export default function Home() {
       })
       .finally(() => { if (!cancelled) setRequirementsLoading(false); });
     return () => { cancelled = true; };
-  }, [project?.id, selectedVideoReference?.id, selectedVideoSource?.id, project?.references, viralizeVideoRemoteConsent]);
+  }, [project?.id, selectedVideoReference?.id, selectedVideoSource?.id, project?.references, effectivePreflightConsent]);
 
 
 
@@ -440,10 +441,11 @@ export default function Home() {
           </section>
           <section className="panel blueprint-panel"><div className="panel-heading"><div><span className="step">03</span><h2>Creative blueprint</h2></div><span className="tag muted-tag">{blueprintValues ? "BLUEPRINT READY" : "AWAITING ANALYSIS"}</span></div>{blueprintValues ? <div className="asset-list"><strong>Reference creative blueprint</strong>{Object.entries(blueprintValues).filter(([key, value]) => !['kind', 'limitations'].includes(key) && value !== null && value !== undefined && value !== '').map(([key, value]) => <div className="asset-row" key={key}><span className="asset-name">{key.replaceAll('_', ' ')}<small>{String(value)}</small></span></div>)}<small>Confidence: {String(blueprintValues.confidence ?? 'low')}. {String(analyzedReference?.provider ?? 'local-measurements') === 'openai-vision' ? 'AI visual interpretation completed via OpenAI.' : 'Only local objective measurements were used.'}</small>{Array.isArray(blueprintValues.limitations) && blueprintValues.limitations.map((item, index) => <small key={index}>{String(item)}</small>)}</div> : <div className="blueprint-empty"><div className="blueprint-graphic"><div className="graphic-ring ring-one"/><div className="graphic-ring ring-two"/><div className="graphic-center"><WandSparkles size={25}/></div></div><strong>Your blueprint takes shape here</strong><span>Import a local reference file and select Analyze. Local measurements run by default; optional consented AI vision can interpret visual style when configured.</span></div>}</section>
           {mode === 'video' && selectedVideoReference && <section className="panel blueprint-panel requirements-panel">
-            <div className="panel-heading"><div><span className="step">04</span><h2>What your video needs</h2></div><span className="tag muted-tag">{requirementsLoading || (referenceRequirements?.referenceId !== selectedVideoReference.id || referenceRequirements?.sourceAssetId !== (selectedVideoSource?.id ?? null) || referenceRequirements?.remoteAiConsent !== viralizeVideoRemoteConsent) ? 'UPDATING' : 'GUIDANCE'}</span></div>
+            <div className="panel-heading"><div><span className="step">04</span><h2>What your video needs</h2></div><span className="tag muted-tag">{requirementsLoading || (referenceRequirements?.referenceId !== selectedVideoReference.id || referenceRequirements?.sourceAssetId !== (selectedVideoSource?.id ?? null) || referenceRequirements?.remoteAiConsent !== effectivePreflightConsent) ? 'UPDATING' : 'GUIDANCE'}</span></div>
             <p className="panel-desc">Reference-informed expectations before VIRALIZE. This is flexible guidance, not a rigid gate.</p>
             {(requirementsLoading || (referenceRequirements?.referenceId !== selectedVideoReference.id || referenceRequirements?.sourceAssetId !== (selectedVideoSource?.id ?? null) || referenceRequirements?.remoteAiConsent !== viralizeVideoRemoteConsent)) && <small>Checking the selected reference and source footage…</small>}
-            {referenceRequirements?.referenceId === selectedVideoReference.id && referenceRequirements.sourceAssetId === (selectedVideoSource?.id ?? null) && referenceRequirements.remoteAiConsent === viralizeVideoRemoteConsent && <div className="asset-list">
+            {viralizeVideoRemoteConsent && !selectedVideoSource && <small>Select a source video to run consented AI semantic compatibility analysis.</small>}
+            {referenceRequirements?.referenceId === selectedVideoReference.id && referenceRequirements.sourceAssetId === (selectedVideoSource?.id ?? null) && referenceRequirements.remoteAiConsent === effectivePreflightConsent && <div className="asset-list">
               {referenceRequirements.result.requirements.map((item) => <div className="asset-row requirement-row" key={item.key}>
                 <span className="asset-name"><strong>{item.title}</strong><small>{item.expectation}</small><small>{item.rationale}</small>
                   {item.source_observation && <small>Selected source: {item.source_observation}</small>}
