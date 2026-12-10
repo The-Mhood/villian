@@ -54,13 +54,14 @@ The first implementation uses one orchestrator with specialized roles implemente
 
 ## Current implementation status (December 2026)
 
-The first end-to-end photo path is implemented and covered by backend integration tests:
+Photo and video VIRALIZE paths are implemented and covered by backend tests:
 
-- Local objective photo measurements inform a conservative planner.
-- With explicit user consent and a configured API key, the OpenAI creative planner returns a typed allowlisted operation plan.
-- Pillow executes the plan without modifying the source asset.
-- A recovery snapshot is saved before the edit-state update and can be restored through the workspace.
-- An independent OpenAI quality reviewer scores realism, subject/identity preservation when discernible, and plan adherence. It can request one targeted revision; if the revised candidate still fails, Villian falls back to local deterministic edits rather than shipping the rejected AI candidate.
-- Output checks include decode success, original-source integrity, resolution, luminance, and clipping ratio.
+- Photo: local objective metrics inform a conservative planner; consented OpenAI planning can choose typed deterministic operations or one narrowly scoped GPT Image edit. Pillow applies deterministic operations without changing the original.
+- Video: a consented multimodal planner interprets sampled source frames and returns typed FFmpeg operations (trim, crop/resize, exposure/color/sharpness, frame rate, audio volume/fades). Audio content remains local; audio stream presence is measured.
+- Both modes save a recovery snapshot before edit-state replacement and expose a workspace restore action.
+- Independent OpenAI quality reviewers assess photo realism/identity/plan adherence and video visual/motion/plan adherence. Each can request one targeted revision; if the revised candidate still fails, Villian falls back to conservative local operations instead of shipping the rejected AI candidate.
+- Output checks include full decode, source-file integrity, output resolution/duration/frame rate, audio presence, luminance and clipping metrics where applicable.
 
-Still pending within the broader engine milestone: selective generative image editing, the video VIRALIZE execution path, richer progress/cancellation, and full video/photo editing timeline integration. The current photo planner does not generate new scene content.
+Validation caveat: CI exercises the photo transformations with Pillow, but the OpenAI planner/reviewer/image-edit calls are mocked. Video integration tests mock FFmpeg/ffprobe subprocess execution; actual local encoding and live provider calls still need a Mac smoke test with the locally configured API key.
+
+Still pending within the broader engine milestone: generative video, richer progress/cancellation, and full video/photo editing timeline integration. The current video planner does not generate new footage.
