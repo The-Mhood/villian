@@ -249,7 +249,7 @@ def apply_video_plan(source_path: Path, output_path: Path, plan: VideoEditPlan) 
     # Decode the complete rendered stream, not just container metadata.
     ffmpeg = shutil.which("ffmpeg")
     subprocess.run([ffmpeg, "-v", "error", "-i", str(output_path), "-f", "null", "-"], capture_output=True, timeout=600, check=True)
-    original_preserved = hashlib.sha256(source_path.read_bytes()).hexdigest() == original_hash
+    original_preserved = file_sha256(source_path) == original_hash
     return {
         "output_decodes": True,
         "source_original_preserved": original_preserved,
