@@ -66,3 +66,7 @@ class BlueprintResponse(BaseModel):
     media_kind: MediaKind
     blueprint: VideoBlueprint | PhotoBlueprint | None = None
     message: str
+
+
+class AnalyzeReferenceRequest(BaseModel):
+    remote_ai_consent: bool = False
