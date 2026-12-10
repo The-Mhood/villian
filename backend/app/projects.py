@@ -45,6 +45,13 @@ def _project_dir(project_id: str) -> Path:
         raise ValueError("Project path escapes workspace")
     return directory
 
+def project_directory(project_id: str) -> Path:
+    """Return a validated path to an existing local project directory."""
+    directory = _project_dir(project_id)
+    if not directory.is_dir():
+        raise FileNotFoundError("Project not found")
+    return directory
+
 def _manifest_path(project_id: str) -> Path:
     return _project_dir(project_id) / "project.json"
 
