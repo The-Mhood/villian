@@ -138,3 +138,18 @@ def test_photo_quality_review_downgrades_inconsistent_pass():
         summary="Reviewer detected identity change.",
     )
     assert review.passed is False
+
+
+
+def test_aspect_preserving_crop_zoom_keeps_original_resolution(tmp_path):
+    source = tmp_path / "zoom-source.png"
+    output = tmp_path / "zoom-output.png"
+    Image.new("RGB", (320, 200), (80, 100, 120)).save(source, format="PNG")
+    plan = PhotoEditPlan(
+        summary="Centered zoom crop",
+        operations=[PlannedPhotoOperation(operation="crop", left=0.25, top=0.25, right=0.75, bottom=0.75, rationale="User crop zoom.")],
+        provider="local-planner",
+    )
+    apply_photo_plan(source, output, plan)
+    with Image.open(output) as rendered:
+        assert rendered.size == (320, 200)
