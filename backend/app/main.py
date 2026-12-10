@@ -7,7 +7,10 @@ from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 
-from app.reference_analysis import analyze_reference\nfrom app.schemas import BlueprintResponse, MediaKind\n\nfrom app.projects import (
+from app.reference_analysis import analyze_reference
+from app.schemas import BlueprintResponse, MediaKind
+
+from app.projects import (
     LocalProject,
     ProjectCreate,
     ProjectUpdate,
