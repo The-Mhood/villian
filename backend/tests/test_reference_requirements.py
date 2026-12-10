@@ -1,0 +1,38 @@
+from app.reference_requirements import build_video_requirements
+from app.schemas import VideoBlueprint, ReferenceRequirementsResponse
+
+
+def test_requirements_are_advisory_and_duration_is_a_range():
+    blueprint = VideoBlueprint(target_duration_seconds=60, framing="close-ups and wide coverage", lighting="soft natural light")
+    result = build_video_requirements(blueprint)
+    assert result["status"] == "guidance"
+    assert result["decision"] == "not_evaluated"
+    assert result["assist_first"] is True
+    duration = next(item for item in result["requirements"] if item["key"] == "usable_duration")
+    assert duration["expectation"] == "Roughly 49–60 seconds of usable footage"
+    assert duration["tier"] == "recommended"
+    assert "flexible" in duration["rationale"]
+
+
+def test_source_profile_updates_duration_readiness_without_hard_gate():
+    blueprint = VideoBlueprint(target_duration_seconds=60)
+    result = build_video_requirements(blueprint, {"duration_seconds": 52, "width": 1280, "height": 720})
+    duration = next(item for item in result["requirements"] if item["key"] == "usable_duration")
+    assert duration["source_status"] == "present"
+    assert duration["source_observation"] == "52.0 seconds measured"
+    assert result["decision"] == "not_evaluated"
+
+
+def test_capture_quality_and_missing_angles_are_assistable_not_rejection_dimensions():
+    result = build_video_requirements(VideoBlueprint(target_duration_seconds=30))
+    quality = next(item for item in result["requirements"] if item["key"] == "capture_quality")
+    angles = next(item for item in result["requirements"] if item["key"] == "camera_angles")
+    assert quality["source_status"] == "enhanceable"
+    assert any("generated coverage" in capability for capability in angles["villian_can"])
+    assert result["notice"].find("not automatic rejection") >= 0
+
+
+def test_requirements_response_schema_validates_projection():
+    response = ReferenceRequirementsResponse.model_validate(build_video_requirements(VideoBlueprint(target_duration_seconds=20)))
+    assert response.title == "What your video needs"
+    assert response.assist_first is True
