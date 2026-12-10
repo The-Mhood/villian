@@ -124,3 +124,17 @@ def test_image_edit_adapter_uses_model_and_preserves_dimensions(tmp_path, monkey
     assert captured["output_format"] == "png"
     with Image.open(output) as image:
         assert image.size == (320, 200)
+
+
+
+def test_photo_quality_review_downgrades_inconsistent_pass():
+    from app.schemas import PhotoQualityReview
+
+    review = PhotoQualityReview(
+        passed=True,
+        identity_preserved=False,
+        realism_score=0.95,
+        plan_adherence_score=0.9,
+        summary="Reviewer detected identity change.",
+    )
+    assert review.passed is False
