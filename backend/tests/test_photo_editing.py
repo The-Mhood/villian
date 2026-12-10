@@ -4,7 +4,7 @@ import pytest
 from PIL import Image, ImageDraw
 
 from app.photo_editing import apply_photo_plan, build_local_photo_plan, measure_photo, validate_operation
-from app.schemas import Confidence, PhotoBlueprint, PlannedPhotoOperation
+from app.schemas import Confidence, PhotoBlueprint, PhotoEditPlan, PlannedPhotoOperation
 
 
 def make_gradient(path: Path) -> None:
