@@ -19,7 +19,8 @@ export default function Home() {
   const [projects, setProjects] = useState<LocalProject[]>([]);
   const [referenceUrl, setReferenceUrl] = useState('');
   const [projectsOpen, setProjectsOpen] = useState(false);
-  const [busy, setBusy] = useState(false);\n  const [analyzingReferenceId, setAnalyzingReferenceId] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [analyzingReferenceId, setAnalyzingReferenceId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
@@ -124,7 +125,19 @@ export default function Home() {
     finally { setBusy(false); }
   };
 
-  const analyzeReference = async (assetId: string) => {\n    if (!project) return;\n    setAnalyzingReferenceId(assetId); setError('');\n    try {\n      await localProjects.analyzeReference(project.id, assetId);\n      const refreshed = await localProjects.get(project.id);\n      setProject(refreshed);\n      setProjects((rows) => rows.map((row) => row.id === refreshed.id ? refreshed : row));\n    } catch (cause) { setError(cause instanceof Error ? cause.message : 'Reference analysis failed'); }\n    finally { setAnalyzingReferenceId(null); }\n  };\n\n  const renameProject = async () => {
+  const analyzeReference = async (assetId: string) => {
+    if (!project) return;
+    setAnalyzingReferenceId(assetId); setError('');
+    try {
+      await localProjects.analyzeReference(project.id, assetId);
+      const refreshed = await localProjects.get(project.id);
+      setProject(refreshed);
+      setProjects((rows) => rows.map((row) => row.id === refreshed.id ? refreshed : row));
+    } catch (cause) { setError(cause instanceof Error ? cause.message : 'Reference analysis failed'); }
+    finally { setAnalyzingReferenceId(null); }
+  };
+
+  const renameProject = async () => {
     if (!project) return;
     const name = prompt('Project name', project.title);
     if (!name?.trim() || name.trim() === project.title) return;
@@ -156,7 +169,9 @@ export default function Home() {
     finally { setBusy(false); }
   };
 
-  const currentTitle = project?.title ?? (loading ? 'Loading project…' : 'No project');\n  const analyzedReference = project?.references.find((item) => item.asset_id === referenceAssets[0]?.id && item.status === 'ready');\n  const blueprintValues = analyzedReference?.blueprint as Record<string, unknown> | undefined;
+  const currentTitle = project?.title ?? (loading ? 'Loading project…' : 'No project');
+  const analyzedReference = project?.references.find((item) => item.asset_id === referenceAssets[0]?.id && item.status === 'ready');
+  const blueprintValues = analyzedReference?.blueprint as Record<string, unknown> | undefined;
   return <main className="studio-shell">
     <aside className="sidebar">
       <div className="brand"><span className="brand-mark"><Aperture size={21}/></span><span>VILLIAN</span><span className="local-pill">LOCAL</span></div>
@@ -181,7 +196,8 @@ export default function Home() {
           <section className="panel reference-panel"><div className="panel-heading"><div><span className="step">01</span><h2>Reference</h2></div><span className="tag">STYLE SOURCE</span></div><p className="panel-desc">Add a {mode==='video'?'viral video':'viral photo'} to extract its creative blueprint.</p>
             <div className="reference-drop"><div className="drop-icon"><Sparkles size={21}/></div><strong>Bring in your reference</strong><span>Paste a supported link or import a local file</span><div className="reference-input"><input value={referenceUrl} onChange={(e)=>setReferenceUrl(e.target.value)} placeholder="Paste reference URL…" disabled={busy}/><button title="Save reference link" onClick={()=>{void saveReferenceUrl();}} disabled={busy || !referenceUrl.trim()}><WandSparkles size={16}/></button></div>
               <label className="outline-button"><Upload size={15}/> Import reference<input type="file" accept={mode==='video'?'video/*':'image/*'} hidden onChange={(e)=>{void importFiles(e.target.files,'reference');e.currentTarget.value='';}} disabled={busy}/></label>
-              {(referenceAssets.length + (project?.references.filter((item) => item.media_kind === mode && !item.asset_id).length ?? 0)) > 0 && <div className="reference-saved">{referenceAssets.length + (project?.references.filter((item) => item.media_kind === mode && !item.asset_id).length ?? 0)} reference item(s) saved to this project</div>}\n              {referenceAssets.map((asset) => { const saved = project?.references.find((item) => item.asset_id === asset.id && item.status === 'ready'); return <div className="asset-row" key={asset.id}><span className="asset-icon">{mode==='video'?<Video size={16}/>:<ImageIcon size={16}/>}</span><span className="asset-name">{asset.original_name}<small>{saved ? 'Blueprint analyzed and saved locally' : 'Local reference · analysis pending'}</small></span><button className="asset-open" onClick={() => { void analyzeReference(asset.id); }} disabled={busy || analyzingReferenceId !== null}>{analyzingReferenceId === asset.id ? 'Analyzing…' : saved ? 'Re-analyze' : 'Analyze'}</button></div>; })}
+              {(referenceAssets.length + (project?.references.filter((item) => item.media_kind === mode && !item.asset_id).length ?? 0)) > 0 && <div className="reference-saved">{referenceAssets.length + (project?.references.filter((item) => item.media_kind === mode && !item.asset_id).length ?? 0)} reference item(s) saved to this project</div>}
+              {referenceAssets.map((asset) => { const saved = project?.references.find((item) => item.asset_id === asset.id && item.status === 'ready'); return <div className="asset-row" key={asset.id}><span className="asset-icon">{mode==='video'?<Video size={16}/>:<ImageIcon size={16}/>}</span><span className="asset-name">{asset.original_name}<small>{saved ? 'Blueprint analyzed and saved locally' : 'Local reference · analysis pending'}</small></span><button className="asset-open" onClick={() => { void analyzeReference(asset.id); }} disabled={busy || analyzingReferenceId !== null}>{analyzingReferenceId === asset.id ? 'Analyzing…' : saved ? 'Re-analyze' : 'Analyze'}</button></div>; })}
             </div><div className="panel-foot"><span className="dot-lime"/> Blueprint covers composition, lens look, focus, lighting, color, quality{mode==='video'?', pacing, cuts and audio':''}.</div>
           </section>
           <section className="panel media-panel"><div className="panel-heading"><div><span className="step">02</span><h2>Your media</h2></div><span className="tag">SOURCE ASSETS</span></div><p className="panel-desc">Import the {mode==='video'?'footage':'photos'} you want to transform.</p>
