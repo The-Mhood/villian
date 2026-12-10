@@ -22,8 +22,6 @@ def measure_photo(path: Path) -> dict[str, float]:
         "saturation": round(saturation, 4),
         "sharpness": round(sharpness, 4),
         "mean_luminance": round(luminance, 4),
-        "clipping_ratio": round(clipping_ratio, 5),
-        "no_extreme_clipping": clipping_ratio <= 0.03,
     }
 
 
@@ -180,4 +178,6 @@ def apply_photo_plan(source_path: Path, output_path: Path, plan: PhotoEditPlan) 
         "output_resolution": f"{output_width}x{output_height}",
         "output_file_bytes": output_path.stat().st_size,
         "mean_luminance": round(luminance, 4),
+        "clipping_ratio": round(clipping_ratio, 5),
+        "no_extreme_clipping": clipping_ratio <= 0.03,
     }
