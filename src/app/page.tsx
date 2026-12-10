@@ -453,6 +453,14 @@ export default function Home() {
                   {item.user_may_need.length > 0 && <small>You may need: {item.user_may_need.join('; ')}</small>}
                 </span><span className="tag muted-tag">{item.tier.toUpperCase()}</span>
               </div>)}
+              {referenceRequirements.result.preflight && <div className="asset-list">
+                <strong>Preflight: {referenceRequirements.result.preflight.decision.replaceAll('_', ' ')}</strong>
+                <small>Confidence: {referenceRequirements.result.preflight.confidence} · This evaluates measurable feasibility, not semantic creative similarity.</small>
+                {referenceRequirements.result.preflight.limitations.map((item) => <div className="asset-row" key={item.key}><span className="asset-name"><strong>{item.title}</strong><small>{item.detail}</small><small>Suggested remedy: {item.remedy}</small></span><span className="tag muted-tag">{item.severity.replaceAll('_', ' ')}</span></div>)}
+                {referenceRequirements.result.preflight.adaptation_actions.map((item) => <small key={item}>Adaptation: {item}</small>)}
+                {referenceRequirements.result.preflight.unknown_dimensions.map((item) => <small key={item.key}>{item.key.replaceAll('_', ' ')}: {item.status} — {item.detail}</small>)}
+                <small>{referenceRequirements.result.preflight.notice}</small>
+              </div>}
               <small>{referenceRequirements.result.notice}</small>
             </div>}
           </section>}
