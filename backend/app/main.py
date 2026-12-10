@@ -5,7 +5,7 @@ from uuid import uuid4
 
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse\nfrom openai import APIError
 
 from app.ai_reference import analyze_photo_with_vision, analyze_video_with_vision, is_configured
 from app.reference_analysis import analyze_reference
@@ -51,7 +51,7 @@ def capabilities() -> dict[str, object]:
         "remote_vision_configured": is_configured(),
         "remote_vision_requires_consent": True,
         "viralize_render": False,
-        "note": "Local reference metadata analysis is available; AI interpretation and VIRALIZE rendering remain pending.",
+        "note": "Local reference measurements and optional consented OpenAI vision analysis are available; VIRALIZE rendering remains pending.",
     }
 
 
