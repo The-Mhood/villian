@@ -37,5 +37,5 @@ Open http://localhost:3000. Project data defaults to `~/Villian Projects`; set `
 ## Documentation
 
 - `docs/PRODUCT_SPEC.md` — product scope and user flows
-- `docs/ARCHITECTURE.md` — local-first architecture and VIRALIZE semantics
+- `docs/ARCHITECTURE.md` — local-first architecture and VIRALIZE semantics\n- `docs/MILESTONE_4_AGENT_ENGINE.md` — bounded multi-agent editing architecture and acceptance criteria
 - `AGENTS.md` — engineering guidelines
