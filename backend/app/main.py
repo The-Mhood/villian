@@ -11,7 +11,7 @@ from openai import APIError
 
 from app.ai_reference import analyze_photo_with_vision, analyze_video_with_vision, is_configured
 from app.reference_analysis import analyze_reference
-from app.schemas import AnalyzeReferenceRequest, BlueprintResponse, MediaKind
+from app.schemas import AnalyzeReferenceRequest, BlueprintResponse, MediaKind, PhotoBlueprint, ViralizePhotoRequest, ViralizePhotoResponse\nfrom app.viralize_service import run_photo_viralize
 
 from app.projects import (
     LocalProject,
@@ -254,3 +254,84 @@ def projects_analyze_reference(project_id: str, asset_id: str, payload: AnalyzeR
         provider=provider,
         message=("OpenAI vision interpretation completed; reference media was sent to the configured provider." if provider == "openai-vision" else "Local reference measurements completed. Remote vision was not used."),
     )
+
+
+
+@app.post("/api/projects/{project_id}/viralize/photo", response_model=ViralizePhotoResponse)
+def projects_viralize_photo(project_id: str, payload: ViralizePhotoRequest) -> ViralizePhotoResponse:
+    try:
+        project = get_project(project_id)
+        from app.projects import project_directory
+        directory = project_directory(project_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail="Invalid project id") from exc
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail="Project not found") from exc
+
+    source_asset = next(
+        (item for item in project.assets if item.get("id") == payload.source_asset_id and item.get("category") == "media" and item.get("media_kind") == "photo"),
+        None,
+    )
+    reference_asset = next(
+        (item for item in project.assets if item.get("id") == payload.reference_asset_id and item.get("category") == "reference" and item.get("media_kind") == "photo"),
+        None,
+    )
+    if source_asset is None:
+        raise HTTPException(status_code=404, detail="Source photo asset not found")
+    if reference_asset is None:
+        raise HTTPException(status_code=404, detail="Reference photo asset not found")
+
+    saved_reference = next(
+        (item for item in project.references if item.get("asset_id") == payload.reference_asset_id and item.get("status") == "ready"),
+        None,
+    )
+    if saved_reference is None or not isinstance(saved_reference.get("blueprint"), dict):
+        raise HTTPException(status_code=409, detail="Analyze the reference photo into a blueprint first")
+    try:
+        blueprint = PhotoBlueprint.model_validate(saved_reference["blueprint"])
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail="Saved reference blueprint is not a valid photo blueprint") from exc
+
+    relative = Path(str(source_asset.get("storage_path", "")))
+    if relative.is_absolute() or ".." in relative.parts:
+        raise HTTPException(status_code=400, detail="Invalid source asset path")
+    source_path = (directory / relative).resolve()
+    if directory not in source_path.parents or not source_path.is_file():
+        raise HTTPException(status_code=404, detail="Source photo file not found")
+
+    try:
+        result = run_photo_viralize(
+            project_id=project_id,
+            project_directory=directory,
+            source_asset_id=payload.source_asset_id,
+            reference_asset_id=payload.reference_asset_id,
+            source_path=source_path,
+            reference_blueprint=blueprint,
+            previous_edit_state=project.edit_state,
+            remote_ai_consent=payload.remote_ai_consent,
+        )
+        update_project(project_id, ProjectUpdate(edit_state=result.edit_state))
+        return result
+    except APIError as exc:
+        raise HTTPException(status_code=502, detail="Creative agent request failed. Check API access and the configured agent model.") from exc
+    except (ValueError, RuntimeError, OSError) as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@app.get("/api/projects/{project_id}/renders/{render_id}")
+def projects_get_render(project_id: str, render_id: str) -> FileResponse:
+    if not re.fullmatch(r"[0-9a-f]{32}", render_id):
+        raise HTTPException(status_code=400, detail="Invalid render id")
+    try:
+        from app.projects import project_directory
+        directory = project_directory(project_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail="Invalid project id") from exc
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail="Project not found") from exc
+    render_directory = directory / "renders"
+    candidates = list(render_directory.glob(f"{render_id}.*"))
+    path = next((item for item in candidates if item.is_file() and item.parent == render_directory), None)
+    if path is None:
+        raise HTTPException(status_code=404, detail="Render not found")
+    return FileResponse(path, filename=path.name)
