@@ -152,3 +152,18 @@ def test_video_plan_bounds_audio_fade_to_trimmed_duration():
             ],
             provider="local-planner",
         )
+
+
+
+def test_video_quality_review_downgrades_inconsistent_pass():
+    from app.schemas import VideoQualityReview
+
+    review = VideoQualityReview(
+        passed=True,
+        visual_consistency_score=0.9,
+        plan_adherence_score=0.9,
+        motion_consistency=False,
+        audio_preserved=True,
+        summary="Motion consistency was not preserved.",
+    )
+    assert review.passed is False
