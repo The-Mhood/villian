@@ -120,8 +120,8 @@ class PlannedVideoOperation(BaseModel):
         provided = {name for name in parameter_fields if getattr(self, name) is not None}
         expected = field_map[self.operation]
         if self.operation == "audio_fade":
-            if not provided or not any((self.fade_in_seconds or 0) > 0 or (self.fade_out_seconds or 0) > 0 for _ in [0]):
-                raise ValueError("Audio fade requires a positive fade-in or fade-out duration")
+            if not provided <= expected or not ((self.fade_in_seconds or 0) > 0 or (self.fade_out_seconds or 0) > 0):
+                raise ValueError("Audio fade requires only fade-in/fade-out fields and at least one positive duration")
         elif provided != expected:
             raise ValueError(f"{self.operation} operation must provide only {sorted(expected)}")
         if self.operation == "trim" and self.end_seconds <= self.start_seconds:
