@@ -99,6 +99,7 @@ class PlannedPhotoOperation(BaseModel):
     degrees: float | None = Field(default=None, ge=-15, le=15)
     width: int | None = Field(default=None, ge=1, le=8192)
     height: int | None = Field(default=None, ge=1, le=8192)
+    prompt: str | None = Field(default=None, min_length=20, max_length=32000)
     rationale: str = Field(min_length=1, max_length=500)
     confidence: Confidence = Confidence.MEDIUM
 
@@ -112,6 +113,7 @@ class PlannedPhotoOperation(BaseModel):
             "crop": {"left", "top", "right", "bottom"},
             "rotate": {"degrees"},
             "resize": {"width", "height"},
+            "generative_edit": {"prompt"},
         }
         parameter_fields = set().union(*field_map.values())
         provided = {name for name in parameter_fields if getattr(self, name) is not None}
@@ -133,8 +135,9 @@ class PlannedPhotoOperation(BaseModel):
             "crop": ("left", "top", "right", "bottom"),
             "rotate": ("degrees",),
             "resize": ("width", "height"),
+            "generative_edit": ("prompt",),
         }
-        return {name: float(getattr(self, name)) for name in field_map[self.operation]}
+        return {name: (str(getattr(self, name)) if name == "prompt" else float(getattr(self, name))) for name in field_map[self.operation]}
 
 
 class PhotoEditPlan(BaseModel):
@@ -144,6 +147,17 @@ class PhotoEditPlan(BaseModel):
     confidence: Confidence = Confidence.MEDIUM
     limitations: list[str] = Field(default_factory=list, max_length=20)
     provider: Literal["local-planner", "openai-agent"] = "local-planner"
+
+    @model_validator(mode="after")
+    def bound_generative_operation(self) -> "PhotoEditPlan":
+        generation_indices = [index for index, item in enumerate(self.operations) if item.operation == "generative_edit"]
+        if len(generation_indices) > 1:
+            raise ValueError("A photo edit plan may include at most one generative operation")
+        if generation_indices and generation_indices[0] != len(self.operations) - 1:
+            raise ValueError("Generative editing must be the final operation")
+        if generation_indices and self.provider != "openai-agent":
+            raise ValueError("Generative editing requires the OpenAI creative planner")
+        return self
 
 
 class ViralizePhotoResponse(BaseModel):
