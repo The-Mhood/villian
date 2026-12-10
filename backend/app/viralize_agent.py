@@ -53,7 +53,7 @@ def plan_photo_edit(
     content.append({"type": "input_image", "image_url": _image_data_url(source_path), "detail": "high"})
 
     response = OpenAI(api_key=os.environ["OPENAI_API_KEY"]).responses.parse(
-        model=os.getenv("VILLIAN_AGENT_MODEL", os.getenv("VILLIAN_VISION_MODEL", "gpt-6-astra")),
+        model=os.getenv("VILLIAN_AGENT_MODEL", os.getenv("VILLIAN_VISION_MODEL", "gpt-6.2-astra")),
         input=[{"role": "user", "content": content}],
         text_format=PhotoEditPlan,
     )
