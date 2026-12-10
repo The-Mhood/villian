@@ -88,13 +88,12 @@ def test_video_operation_schema_rejects_odd_resize_and_empty_audio_fade():
 
 
 def test_video_crop_validation_limits_removed_area():
-    operation = PlannedVideoOperation(
-        operation="crop",
-        left=0.0,
-        top=0.0,
-        right=0.2,
-        bottom=0.2,
-        rationale="Crop down to less than ten percent of the image.",
-    )
     with pytest.raises(ValueError, match="90%"):
-        validate_video_operation(operation, PROFILE)
+        PlannedVideoOperation(
+            operation="crop",
+            left=0.0,
+            top=0.0,
+            right=0.2,
+            bottom=0.2,
+            rationale="Crop down to less than ten percent of the image.",
+        )
