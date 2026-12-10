@@ -135,7 +135,7 @@ def compare_video_blueprints_with_vision(
         "with the analyzed user's source-footage blueprint. Assess whether their creative objectives "
         "are meaningfully comparable; whether scene setting is integral to the reference objective "
         "(do not treat indoor/outdoor difference as automatically fatal); approximate coverage of "
-        "ordered content beats and essential actions; and whether missing requirements can be adapted. "
+        "ordered content beats and essential actions; observed shot scales, angles, and movement in timestamped shot_sequence (sample timestamps are not exact cut boundaries); and whether missing requirements can be adapted. "
         "Only label fundamental_mismatch when the creative objective is genuinely unrelated or an "
         "essential action/scene cannot reasonably be supplied, adapted, or generated with adequate "
         "confidence. Do not soft-stop for capture quality, resolution, imperfect lighting, framing, "
