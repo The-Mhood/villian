@@ -96,6 +96,34 @@ export default function Home() {
     finally { setBusy(false); }
   };
 
+  const saveReferenceUrl = async () => {
+    if (!project || !referenceUrl.trim()) {
+      setError('Enter a reference URL first.');
+      return;
+    }
+    let parsed: URL;
+    try { parsed = new URL(referenceUrl.trim()); }
+    catch { setError('Enter a valid http or https reference URL.'); return; }
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+      setError('Only http and https reference links are supported.');
+      return;
+    }
+    setBusy(true); setError('');
+    try {
+      const reference = {
+        id: crypto.randomUUID(),
+        url: parsed.toString(),
+        media_kind: mode,
+        saved_at: new Date().toISOString(),
+      };
+      const updated = await localProjects.update(project.id, { references: [...project.references, reference] });
+      setProject(updated);
+      setProjects((rows) => rows.map((row) => row.id === updated.id ? updated : row));
+      setReferenceUrl('');
+    } catch (cause) { setError(cause instanceof Error ? cause.message : 'Could not save reference link'); }
+    finally { setBusy(false); }
+  };
+
   const renameProject = async () => {
     if (!project) return;
     const name = prompt('Project name', project.title);
@@ -151,9 +179,9 @@ export default function Home() {
         <div className="mode-switch"><button className={mode==='video'?'selected':''} onClick={()=>setMode('video')}><Clapperboard size={16}/> Video studio</button><button className={mode==='photo'?'selected':''} onClick={()=>setMode('photo')}><ImageIcon size={16}/> Photo studio</button><span className="mode-note">Shared blueprint engine · media-specific tools</span></div>
         <div className="studio-grid">
           <section className="panel reference-panel"><div className="panel-heading"><div><span className="step">01</span><h2>Reference</h2></div><span className="tag">STYLE SOURCE</span></div><p className="panel-desc">Add a {mode==='video'?'viral video':'viral photo'} to extract its creative blueprint.</p>
-            <div className="reference-drop"><div className="drop-icon"><Sparkles size={21}/></div><strong>Bring in your reference</strong><span>Paste a supported link or import a local file</span><div className="reference-input"><input value={referenceUrl} onChange={(e)=>setReferenceUrl(e.target.value)} placeholder="Paste reference URL…" disabled={busy}/><button title="Analyze reference" disabled><WandSparkles size={16}/></button></div>
+            <div className="reference-drop"><div className="drop-icon"><Sparkles size={21}/></div><strong>Bring in your reference</strong><span>Paste a supported link or import a local file</span><div className="reference-input"><input value={referenceUrl} onChange={(e)=>setReferenceUrl(e.target.value)} placeholder="Paste reference URL…" disabled={busy}/><button title="Save reference link" onClick={()=>{void saveReferenceUrl();}} disabled={busy || !referenceUrl.trim()}><WandSparkles size={16}/></button></div>
               <label className="outline-button"><Upload size={15}/> Import reference<input type="file" accept={mode==='video'?'video/*':'image/*'} hidden onChange={(e)=>{void importFiles(e.target.files,'reference');e.currentTarget.value='';}} disabled={busy}/></label>
-              {referenceAssets.length > 0 && <div className="reference-saved">{referenceAssets.length} reference file{referenceAssets.length===1?'':'s'} saved locally</div>}
+              {(referenceAssets.length + (project?.references.filter((item) => item.media_kind === mode).length ?? 0)) > 0 && <div className="reference-saved">{referenceAssets.length + (project?.references.filter((item) => item.media_kind === mode).length ?? 0)} reference item(s) saved to this project</div>}
             </div><div className="panel-foot"><span className="dot-lime"/> Blueprint covers composition, lens look, focus, lighting, color, quality{mode==='video'?', pacing, cuts and audio':''}.</div>
           </section>
           <section className="panel media-panel"><div className="panel-heading"><div><span className="step">02</span><h2>Your media</h2></div><span className="tag">SOURCE ASSETS</span></div><p className="panel-desc">Import the {mode==='video'?'footage':'photos'} you want to transform.</p>
