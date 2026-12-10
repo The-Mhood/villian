@@ -13,7 +13,7 @@ Villian is a local-first viral media analysis and editing application for video 
 
 ## Run locally (development)
 
-Requirements: Node.js 24+, Python 3.12+. FFmpeg/ffprobe are needed for AI video-reference sampling and later video editing.
+Requirements: Node.js 24+, Python 3.12+. FFmpeg/ffprobe are required for video-reference analysis and video VIRALIZE rendering.
 
 Terminal 1 — local API:
 
