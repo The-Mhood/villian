@@ -113,25 +113,27 @@ def test_video_viralize_soft_stops_when_source_duration_is_fundamentally_short(t
 
 
 
-def test_reference_requirements_endpoint_runs_semantic_review_only_with_consent(tmp_path, monkeypatch):
+def test_reference_requirements_endpoint_caches_and_enforces_consent_semantic_soft_stop(tmp_path, monkeypatch):
     monkeypatch.setenv("VILLIAN_HOME", str(tmp_path / "local-projects"))
     from app import main
     from app.schemas import SourceReferenceCompatibility, VideoBlueprint
 
     monkeypatch.setattr(main, "probe_video", lambda _path: {"duration_seconds": 58.0, "width": 1280, "height": 720})
     monkeypatch.setattr(main, "is_configured", lambda: True)
-    monkeypatch.setattr(main, "analyze_video_with_vision", lambda _path: VideoBlueprint(creative_objective="product showcase", content_beats=["reveal"]))
+    monkeypatch.setattr(main, "analyze_video_with_vision", lambda _path: VideoBlueprint(creative_objective="landscape montage"))
     monkeypatch.setattr(
         main,
         "compare_video_blueprints_with_vision",
         lambda _reference, _source: SourceReferenceCompatibility(
-            compatibility="adapt",
-            confidence="medium",
-            content_beat_coverage=0.7,
-            adaptation_recommendations=["Prioritize the reveal"],
-            summary="The source objective is similar but its beat coverage is partial.",
+            compatibility="fundamental_mismatch",
+            confidence="high",
+            creative_objective_match=False,
+            missing_essential_elements=["Instructional demonstration footage"],
+            soft_stop_reason="The source is a landscape montage while the reference is a step-by-step tutorial.",
+            summary="The source and reference creative objectives are fundamentally unrelated.",
         ),
     )
+    monkeypatch.setattr(main, "run_video_viralize", lambda **_kwargs: (_ for _ in ()).throw(AssertionError("VIRALIZE must not run after semantic soft stop")))
     client = TestClient(app)
     project = client.post("/api/projects", json={"title": "Semantic requirements"}).json()
     source_upload = client.post(
@@ -159,6 +161,18 @@ def test_reference_requirements_endpoint_runs_semantic_review_only_with_consent(
     )
     assert response.status_code == 200, response.text
     preflight = response.json()["preflight"]
-    assert preflight["semantic_review"]["compatibility"] == "adapt"
-    assert preflight["semantic_review"]["content_beat_coverage"] == 0.7
-    assert "Prioritize the reveal" in preflight["adaptation_actions"]
+    assert preflight["decision"] == "soft_stop"
+    assert preflight["semantic_review"]["compatibility"] == "fundamental_mismatch"
+
+    persisted = client.get(f"/api/projects/{project['id']}").json()
+    cached = next(item for item in persisted["references"] if item["asset_id"] == reference_id)["semantic_preflight"]
+    assert cached["source_asset_id"] == source_id
+    assert cached["review"]["compatibility"] == "fundamental_mismatch"
+
+    viralize = client.post(
+        f"/api/projects/{project['id']}/viralize/video",
+        json={"source_asset_id": source_id, "reference_asset_id": reference_id, "remote_ai_consent": True},
+    )
+    assert viralize.status_code == 409
+    assert "Preflight soft stop" in viralize.json()["detail"]
+    assert "creative objectives are fundamentally unrelated" in viralize.json()["detail"]
