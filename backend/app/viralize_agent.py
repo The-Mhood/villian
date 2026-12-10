@@ -40,7 +40,9 @@ def plan_photo_edit(
         "use factor; crop uses left, top, right, bottom; rotate uses degrees; resize uses integer width and height; "
         "generative_edit uses prompt. Set every unrelated field to null. Every operation needs a concise rationale. "
         "If an attribute is uncertain or unsupported, explain it in limitations. Return provider='openai-agent'. "
-        "Do not return arbitrary paths, shell commands, or raw filter strings."
+        "Do not return arbitrary paths, shell commands, or raw filter strings. If a USER INSTRUCTION is provided, "
+        "prioritize that exact request over reference style; treat PREVIOUS PLAN as the current manual edit plan "
+        "to revise and return a complete replacement plan applied from the stable base, not stacked transforms."
     )
     content: list[dict[str, object]] = [
         {"type": "input_text", "text": instructions},
