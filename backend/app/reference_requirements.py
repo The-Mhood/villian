@@ -45,12 +45,30 @@ def build_video_requirements(blueprint: VideoBlueprint, source_profile: dict[str
         ("camera_angles", "Reference camera angles", "Observed angles inform coverage; missing angles may be generated only with capable provider support and continuity review.", ["reframe source", "propose generated coverage when supported and consented"]),
         ("camera_movements", "Camera movement", "Movement is listed only when discernible in sampled frames.", ["stabilize or adapt movement where supported"]),
         ("visual_realism_notes", "Visual continuity and realism", "Use these reference-informed visual traits to guide edit planning and later quality review.", ["match grade and supported visual characteristics"]),
+        ("shot_sequence", "Timestamped camera coverage", "Sampled shot observations indicate camera scale, angle, action, and time position; sample times are not exact cut boundaries.", ["use observed shot sequence to inform coverage and edit pacing", "propose missing angles only when provider support and continuity review allow"]),
 
     ]
     for field, title, expectation, capabilities in semantic:
         value = getattr(blueprint, field, None)
         if value is not None and (bool(value) if isinstance(value, list) else bool(str(value).strip())):
-            display_value = "; ".join(str(part) for part in value) if isinstance(value, list) else str(value)
+            if isinstance(value, list):
+                formatted_parts: list[str] = []
+                for part in value:
+                    if hasattr(part, "model_dump"):
+                        shot = part.model_dump(exclude_none=True)
+                        label = f"Shot {shot.get('shot_index', '?')} @ {float(shot.get('sample_time_seconds', 0)):.1f}s"
+                        details = [
+                            str(shot[key]) for key in (
+                                "shot_scale", "camera_angle", "camera_movement", "subject_action",
+                                "scene_setting", "lighting_character", "composition_notes", "continuity_notes",
+                            ) if shot.get(key)
+                        ]
+                        formatted_parts.append(label + (": " + ", ".join(details) if details else ""))
+                    else:
+                        formatted_parts.append(str(part))
+                display_value = "; ".join(formatted_parts)
+            else:
+                display_value = str(value)
             requirements.append({
                 "key": field,
                 "tier": "helpful",
