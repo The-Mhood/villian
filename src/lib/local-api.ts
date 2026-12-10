@@ -10,6 +10,19 @@ export type ReferenceRequirement = {
   confidence: string;
   source_observation?: string | null;
 };
+export type SourceReferenceCompatibility = {
+  compatibility: 'compatible' | 'adapt' | 'fundamental_mismatch' | 'uncertain';
+  confidence: string;
+  creative_objective_match: boolean | null;
+  scene_setting_is_essential: boolean;
+  scene_setting_match: boolean | null;
+  content_beat_coverage: number | null;
+  essential_action_match: boolean | null;
+  missing_essential_elements: string[];
+  adaptation_recommendations: string[];
+  soft_stop_reason: string | null;
+  summary: string;
+};
 export type VideoCompatibilityPreflight = {
   decision: string;
   confidence: string;
@@ -17,6 +30,7 @@ export type VideoCompatibilityPreflight = {
   limitations: { key: string; severity: string; title: string; detail: string; remedy: string }[];
   adaptation_actions: string[];
   unknown_dimensions: { key: string; status: string; detail: string }[];
+  semantic_review?: SourceReferenceCompatibility | null;
   notice: string;
 };
 export type ReferenceRequirements = {
@@ -123,7 +137,7 @@ export const localProjects = {
     return response.json() as Promise<LocalProject>;
   },
   analyzeReference: (projectId: string, assetId: string, remoteAiConsent = false) => request<{ status: string; media_kind: 'video' | 'photo'; blueprint: Record<string, unknown> | null; message: string; provider?: string }>(`/api/projects/${encodeURIComponent(projectId)}/references/${encodeURIComponent(assetId)}/analyze`, { method: 'POST', body: JSON.stringify({ remote_ai_consent: remoteAiConsent }) }),
-  referenceRequirements: (projectId: string, referenceAssetId: string, sourceAssetId?: string) => request<ReferenceRequirements>(`/api/projects/${encodeURIComponent(projectId)}/references/${encodeURIComponent(referenceAssetId)}/requirements${sourceAssetId ? `?source_asset_id=${encodeURIComponent(sourceAssetId)}` : ''}`),
+  referenceRequirements: (projectId: string, referenceAssetId: string, sourceAssetId?: string, remoteAiConsent = false) => request<ReferenceRequirements>(`/api/projects/${encodeURIComponent(projectId)}/references/${encodeURIComponent(referenceAssetId)}/requirements?${new URLSearchParams({ ...(sourceAssetId ? { source_asset_id: sourceAssetId } : {}), remote_ai_consent: String(remoteAiConsent) }).toString()}`),
   viralizePhoto: (projectId: string, sourceAssetId: string, referenceAssetId: string, remoteAiConsent = false) => request<PhotoViralizeResult>(`/api/projects/${encodeURIComponent(projectId)}/viralize/photo`, { method: 'POST', body: JSON.stringify({ source_asset_id: sourceAssetId, reference_asset_id: referenceAssetId, remote_ai_consent: remoteAiConsent }) }),
   viralizeVideo: (projectId: string, sourceAssetId: string, referenceAssetId: string, remoteAiConsent = false) => request<VideoViralizeResult>(`/api/projects/${encodeURIComponent(projectId)}/viralize/video`, { method: 'POST', body: JSON.stringify({ source_asset_id: sourceAssetId, reference_asset_id: referenceAssetId, remote_ai_consent: remoteAiConsent }) }),
   renderUrl: (projectId: string, renderId: string) => `${API_BASE}/api/projects/${encodeURIComponent(projectId)}/renders/${encodeURIComponent(renderId)}`,
