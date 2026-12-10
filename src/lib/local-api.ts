@@ -28,7 +28,7 @@ export type VideoViralizeResult = {
   output_url: string;
   plan: { summary: string; operations: { operation: string; rationale: string; confidence?: string; start_seconds?: number | null; end_seconds?: number | null; left?: number | null; top?: number | null; right?: number | null; bottom?: number | null; width?: number | null; height?: number | null; stops?: number | null; factor?: number | null; fps?: number | null; volume_factor?: number | null; fade_in_seconds?: number | null; fade_out_seconds?: number | null }[]; provider: string; limitations: string[] };
   edit_state: Record<string, unknown>;
-  quality_review?: { passed: boolean; visual_consistency_score: number; plan_adherence_score: number; motion_consistency: boolean | null; audio_preserved: boolean | null; artifact_flags: string[]; summary: string; revision_instructions?: string | null } | null;
+  quality_review?: { passed: boolean; visual_consistency_score: number; plan_adherence_score: number; motion_consistency: boolean | null; audio_stream_retained: boolean | null; artifact_flags: string[]; summary: string; revision_instructions?: string | null } | null;
   quality_checks: Record<string, boolean | number | string>;
   message: string;
 };
