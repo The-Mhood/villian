@@ -178,7 +178,7 @@ class VideoQualityReview(BaseModel):
     visual_consistency_score: float = Field(ge=0, le=1)
     plan_adherence_score: float = Field(ge=0, le=1)
     motion_consistency: bool | None = None
-    audio_preserved: bool | None = None
+    audio_stream_retained: bool | None = None
     artifact_flags: list[str] = Field(default_factory=list, max_length=20)
     summary: str = Field(min_length=1, max_length=1000)
     revision_instructions: str | None = Field(default=None, max_length=1500)
