@@ -69,3 +69,12 @@ The semantic vision pass is an analyzer, not the VIRALIZE editing agent. The pho
 ## Manual edit state semantics
 
 Basic manual photo/video controls send complete typed operation lists to local manual-edit endpoints. The first manual pass chooses the current VIRALIZE output as a stable base when the selected source matches, otherwise it uses the immutable source asset. Subsequent manual slider applies reuse that same base and replace the manual plan, so adjustments do not accumulate unintentionally. Each apply snapshots the prior edit state; the output render remains a separate file and the source asset is never overwritten.
+
+
+## VIRALIZE preflight compatibility service
+
+A compatibility evaluator runs between reference blueprint/source profiling and creative planning. It emits a typed outcome (compatible, compatible_with_limitations, or rejected), requirement findings, evidence, confidence/unknowns, and user-actionable remediation. It evaluates creative objective, usable duration and temporal beats, scene/environment (including indoor/outdoor), subject/action coverage, and relevant audio/content structure. Capture quality is assessed separately as an enhancement path, not a compatibility gate.
+
+The evaluator must be deterministic where metadata/blueprint evidence permits, conservative when attributes are unknown, and configurable rather than relying on a universal duration ratio. A rejected outcome short-circuits plan creation/rendering and leaves the existing edit state untouched. The UI displays the unmet reference requirements and what source media would satisfy them.
+
+A generative coverage planner can suggest creating a missing beat/angle only if the configured provider supports it and the user consents. Generated segments require provenance and continuity/identity review; identity fidelity must never be promised. Generation is not a bypass for fundamental objective, duration, or scene incompatibility. If the required continuity cannot be validated, the insertion (or request) is rejected.
