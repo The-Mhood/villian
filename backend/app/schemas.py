@@ -89,7 +89,7 @@ class ViralizePhotoRequest(BaseModel):
 
 class PlannedPhotoOperation(BaseModel):
     model_config = {"extra": "forbid"}
-    operation: Literal["exposure", "contrast", "saturation", "sharpness", "crop", "rotate", "resize"]
+    operation: Literal["exposure", "contrast", "saturation", "sharpness", "crop", "rotate", "resize", "generative_edit"]
     stops: float | None = Field(default=None, ge=-1, le=1)
     factor: float | None = Field(default=None, ge=0.5, le=1.6)
     left: float | None = Field(default=None, ge=0, le=1)
@@ -126,7 +126,7 @@ class PlannedPhotoOperation(BaseModel):
         return self
 
     @property
-    def parameters(self) -> dict[str, float]:
+    def parameters(self) -> dict[str, float | str]:
         field_map = {
             "exposure": ("stops",),
             "contrast": ("factor",),
