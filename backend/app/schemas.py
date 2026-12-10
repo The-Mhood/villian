@@ -74,3 +74,39 @@ class BlueprintResponse(BaseModel):
 
 class AnalyzeReferenceRequest(BaseModel):
     remote_ai_consent: bool = False
+
+
+
+class ViralizePhotoRequest(BaseModel):
+    source_asset_id: str = Field(pattern=r"^[0-9a-f]{32}$")
+    reference_asset_id: str = Field(pattern=r"^[0-9a-f]{32}$")
+    remote_ai_consent: bool = False
+
+
+class PlannedPhotoOperation(BaseModel):
+    model_config = {"extra": "forbid"}
+    operation: Literal["exposure", "contrast", "saturation", "sharpness", "crop", "rotate", "resize"]
+    parameters: dict[str, float]
+    rationale: str = Field(min_length=1, max_length=500)
+    confidence: Confidence = Confidence.MEDIUM
+
+
+class PhotoEditPlan(BaseModel):
+    model_config = {"extra": "forbid"}
+    summary: str = Field(min_length=1, max_length=1000)
+    operations: list[PlannedPhotoOperation] = Field(max_length=12)
+    confidence: Confidence = Confidence.MEDIUM
+    limitations: list[str] = Field(default_factory=list, max_length=20)
+    provider: Literal["local-planner", "openai-agent"] = "local-planner"
+
+
+class ViralizePhotoResponse(BaseModel):
+    status: Literal["ready", "failed"]
+    run_id: str
+    source_asset_id: str
+    reference_asset_id: str
+    snapshot_id: str
+    output_url: str
+    plan: PhotoEditPlan
+    quality_checks: dict[str, bool | float | str]
+    message: str
