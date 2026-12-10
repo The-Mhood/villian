@@ -1,0 +1,32 @@
+from app.schemas import VideoBlueprint, ReferenceRequirementsResponse
+from app.video_compatibility import evaluate_video_compatibility
+
+
+def test_very_short_source_soft_stops_for_long_reference_with_remedy():
+    blueprint = VideoBlueprint(target_duration_seconds=120)
+    result = evaluate_video_compatibility(blueprint, {"duration_seconds": 30})
+    assert result["decision"] == "soft_stop"
+    assert result["assist_first"] is True
+    assert result["limitations"][0]["severity"] == "fundamental_content_gap"
+    assert "Import more distinct footage" in result["limitations"][0]["remedy"]
+
+
+def test_moderate_duration_gap_adapts_instead_of_soft_stop():
+    blueprint = VideoBlueprint(target_duration_seconds=60)
+    result = evaluate_video_compatibility(blueprint, {"duration_seconds": 40})
+    assert result["decision"] == "adapt"
+    assert result["adaptation_actions"]
+    assert result["limitations"][0]["severity"] == "adaptable"
+
+
+def test_duration_sufficient_does_not_claim_semantic_match():
+    blueprint = VideoBlueprint(target_duration_seconds=60)
+    result = evaluate_video_compatibility(blueprint, {"duration_seconds": 58, "width": 640, "height": 360})
+    assert result["decision"] == "proceed"
+    assert all(item["status"] == "unknown" for item in result["unknown_dimensions"])
+    assert "not assessed" in result["notice"]
+
+
+def test_no_source_profile_requests_measurement():
+    result = evaluate_video_compatibility(VideoBlueprint(target_duration_seconds=60), None)
+    assert result["decision"] == "needs_source_measurement"
