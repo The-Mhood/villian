@@ -84,3 +84,25 @@ def test_remote_vision_requires_explicit_opt_in_and_records_provider(tmp_path, m
     saved = client.get(f"/api/projects/{project['id']}").json()["references"]
     item = next(reference for reference in saved if reference["asset_id"] == asset_id)
     assert item["provider"] == "openai-vision"
+
+
+
+def test_video_metadata_normalizes_aspect_and_frame_rate(tmp_path, monkeypatch):
+    import json
+    from types import SimpleNamespace
+    from app.reference_analysis import analyze_video
+
+    video_path = tmp_path / "reference.mp4"
+    video_path.write_bytes(b"placeholder")
+    monkeypatch.setattr("app.reference_analysis.shutil.which", lambda name: "ffprobe")
+    monkeypatch.setattr(
+        "app.reference_analysis.subprocess.run",
+        lambda *args, **kwargs: SimpleNamespace(stdout=json.dumps({
+            "format": {"duration": "12.5"},
+            "streams": [{"width": 1920, "height": 1080, "avg_frame_rate": "30000/1001", "r_frame_rate": "30000/1001"}],
+        })),
+    )
+    blueprint = analyze_video(video_path)
+    assert blueprint.aspect_ratio == "16:9"
+    assert blueprint.source_frame_rate_fps == pytest.approx(29.97, abs=0.01)
+    assert blueprint.target_duration_seconds == 12.5
