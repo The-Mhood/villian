@@ -47,3 +47,39 @@ def test_reference_analysis_rejects_non_reference_asset(tmp_path, monkeypatch):
     asset_id = upload.json()["assets"][0]["id"]
     response = client.post(f"/api/projects/{project['id']}/references/{asset_id}/analyze")
     assert response.status_code == 404
+
+
+def test_remote_vision_requires_explicit_opt_in_and_records_provider(tmp_path, monkeypatch):
+    monkeypatch.setenv("VILLIAN_HOME", str(tmp_path / "local-projects"))
+    monkeypatch.setattr("app.main.is_configured", lambda: True)
+    from app.schemas import PhotoBlueprint, Confidence
+
+    monkeypatch.setattr(
+        "app.main.analyze_photo_with_vision",
+        lambda path: PhotoBlueprint(
+            composition="centered subject with negative space",
+            confidence=Confidence.HIGH,
+            limitations=["Focal length is visually estimated."],
+        ),
+    )
+    client = TestClient(app)
+    project = client.post("/api/projects", json={"title": "Consent flow"}).json()
+    image_bytes = BytesIO()
+    Image.new("RGB", (480, 640), (100, 110, 120)).save(image_bytes, format="JPEG")
+    upload = client.post(
+        f"/api/projects/{project['id']}/assets",
+        data={"media_kind": "photo", "category": "reference"},
+        files={"file": ("ref.jpg", image_bytes.getvalue(), "image/jpeg")},
+    )
+    asset_id = upload.json()["assets"][0]["id"]
+
+    local_only = client.post(f"/api/projects/{project['id']}/references/{asset_id}/analyze", json={"remote_ai_consent": False})
+    assert local_only.status_code == 200
+    assert local_only.json()["provider"] == "local-measurements"
+
+    opted_in = client.post(f"/api/projects/{project['id']}/references/{asset_id}/analyze", json={"remote_ai_consent": True})
+    assert opted_in.status_code == 200
+    assert opted_in.json()["provider"] == "openai-vision"
+    saved = client.get(f"/api/projects/{project['id']}").json()["references"]
+    item = next(reference for reference in saved if reference["asset_id"] == asset_id)
+    assert item["provider"] == "openai-vision"
