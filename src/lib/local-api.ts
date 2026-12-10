@@ -29,7 +29,8 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   if (response.status === 204) return undefined as T;
   return response.json() as Promise<T>;
 }
-export const localProjects = {\n  capabilities: () => request<{ remote_vision_configured: boolean; remote_vision_requires_consent: boolean }>('/api/capabilities'),
+export const localProjects = {
+  capabilities: () => request<{ remote_vision_configured: boolean; remote_vision_requires_consent: boolean }>('/api/capabilities'),
   list: () => request<LocalProject[]>('/api/projects'),
   create: (title: string) => request<LocalProject>('/api/projects', { method: 'POST', body: JSON.stringify({ title }) }),
   get: (id: string) => request<LocalProject>(`/api/projects/${encodeURIComponent(id)}`),
