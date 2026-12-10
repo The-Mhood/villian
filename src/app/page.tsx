@@ -5,7 +5,7 @@ import {
   Aperture, AudioLines, Clapperboard, FolderOpen, Image as ImageIcon, Layers3,
   Plus, Settings2, Sparkles, Upload, Video, WandSparkles, X, RefreshCw,
 } from 'lucide-react';
-import { localProjects, type LocalProject, type PhotoViralizeResult, type VideoViralizeResult, type ManualEditResult, type ManualEditOperation, type AssetProfile, type AgentChatResult } from '@/lib/local-api';
+import { localProjects, type LocalProject, type PhotoViralizeResult, type VideoViralizeResult, type ManualEditResult, type ManualEditOperation, type AssetProfile, type AgentChatResult, type ReferenceRequirements } from '@/lib/local-api';
 
 type Mode = 'video' | 'photo';
 const prettySize = (bytes: number) => bytes >= 1024 * 1024 * 1024
@@ -52,6 +52,8 @@ export default function Home() {
   const [agentChatRemoteConsent, setAgentChatRemoteConsent] = useState(false);
   const [agentChatResult, setAgentChatResult] = useState<AgentChatResult | null>(null);
   const [videoProfile, setVideoProfile] = useState<AssetProfile['profile'] | null>(null);
+  const [referenceRequirements, setReferenceRequirements] = useState<ReferenceRequirements | null>(null);
+  const [requirementsLoading, setRequirementsLoading] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
@@ -140,6 +142,25 @@ export default function Home() {
     void loadProfile();
     return () => { cancelled = true; };
   }, [project?.id, selectedVideoSource?.id, project?.edit_state.output_path]);
+
+  useEffect(() => {
+    if (!project || !selectedVideoReference || !project.references.some((item) => item.asset_id === selectedVideoReference.id && item.status === 'ready')) {
+      setReferenceRequirements(null);
+      return;
+    }
+    let cancelled = false;
+    setRequirementsLoading(true);
+    localProjects.referenceRequirements(project.id, selectedVideoReference.id, selectedVideoSource?.id)
+      .then((result) => { if (!cancelled) setReferenceRequirements(result); })
+      .catch((cause) => {
+        if (!cancelled) {
+          setReferenceRequirements(null);
+          setError(cause instanceof Error ? cause.message : 'Unable to load reference requirements');
+        }
+      })
+      .finally(() => { if (!cancelled) setRequirementsLoading(false); });
+    return () => { cancelled = true; };
+  }, [project?.id, selectedVideoReference?.id, selectedVideoSource?.id, project?.references]);
 
 
 
@@ -420,6 +441,22 @@ export default function Home() {
             <div className="asset-list">{visibleAssets.length===0?<div className="empty-assets"><span>No {mode} media imported yet</span><span>Imports are saved inside this project</span></div>:visibleAssets.map((asset)=><div className="asset-row" key={asset.id}><span className="asset-icon">{mode==='video'?<Video size={16}/>:<ImageIcon size={16}/>}</span><span className="asset-name">{asset.original_name}<small>{prettySize(asset.size_bytes)} · stored locally</small></span><a className="asset-open" href={localProjects.assetUrl(project!.id,asset.id)} target="_blank" rel="noreferrer">Open</a></div>)}</div>{mode === 'photo' && selectedPhotoSource && project && <div className="media-preview"><img src={localProjects.assetUrl(project.id,selectedPhotoSource.id)} alt={selectedPhotoSource.original_name}/><small>Selected source photo · original</small></div>}{mode === 'video' && selectedVideoSource && project && <div className="media-preview"><video controls preload="metadata" src={localProjects.assetUrl(project.id,selectedVideoSource.id)} /><small>Selected source video · original</small></div>}
           </section>
           <section className="panel blueprint-panel"><div className="panel-heading"><div><span className="step">03</span><h2>Creative blueprint</h2></div><span className="tag muted-tag">{blueprintValues ? "BLUEPRINT READY" : "AWAITING ANALYSIS"}</span></div>{blueprintValues ? <div className="asset-list"><strong>Reference creative blueprint</strong>{Object.entries(blueprintValues).filter(([key, value]) => !['kind', 'limitations'].includes(key) && value !== null && value !== undefined && value !== '').map(([key, value]) => <div className="asset-row" key={key}><span className="asset-name">{key.replaceAll('_', ' ')}<small>{String(value)}</small></span></div>)}<small>Confidence: {String(blueprintValues.confidence ?? 'low')}. {String(analyzedReference?.provider ?? 'local-measurements') === 'openai-vision' ? 'AI visual interpretation completed via OpenAI.' : 'Only local objective measurements were used.'}</small>{Array.isArray(blueprintValues.limitations) && blueprintValues.limitations.map((item, index) => <small key={index}>{String(item)}</small>)}</div> : <div className="blueprint-empty"><div className="blueprint-graphic"><div className="graphic-ring ring-one"/><div className="graphic-ring ring-two"/><div className="graphic-center"><WandSparkles size={25}/></div></div><strong>Your blueprint takes shape here</strong><span>Import a local reference file and select Analyze. Local measurements run by default; optional consented AI vision can interpret visual style when configured.</span></div>}</section>
+          {mode === 'video' && selectedVideoReference && <section className="panel blueprint-panel requirements-panel">
+            <div className="panel-heading"><div><span className="step">04</span><h2>What your video needs</h2></div><span className="tag muted-tag">{requirementsLoading ? 'UPDATING' : referenceRequirements ? 'GUIDANCE' : 'LOADING'}</span></div>
+            <p className="panel-desc">Reference-informed expectations before VIRALIZE. This is flexible guidance, not a rigid gate.</p>
+            {requirementsLoading && <small>Checking the selected reference and source footage…</small>}
+            {referenceRequirements && <div className="asset-list">
+              {referenceRequirements.requirements.map((item) => <div className="asset-row requirement-row" key={item.key}>
+                <span className="asset-name"><strong>{item.title}</strong><small>{item.expectation}</small><small>{item.rationale}</small>
+                  {item.source_observation && <small>Selected source: {item.source_observation}</small>}
+                  <small>{item.source_status.replaceAll('_', ' ')} · confidence {item.confidence}</small>
+                  {item.villian_can.length > 0 && <small>Villian can: {item.villian_can.join('; ')}</small>}
+                  {item.user_may_need.length > 0 && <small>You may need: {item.user_may_need.join('; ')}</small>}
+                </span><span className="tag muted-tag">{item.tier.toUpperCase()}</span>
+              </div>)}
+              <small>{referenceRequirements.notice}</small>
+            </div>}
+          </section>}
           <section className="panel manual-panel">
             <div className="panel-heading"><div><span className="step">05</span><h2>Manual edit controls</h2></div><span className="tag muted-tag">LOCAL ADJUSTMENTS</span></div>
             <p className="panel-desc">Adjust the media yourself before or after VIRALIZE. Each apply replaces the current manual plan from a stable source/VIRALIZE base and saves a recovery snapshot, so slider changes do not stack.</p>
