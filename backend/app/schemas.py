@@ -1,7 +1,7 @@
 from __future__ import annotations
 from enum import StrEnum
 from typing import Literal
-from pydantic import BaseModel, Field, HttpUrl
+from pydantic import BaseModel, Field, HttpUrl, model_validator
 
 class MediaKind(StrEnum):
     VIDEO = "video"
@@ -90,9 +90,51 @@ class ViralizePhotoRequest(BaseModel):
 class PlannedPhotoOperation(BaseModel):
     model_config = {"extra": "forbid"}
     operation: Literal["exposure", "contrast", "saturation", "sharpness", "crop", "rotate", "resize"]
-    parameters: dict[str, float]
+    stops: float | None = Field(default=None, ge=-1, le=1)
+    factor: float | None = Field(default=None, ge=0.5, le=1.6)
+    left: float | None = Field(default=None, ge=0, le=1)
+    top: float | None = Field(default=None, ge=0, le=1)
+    right: float | None = Field(default=None, ge=0, le=1)
+    bottom: float | None = Field(default=None, ge=0, le=1)
+    degrees: float | None = Field(default=None, ge=-15, le=15)
+    width: int | None = Field(default=None, ge=1, le=8192)
+    height: int | None = Field(default=None, ge=1, le=8192)
     rationale: str = Field(min_length=1, max_length=500)
     confidence: Confidence = Confidence.MEDIUM
+
+    @model_validator(mode="after")
+    def require_operation_parameters(self) -> "PlannedPhotoOperation":
+        field_map = {
+            "exposure": {"stops"},
+            "contrast": {"factor"},
+            "saturation": {"factor"},
+            "sharpness": {"factor"},
+            "crop": {"left", "top", "right", "bottom"},
+            "rotate": {"degrees"},
+            "resize": {"width", "height"},
+        }
+        parameter_fields = set().union(*field_map.values())
+        provided = {name for name in parameter_fields if getattr(self, name) is not None}
+        if provided != field_map[self.operation]:
+            raise ValueError(f"{self.operation} operation must provide only {sorted(field_map[self.operation])}")
+        if self.operation == "crop" and not (self.left < self.right and self.top < self.bottom):
+            raise ValueError("Crop bounds must be normalized and ordered")
+        if self.operation == "crop" and (self.right - self.left) * (self.bottom - self.top) < 0.1:
+            raise ValueError("Crop may not remove more than 90% of the source area")
+        return self
+
+    @property
+    def parameters(self) -> dict[str, float]:
+        field_map = {
+            "exposure": ("stops",),
+            "contrast": ("factor",),
+            "saturation": ("factor",),
+            "sharpness": ("factor",),
+            "crop": ("left", "top", "right", "bottom"),
+            "rotate": ("degrees",),
+            "resize": ("width", "height"),
+        }
+        return {name: float(getattr(self, name)) for name in field_map[self.operation]}
 
 
 class PhotoEditPlan(BaseModel):
