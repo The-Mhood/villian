@@ -175,4 +175,4 @@ def test_reference_requirements_endpoint_caches_and_enforces_consent_semantic_so
     )
     assert viralize.status_code == 409
     assert "Preflight soft stop" in viralize.json()["detail"]
-    assert "creative objectives are fundamentally unrelated" in viralize.json()["detail"]
+    assert "landscape montage while the reference is a step-by-step tutorial" in viralize.json()["detail"]
