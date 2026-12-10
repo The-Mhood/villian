@@ -139,7 +139,14 @@ def apply_photo_plan(source_path: Path, output_path: Path, plan: PhotoEditPlan) 
                 round(params["right"] * width),
                 round(params["bottom"] * height),
             )
-            image = image.crop(box)
+            cropped = image.crop(box)
+            source_ratio = width / height
+            crop_ratio = cropped.width / cropped.height if cropped.height else 0
+            # Center zoom crops preserve the source aspect ratio; upscale back to the original canvas size.
+            if crop_ratio and abs(crop_ratio / source_ratio - 1) <= 0.005:
+                image = cropped.resize((width, height), Image.Resampling.LANCZOS)
+            else:
+                image = cropped
         elif name == "rotate":
             image = image.rotate(params["degrees"], resample=Image.Resampling.BICUBIC, expand=True)
         elif name == "resize":
