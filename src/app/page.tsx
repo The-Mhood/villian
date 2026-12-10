@@ -5,7 +5,7 @@ import {
   Aperture, AudioLines, Clapperboard, FolderOpen, Image as ImageIcon, Layers3,
   Plus, Settings2, Sparkles, Upload, Video, WandSparkles, X, RefreshCw,
 } from 'lucide-react';
-import { localProjects, type LocalProject, type PhotoViralizeResult, type VideoViralizeResult } from '@/lib/local-api';
+import { localProjects, type LocalProject, type PhotoViralizeResult, type VideoViralizeResult, type ManualEditResult, type ManualEditOperation } from '@/lib/local-api';
 
 type Mode = 'video' | 'photo';
 const prettySize = (bytes: number) => bytes >= 1024 * 1024 * 1024
@@ -31,8 +31,37 @@ export default function Home() {
   const [viralizeVideoRemoteConsent, setViralizeVideoRemoteConsent] = useState(false);
   const [viralizeResult, setViralizeResult] = useState<PhotoViralizeResult | null>(null);
   const [viralizeVideoResult, setViralizeVideoResult] = useState<VideoViralizeResult | null>(null);
+  const [manualPhotoResult, setManualPhotoResult] = useState<ManualEditResult | null>(null);
+  const [manualVideoResult, setManualVideoResult] = useState<ManualEditResult | null>(null);
+  const [manualPhotoExposure, setManualPhotoExposure] = useState(0);
+  const [manualPhotoContrast, setManualPhotoContrast] = useState(1);
+  const [manualPhotoSaturation, setManualPhotoSaturation] = useState(1);
+  const [manualPhotoSharpness, setManualPhotoSharpness] = useState(1);
+  const [manualVideoExposure, setManualVideoExposure] = useState(0);
+  const [manualVideoContrast, setManualVideoContrast] = useState(1);
+  const [manualVideoSaturation, setManualVideoSaturation] = useState(1);
+  const [manualVideoSharpness, setManualVideoSharpness] = useState(1);
+  const [manualVideoVolume, setManualVideoVolume] = useState(1);
+  const [manualVideoFadeOut, setManualVideoFadeOut] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+
+  useEffect(() => {
+    setSelectedPhotoSourceId(null); setSelectedPhotoReferenceId(null);
+    setSelectedVideoSourceId(null); setSelectedVideoReferenceId(null);
+    setViralizeResult(null); setViralizeVideoResult(null);
+    setManualPhotoResult(null); setManualVideoResult(null);
+  }, [project?.id]);
+
+  useEffect(() => {
+    setManualPhotoExposure(0); setManualPhotoContrast(1); setManualPhotoSaturation(1); setManualPhotoSharpness(1);
+    setManualPhotoResult(null);
+  }, [selectedPhotoSource?.id]);
+
+  useEffect(() => {
+    setManualVideoExposure(0); setManualVideoContrast(1); setManualVideoSaturation(1); setManualVideoSharpness(1);
+    setManualVideoVolume(1); setManualVideoFadeOut(0); setManualVideoResult(null);
+  }, [selectedVideoSource?.id]);
 
   const refreshProjects = useCallback(async (selectId?: string) => {
     const rows = await localProjects.list();
