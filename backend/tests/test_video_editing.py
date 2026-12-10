@@ -83,7 +83,7 @@ def test_ffmpeg_executor_builds_allowlisted_filters_and_checks_output(monkeypatc
 def test_video_operation_schema_rejects_odd_resize_and_empty_audio_fade():
     with pytest.raises(ValueError, match="even"):
         PlannedVideoOperation(operation="resize", width=641, height=360, rationale="Odd dimension.")
-    with pytest.raises(ValueError, match="positive fade"):
+    with pytest.raises(ValueError, match="positive duration"):
         PlannedVideoOperation(operation="audio_fade", fade_in_seconds=0.0, fade_out_seconds=0.0, rationale="No-op fade.")
 
 
