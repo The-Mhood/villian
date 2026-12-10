@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from pathlib import Path
 from uuid import uuid4
 
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
@@ -75,6 +76,15 @@ def projects_get(project_id: str) -> LocalProject:
 def projects_update(project_id: str, payload: ProjectUpdate) -> LocalProject:
     try:
         return update_project(project_id, payload)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail="Invalid project id") from exc
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail="Project not found") from exc
+
+@app.delete("/api/projects/{project_id}", status_code=204)
+def projects_delete(project_id: str) -> None:
+    try:
+        delete_project(project_id)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail="Invalid project id") from exc
     except FileNotFoundError as exc:
