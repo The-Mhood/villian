@@ -27,7 +27,7 @@ def review_photo_quality(
         "content, identity_preserved may be null. Return a concise summary, not hidden reasoning."
     )
     response = OpenAI(api_key=os.environ["OPENAI_API_KEY"]).responses.parse(
-        model=os.getenv("VILLIAN_QC_MODEL", os.getenv("VILLIAN_AGENT_MODEL", "gpt-6-astra")),
+        model=os.getenv("VILLIAN_QC_MODEL", os.getenv("VILLIAN_AGENT_MODEL", "gpt-6.2-astra")),
         input=[{"role": "user", "content": [
             {"type": "input_text", "text": instructions},
             {"type": "input_text", "text": "REFERENCE BLUEPRINT: " + reference.model_dump_json()},
