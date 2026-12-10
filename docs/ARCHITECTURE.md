@@ -78,3 +78,10 @@ A compatibility evaluator runs between reference blueprint/source profiling and 
 The evaluator must be deterministic where metadata/blueprint evidence permits, conservative when attributes are unknown, and configurable rather than relying on a universal duration ratio. A rejected outcome short-circuits plan creation/rendering and leaves the existing edit state untouched. The UI displays the unmet reference requirements and what source media would satisfy them.
 
 A generative coverage planner can suggest creating a missing beat/angle only if the configured provider supports it and the user consents. Generated segments require provenance and continuity/identity review; identity fidelity must never be promised. Generation is not a bypass for fundamental objective, duration, or scene incompatibility. If the required continuity cannot be validated, the insertion (or request) is rejected.
+
+
+## Reference requirements presentation and assist-first decisions
+
+After blueprint analysis completes, a requirements projection service derives a per-reference checklist and presents it in a persistent workspace side panel before VIRALIZE. It groups attributes by recommended/helpful/essential, provides tolerable ranges and rationale, marks whether each attribute is already present, can be enhanced/adapted, or requires additional source footage, and exposes confidence/unknown values. The checklist is recomputed for the selected source asset.
+
+Compatibility outcomes should favor ready or ready-with-adaptations. The preflight engine should use adaptive edit strategies for ordinary mismatches (duration trimming/pacing, setting where nonessential, capture quality, framing, lighting, sound, and nonessential beats) and only soft-stop for genuinely essential missing content. Hard rejection is reserved for fundamental infeasibility, and the UI must give specific remediation. This assist-first policy is a domain rule enforced in the service and covered by tests, not merely UI copy.
