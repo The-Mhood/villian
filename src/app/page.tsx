@@ -22,7 +22,7 @@ export default function Home() {
   const [busy, setBusy] = useState(false);
   const [analyzingReferenceId, setAnalyzingReferenceId] = useState<string | null>(null);
   const [remoteVisionConfigured, setRemoteVisionConfigured] = useState(false);
-  const [remoteAiConsent, setRemoteAiConsent] = useState(false);
+  const [remoteAiConsent, setRemoteAiConsent] = useState(false);\n  const [selectedBlueprintAssetId, setSelectedBlueprintAssetId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
@@ -131,7 +131,7 @@ export default function Home() {
 
   const analyzeReference = async (assetId: string) => {
     if (!project) return;
-    setAnalyzingReferenceId(assetId); setError('');
+    setSelectedBlueprintAssetId(assetId);\n    setAnalyzingReferenceId(assetId); setError('');
     try {
       await localProjects.analyzeReference(project.id, assetId, remoteAiConsent);
       const refreshed = await localProjects.get(project.id);
@@ -174,7 +174,7 @@ export default function Home() {
   };
 
   const currentTitle = project?.title ?? (loading ? 'Loading project…' : 'No project');
-  const analyzedReference = project?.references.find((item) => item.asset_id === referenceAssets[0]?.id && item.status === 'ready');
+  const analyzedReference = project?.references.find((item) => item.asset_id === selectedBlueprintAssetId && item.status === 'ready') ?? project?.references.find((item) => item.media_kind === mode && item.status === 'ready' && item.asset_id);
   const blueprintValues = analyzedReference?.blueprint as Record<string, unknown> | undefined;
   return <main className="studio-shell">
     <aside className="sidebar">
