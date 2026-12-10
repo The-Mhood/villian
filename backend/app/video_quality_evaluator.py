@@ -18,7 +18,7 @@ def review_video_quality(
 ) -> VideoQualityReview:
     source_profile = probe_video(source_path)
     rendered_profile = probe_video(rendered_path)
-    audio_preserved = source_profile["audio_present"] == rendered_profile["audio_present"]
+    audio_stream_retained = source_profile["audio_present"] == rendered_profile["audio_present"]
     instructions = (
         "You are Villian's independent video quality-control reviewer. Compare the source and candidate using the "
         "ordered sampled frames, the reference blueprint, and the applied edit plan. Evaluate visual consistency "
@@ -35,7 +35,7 @@ def review_video_quality(
         {"type": "input_text", "text": "APPLIED VIDEO PLAN: " + plan.model_dump_json()},
         {"type": "input_text", "text": f"SOURCE STREAM PROFILE: {source_profile}"},
         {"type": "input_text", "text": f"OUTPUT STREAM PROFILE: {rendered_profile}"},
-        {"type": "input_text", "text": f"Audio stream presence preserved: {audio_preserved}"},
+        {"type": "input_text", "text": f"Audio stream retained: {audio_stream_retained}"},
     ]
     content.extend({"type": "input_image", "image_url": frame, "detail": "high"} for frame in _sample_video_frames(source_path, limit=4))
     content.extend({"type": "input_image", "image_url": frame, "detail": "high"} for frame in _sample_video_frames(rendered_path, limit=4))
@@ -47,7 +47,7 @@ def review_video_quality(
     review = response.output_parsed
     if not isinstance(review, VideoQualityReview):
         raise ValueError("Video quality evaluator did not return a valid review")
-    review.audio_preserved = audio_preserved
-    if not audio_preserved:
+    review.audio_stream_retained = audio_stream_retained
+    if not audio_stream_retained:
         review.passed = False
     return review
