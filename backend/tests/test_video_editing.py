@@ -172,3 +172,26 @@ def test_video_quality_review_downgrades_inconsistent_pass():
         summary="Motion consistency was not preserved.",
     )
     assert review.passed is False
+
+
+
+def test_odd_source_dimensions_are_normalized_for_h264(monkeypatch, tmp_path):
+    source = tmp_path / "odd-source.mp4"
+    source.write_bytes(b"odd-dimension source")
+    output = tmp_path / "odd-output.mp4"
+    odd_profile = dict(PROFILE, width=1279, height=719, aspect_ratio="1279:719", audio_present=False)
+    monkeypatch.setattr("app.video_editing.probe_video", lambda path: dict(odd_profile))
+    monkeypatch.setattr("app.video_editing.shutil.which", lambda name: "ffmpeg")
+    commands = []
+
+    def fake_run(command, **kwargs):
+        commands.append(command)
+        if command[-1] != "-":
+            Path(command[-1]).write_bytes(b"rendered even output")
+        return SimpleNamespace(stdout="", stderr="")
+
+    monkeypatch.setattr("app.video_editing.subprocess.run", fake_run)
+    plan = VideoEditPlan(summary="Normalize video dimensions", operations=[], provider="local-planner")
+    apply_video_plan(source, output, plan)
+    assert "-vf" in commands[0]
+    assert "scale=trunc(iw/2)*2:trunc(ih/2)*2" in commands[0][commands[0].index("-vf") + 1]
