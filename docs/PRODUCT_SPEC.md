@@ -4,6 +4,14 @@
 
 Villian is a functional desktop-oriented local-first media editor. All project assets, references, edit decisions, history snapshots, and rendered outputs stay on the user's system by default. This release excludes user accounts, payments, subscriptions, remote project databases, and multi-user collaboration.
 
+### Implemented baseline (current code state)
+- Local project/media/reference persistence, structured reference blueprints, photo and video VIRALIZE endpoints, and recovery snapshot restore.
+- Photo path: deterministic Pillow operations, optional consented GPT Image content-aware edits, and a bounded GPT-6.2 Astra quality-review/revision loop with local fallback.
+- Video path: typed FFmpeg trim/crop/resize/color/frame-rate/audio-volume/fade operations, optional consented sampled-frame planning/review, and local fallback. Audio content remains local; the current QC only verifies audio-stream retention.
+- Workspace inline source/render previews and basic manual sliders (exposure, contrast, saturation, sharpness; video volume/fade). Manual changes reapply from a stable base rather than stacking and create recovery snapshots.
+
+Not implemented yet: integrated agent chat, full photo/video timeline controls, manual crop/trim/position/overlay UI, richer asynchronous progress/cancellation, desktop packaging, and social account features. These remain the target scope below rather than claims about the current build.
+
 ## Core experience
 
 One workspace contains media preview, timeline/photo controls, a media bin, edit controls, and an integrated agent chat. Avoid separate editor pages or a prompt-only interface.
