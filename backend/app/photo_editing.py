@@ -109,6 +109,10 @@ def validate_operation(operation: PlannedPhotoOperation) -> None:
         width, height = params["width"], params["height"]
         if not (1 <= width <= 8192 and 1 <= height <= 8192 and int(width) == width and int(height) == height):
             raise ValueError("Resize dimensions must be integer values from 1 to 8192")
+    elif operation.operation == "generative_edit":
+        prompt = params.get("prompt")
+        if not isinstance(prompt, str) or not 20 <= len(prompt.strip()) <= 32000:
+            raise ValueError("Generative edit requires a scoped prompt between 20 and 32000 characters")
 
 
 def apply_photo_plan(source_path: Path, output_path: Path, plan: PhotoEditPlan) -> dict[str, bool | float | str]:
@@ -125,6 +129,8 @@ def apply_photo_plan(source_path: Path, output_path: Path, plan: PhotoEditPlan) 
     for operation in plan.operations:
         params = operation.parameters
         name = operation.operation
+        if name == "generative_edit":
+            raise ValueError("Generative edits must be executed through the configured image-edit provider")
         if name == "crop":
             width, height = image.size
             box = (
