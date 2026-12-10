@@ -1,6 +1,7 @@
 from io import BytesIO
 
 from PIL import Image
+import pytest
 from fastapi.testclient import TestClient
 
 from app.main import app
