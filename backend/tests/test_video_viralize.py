@@ -4,7 +4,7 @@ import shutil
 from fastapi.testclient import TestClient
 
 from app.main import app
-from app.schemas import Confidence, PlannedVideoOperation, VideoBlueprint, VideoEditPlan, VideoQualityReview
+from app.schemas import Confidence, PlannedVideoOperation, VideoBlueprint, VideoEditPlan, VideoQualityReview, SourceReferenceCompatibility
 
 
 PROFILE = {
@@ -102,6 +102,9 @@ def test_video_agent_quality_loop_requests_one_targeted_revision(tmp_path, monke
     monkeypatch.setattr("app.main.analyze_reference", lambda path, kind: reference_blueprint)
     monkeypatch.setattr("app.video_viralize_service.probe_video", lambda path: dict(PROFILE))
     monkeypatch.setattr("app.main.probe_video", lambda path: dict(PROFILE))
+    monkeypatch.setattr("app.main.is_configured", lambda: True)
+    monkeypatch.setattr("app.main.analyze_video_with_vision", lambda _path: reference_blueprint)
+    monkeypatch.setattr("app.main.compare_video_blueprints_with_vision", lambda _reference, _source: SourceReferenceCompatibility(compatibility="compatible", confidence="high", summary="The source and reference objectives are comparable."))
     planner_feedback = []
 
     def fake_plan(source_path, reference, remote_ai_consent, revision_feedback=None, previous_plan=None):
