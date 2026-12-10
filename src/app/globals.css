@@ -19,3 +19,5 @@
 .manual-slider input[type=range]{width:100%;accent-color:var(--lime);cursor:pointer}
 .manual-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .manual-actions .viralize-button{flex:1;min-width:180px}
+
+.generation-status{display:block;color:#92998d;font-size:10px;line-height:1.6;margin:-5px 0 13px;padding:8px 10px;border:1px solid var(--border);border-radius:6px;background:var(--panel-2)}
