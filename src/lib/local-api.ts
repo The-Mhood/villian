@@ -29,7 +29,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   if (response.status === 204) return undefined as T;
   return response.json() as Promise<T>;
 }
-export const localProjects = {
+export const localProjects = {\n  capabilities: () => request<{ remote_vision_configured: boolean; remote_vision_requires_consent: boolean }>('/api/capabilities'),
   list: () => request<LocalProject[]>('/api/projects'),
   create: (title: string) => request<LocalProject>('/api/projects', { method: 'POST', body: JSON.stringify({ title }) }),
   get: (id: string) => request<LocalProject>(`/api/projects/${encodeURIComponent(id)}`),
@@ -47,6 +47,6 @@ export const localProjects = {
     }
     return response.json() as Promise<LocalProject>;
   },
-  analyzeReference: (projectId: string, assetId: string) => request<{ status: string; media_kind: 'video' | 'photo'; blueprint: Record<string, unknown> | null; message: string }>(`/api/projects/${encodeURIComponent(projectId)}/references/${encodeURIComponent(assetId)}/analyze`, { method: 'POST' }),
+  analyzeReference: (projectId: string, assetId: string, remoteAiConsent = false) => request<{ status: string; media_kind: 'video' | 'photo'; blueprint: Record<string, unknown> | null; message: string; provider?: string }>(`/api/projects/${encodeURIComponent(projectId)}/references/${encodeURIComponent(assetId)}/analyze`, { method: 'POST', body: JSON.stringify({ remote_ai_consent: remoteAiConsent }) }),
   assetUrl: (projectId: string, assetId: string) => `${API_BASE}/api/projects/${encodeURIComponent(projectId)}/assets/${encodeURIComponent(assetId)}`,
 };
