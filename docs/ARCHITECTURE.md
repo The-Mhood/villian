@@ -53,3 +53,13 @@ Local-first desktop shell + typed workspace UI + local application service + med
 - No secrets in manifests, logs, or git.
 - Test domain operations and persistence independently from AI providers; integration tests exercise real FFmpeg/image processing where installed.
 - Keep interfaces modular for a later account/cloud/database phase, but do not implement that phase now.
+## Reference-analysis provider boundary
+
+The reference-analysis path has two distinct layers:
+
+- Local measurement (`app/reference_analysis.py`) reports image dimensions/aspect, pixel-derived contrast/saturation, available EXIF values, and video container/stream duration/aspect metadata. It assigns conservative confidence and lists fields it cannot infer.
+- Optional semantic vision (`app/ai_reference.py`) uses the OpenAI Responses API with Pydantic-validated structured output for the photo/video blueprint. Video input is a small evenly spaced sample of resized frames, not the complete video stream. Photo payloads are normalized/resized to bounded JPEG dimensions.
+
+Remote vision is inactive unless `OPENAI_API_KEY` is configured in the local API environment and the user explicitly consents in the workspace for that analysis request. The model can be selected through `VILLIAN_VISION_MODEL`; defaults to `gpt-6-astra`. Provider provenance is persisted with each reference blueprint. Remote analysis never runs silently as a fallback. Original media remains in local project storage; the provider receives the submitted photo or selected frame samples only after consent.
+
+The semantic vision pass is an analyzer, not the VIRALIZE editing agent. Milestone 4 will introduce an orchestrator and editing/generation tools that consume the blueprint and source-media profile.
