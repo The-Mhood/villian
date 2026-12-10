@@ -13,7 +13,7 @@ Villian is a local-first viral media analysis and editing application for video 
 
 ## Run locally (development)
 
-Requirements: Node.js 24+, Python 3.12+, FFmpeg/ffprobe (media engine integration is in progress).
+Requirements: Node.js 24+, Python 3.12+, FFmpeg/ffprobe (required for the upcoming media engine milestone).
 
 Terminal 1 — local API:
 
@@ -32,7 +32,7 @@ npm install
 npm run dev
 ```
 
-Open http://localhost:3000. Project data defaults to `~/Villian Projects`; set `VILLIAN_HOME` to use another local directory. The initial workspace UI is being connected to the project API and media processing services in ongoing implementation batches.
+Open http://localhost:3000. Project data defaults to `~/Villian Projects`; set `VILLIAN_HOME` in the API process environment to use another local directory. The workspace currently supports creating and opening local projects, renaming projects, and importing project-owned media and reference files. Imported originals are stored under each project's `assets/` folder and their metadata is saved in the versioned `project.json` manifest. Supported import extensions are MP4, MOV, M4V, WebM, MKV, AVI for video and JPG/JPEG, PNG, WebP, TIFF, BMP, HEIC for photos; each upload is limited to 2 GB. Reference analysis, blueprint generation, VIRALIZE rendering, and full timeline editing are not yet implemented.
 
 ## Documentation
 
