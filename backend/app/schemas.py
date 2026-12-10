@@ -15,6 +15,7 @@ class Confidence(StrEnum):
 class VideoBlueprint(BaseModel):
     kind: Literal[MediaKind.VIDEO] = MediaKind.VIDEO
     aspect_ratio: str | None = None
+    source_frame_rate_fps: float | None = Field(default=None, gt=0)
     target_duration_seconds: float | None = Field(default=None, gt=0)
     pacing_bpm: float | None = Field(default=None, gt=0)
     cut_density: float | None = Field(default=None, ge=0, le=1)
@@ -39,7 +40,9 @@ class PhotoBlueprint(BaseModel):
     crop: str | None = None
     perspective: str | None = None
     lens_look: str | None = None
-    focal_length_mm: float | None = Field(default=None, gt=0)\n    exposure_time_seconds: float | None = Field(default=None, gt=0)\n    focal_length_equivalent_mm: float | None = Field(default=None, gt=0)
+    focal_length_mm: float | None = Field(default=None, gt=0)
+    exposure_time_seconds: float | None = Field(default=None, gt=0)
+    focal_length_equivalent_mm: float | None = Field(default=None, gt=0)
     zoom: float | None = Field(default=None, gt=0)
     focus_point: str | None = None
     depth_of_field: str | None = None
