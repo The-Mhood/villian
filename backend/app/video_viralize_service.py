@@ -37,8 +37,8 @@ def _quality_checks_from_review(review: VideoQualityReview, revision_attempts: i
     }
     if review.motion_consistency is not None:
         checks["ai_motion_consistency"] = review.motion_consistency
-    if review.audio_preserved is not None:
-        checks["ai_audio_preserved"] = review.audio_preserved
+    if review.audio_stream_retained is not None:
+        checks["ai_audio_stream_retained"] = review.audio_stream_retained
     if review.artifact_flags:
         checks["ai_artifact_flags"] = json.dumps(review.artifact_flags)
     return checks
