@@ -115,6 +115,7 @@ export default function Home() {
   const selectedVideoSource = videoSourceAssets.find((asset) => asset.id === selectedVideoSourceId) ?? videoSourceAssets[0];
   const selectedVideoReference = videoReferenceAssets.find((asset) => asset.id === selectedVideoReferenceId) ?? videoReferenceAssets[0];
   const videoDurationSeconds = typeof videoProfile?.duration_seconds === 'number' ? videoProfile.duration_seconds : 0;
+  const effectiveVideoDuration = Math.max(0, manualVideoTrimEnd - manualVideoTrimStart);
 
   useEffect(() => {
     if (!project || !selectedVideoSource) return;
@@ -144,9 +145,9 @@ export default function Home() {
     setSelectedVideoSourceId(null); setSelectedVideoReferenceId(null);
     setViralizeResult(null); setViralizeVideoResult(null);
     setManualPhotoResult(null); setManualVideoResult(null);
-    setManualPhotoExposure(0); setManualPhotoContrast(1); setManualPhotoSaturation(1); setManualPhotoSharpness(1);
-    setManualVideoExposure(0); setManualVideoContrast(1); setManualVideoSaturation(1); setManualVideoSharpness(1);
-    setManualVideoVolume(1); setManualVideoFadeOut(0);
+    setManualPhotoExposure(0); setManualPhotoContrast(1); setManualPhotoSaturation(1); setManualPhotoSharpness(1); setManualPhotoCropZoom(1); setManualPhotoRotation(0);
+    setManualVideoExposure(0); setManualVideoContrast(1); setManualVideoSaturation(1); setManualVideoSharpness(1); setManualVideoCropZoom(1);
+    setManualVideoVolume(1); setManualVideoFadeOut(0); setManualVideoTrimStart(0); setManualVideoTrimEnd(0); setVideoProfile(null);
   };
 
   const createProject = async () => {
@@ -217,6 +218,8 @@ export default function Home() {
     if (manualPhotoContrast !== 1) operations.push({ operation: 'contrast', factor: manualPhotoContrast, rationale: 'User-selected manual contrast adjustment.', confidence: 'high' });
     if (manualPhotoSaturation !== 1) operations.push({ operation: 'saturation', factor: manualPhotoSaturation, rationale: 'User-selected manual saturation adjustment.', confidence: 'high' });
     if (manualPhotoSharpness !== 1) operations.push({ operation: 'sharpness', factor: manualPhotoSharpness, rationale: 'User-selected manual sharpness adjustment.', confidence: 'high' });
+    if (manualPhotoCropZoom > 1.001) { const cropSize = 1 / manualPhotoCropZoom; const cropOffset = (1 - cropSize) / 2; operations.push({ operation: 'crop', left: cropOffset, top: cropOffset, right: 1 - cropOffset, bottom: 1 - cropOffset, rationale: 'User-selected centered crop zoom.', confidence: 'high' }); }
+    if (manualPhotoRotation !== 0) operations.push({ operation: 'rotate', degrees: manualPhotoRotation, rationale: 'User-selected manual rotation.', confidence: 'high' });
     setBusy(true); setError(''); setManualPhotoResult(null); setViralizeResult(null);
     try {
       const result = await localProjects.applyManualPhoto(project.id, selectedPhotoSource.id, operations);
@@ -231,12 +234,14 @@ export default function Home() {
   const applyManualVideo = async () => {
     if (!project || !selectedVideoSource) return;
     const operations: ManualEditOperation[] = [];
+    if (videoDurationSeconds > 0 && (manualVideoTrimStart > 0 || manualVideoTrimEnd < videoDurationSeconds - 0.05)) operations.push({ operation: 'trim', start_seconds: manualVideoTrimStart, end_seconds: manualVideoTrimEnd, rationale: 'User-selected manual video trim range.', confidence: 'high' });
+    if (manualVideoCropZoom > 1.001) { const cropSize = 1 / manualVideoCropZoom; const cropOffset = (1 - cropSize) / 2; operations.push({ operation: 'crop', left: cropOffset, top: cropOffset, right: 1 - cropOffset, bottom: 1 - cropOffset, rationale: 'User-selected centered video crop zoom.', confidence: 'high' }); }
     if (manualVideoExposure !== 0) operations.push({ operation: 'exposure', stops: manualVideoExposure, rationale: 'User-selected manual video exposure adjustment.', confidence: 'high' });
     if (manualVideoContrast !== 1) operations.push({ operation: 'contrast', factor: manualVideoContrast, rationale: 'User-selected manual video contrast adjustment.', confidence: 'high' });
     if (manualVideoSaturation !== 1) operations.push({ operation: 'saturation', factor: manualVideoSaturation, rationale: 'User-selected manual video saturation adjustment.', confidence: 'high' });
     if (manualVideoSharpness !== 1) operations.push({ operation: 'sharpness', factor: manualVideoSharpness, rationale: 'User-selected manual video sharpness adjustment.', confidence: 'high' });
     if (manualVideoVolume !== 1) operations.push({ operation: 'audio_volume', volume_factor: manualVideoVolume, rationale: 'User-selected manual audio volume adjustment.', confidence: 'high' });
-    if (manualVideoFadeOut > 0) operations.push({ operation: 'audio_fade', fade_out_seconds: manualVideoFadeOut, rationale: 'User-selected manual audio fade-out.', confidence: 'high' });
+    if (manualVideoFadeOut > 0 && effectiveVideoDuration > 0) operations.push({ operation: 'audio_fade', fade_out_seconds: Math.min(manualVideoFadeOut, effectiveVideoDuration), rationale: 'User-selected manual audio fade-out.', confidence: 'high' });
     setBusy(true); setError(''); setManualVideoResult(null); setViralizeVideoResult(null);
     try {
       const result = await localProjects.applyManualVideo(project.id, selectedVideoSource.id, operations);
