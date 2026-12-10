@@ -54,6 +54,7 @@ def test_video_viralize_endpoint_persists_render_and_restorable_snapshot(tmp_pat
     reference_blueprint = VideoBlueprint(aspect_ratio="16:9", source_frame_rate_fps=30.0, target_duration_seconds=2.0, confidence=Confidence.MEDIUM)
     monkeypatch.setattr("app.main.analyze_reference", lambda path, kind: reference_blueprint)
     monkeypatch.setattr("app.video_viralize_service.probe_video", lambda path: dict(PROFILE))
+    monkeypatch.setattr("app.main.probe_video", lambda path: dict(PROFILE))
     monkeypatch.setattr(
         "app.video_viralize_service.plan_video_edit",
         lambda *args, **kwargs: VideoEditPlan(
