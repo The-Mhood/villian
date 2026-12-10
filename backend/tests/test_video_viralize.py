@@ -101,6 +101,7 @@ def test_video_agent_quality_loop_requests_one_targeted_revision(tmp_path, monke
     reference_blueprint = VideoBlueprint(aspect_ratio="16:9", target_duration_seconds=2.0, confidence=Confidence.MEDIUM)
     monkeypatch.setattr("app.main.analyze_reference", lambda path, kind: reference_blueprint)
     monkeypatch.setattr("app.video_viralize_service.probe_video", lambda path: dict(PROFILE))
+    monkeypatch.setattr("app.main.probe_video", lambda path: dict(PROFILE))
     planner_feedback = []
 
     def fake_plan(source_path, reference, remote_ai_consent, revision_feedback=None, previous_plan=None):
