@@ -12,7 +12,7 @@ from fastapi.responses import FileResponse
 from openai import APIError
 from dotenv import load_dotenv
 
-from app.ai_reference import analyze_photo_with_vision, analyze_video_with_vision, is_configured
+from app.ai_reference import analyze_photo_with_vision, analyze_video_with_vision, compare_video_blueprints_with_vision, is_configured
 from app.reference_analysis import analyze_reference
 from app.schemas import AnalyzeReferenceRequest, BlueprintResponse, MediaKind, PhotoBlueprint, ViralizePhotoRequest, ViralizePhotoResponse, VideoBlueprint, ViralizeVideoRequest, ViralizeVideoResponse, ManualPhotoEditRequest, ManualVideoEditRequest, ManualEditResponse, AssetProfileResponse, AgentChatRequest, AgentChatPhotoResponse, AgentChatVideoResponse
 from app.viralize_service import run_photo_viralize
@@ -276,7 +276,7 @@ def projects_analyze_reference(project_id: str, asset_id: str, payload: AnalyzeR
 
 
 @app.get("/api/projects/{project_id}/references/{asset_id}/requirements", response_model=ReferenceRequirementsResponse)
-def projects_reference_requirements(project_id: str, asset_id: str, source_asset_id: str | None = None) -> ReferenceRequirementsResponse:
+def projects_reference_requirements(project_id: str, asset_id: str, source_asset_id: str | None = None, remote_ai_consent: bool = False) -> ReferenceRequirementsResponse:
     """Return an inspectable, advisory checklist for an analyzed video reference."""
     try:
         project = get_project(project_id)
@@ -318,8 +318,36 @@ def projects_reference_requirements(project_id: str, asset_id: str, source_asset
         except (ValueError, RuntimeError, subprocess.SubprocessError, OSError) as exc:
             raise HTTPException(status_code=422, detail="Unable to measure selected source video") from exc
 
+    semantic_review = None
+    if remote_ai_consent:
+        if not is_configured():
+            raise HTTPException(status_code=422, detail="Remote semantic preflight requires a configured AI provider")
+        source_asset = next(
+            (item for item in project.assets if item.get("id") == source_asset_id and item.get("category") == "media" and item.get("media_kind") == "video"),
+            None,
+        )
+        reference_asset = next(
+            (item for item in project.assets if item.get("id") == asset_id and item.get("category") == "reference" and item.get("media_kind") == "video"),
+            None,
+        )
+        if source_asset is None or reference_asset is None:
+            raise HTTPException(status_code=404, detail="Source or reference video asset not found for semantic preflight")
+        reference_relative = Path(str(reference_asset.get("storage_path", "")))
+        if reference_relative.is_absolute() or ".." in reference_relative.parts:
+            raise HTTPException(status_code=400, detail="Invalid reference asset path")
+        reference_path = (directory / reference_relative).resolve()
+        if directory not in reference_path.parents or not reference_path.is_file():
+            raise HTTPException(status_code=404, detail="Reference video file not found")
+        try:
+            source_blueprint = analyze_video_with_vision(source_path)
+            semantic_review = compare_video_blueprints_with_vision(blueprint, source_blueprint)
+        except APIError as exc:
+            raise HTTPException(status_code=502, detail="Remote semantic preflight failed. Check provider access and configured model.") from exc
+        except (ValueError, RuntimeError, OSError, subprocess.SubprocessError) as exc:
+            raise HTTPException(status_code=422, detail="Unable to complete semantic source-reference preflight") from exc
+
     requirements = build_video_requirements(blueprint, source_profile)
-    requirements["preflight"] = evaluate_video_compatibility(blueprint, source_profile)
+    requirements["preflight"] = evaluate_video_compatibility(blueprint, source_profile, semantic_review)
     return ReferenceRequirementsResponse.model_validate(requirements)
 
 
