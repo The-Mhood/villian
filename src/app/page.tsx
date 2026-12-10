@@ -1,22 +1,175 @@
 'use client';
-import { useState } from 'react';
-import { Aperture, AudioLines, Clapperboard, FolderOpen, Image as ImageIcon, Layers3, Plus, Settings2, Sparkles, Upload, Video, WandSparkles } from 'lucide-react';
+
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  Aperture, AudioLines, Clapperboard, FolderOpen, Image as ImageIcon, Layers3,
+  Plus, Settings2, Sparkles, Upload, Video, WandSparkles, X, RefreshCw,
+} from 'lucide-react';
+import { localProjects, type LocalAsset, type LocalProject } from '@/lib/local-api';
+
 type Mode = 'video' | 'photo';
+const titleFromFilename = (name: string) => name.replace(/\.[^.]+$/, '').slice(0, 120) || 'Untitled project';
+const prettySize = (bytes: number) => bytes >= 1024 * 1024 * 1024
+  ? `${(bytes / 1024 / 1024 / 1024).toFixed(2)} GB`
+  : `${(bytes / 1024 / 1024).toFixed(1)} MB`;
+
 export default function Home() {
- const [mode,setMode]=useState<Mode>('video'); const [files,setFiles]=useState<File[]>([]); const [reference,setReference]=useState(''); const [project,setProject]=useState('Untitled project');
- const addFiles=(list:FileList|null)=>{if(list)setFiles(prev=>[...prev,...Array.from(list)]);};
- return <main className="studio-shell">
-  <aside className="sidebar"><div className="brand"><span className="brand-mark"><Aperture size={21}/></span><span>VILLIAN</span><span className="local-pill">LOCAL</span></div>
-   <button className="new-project"><Plus size={16}/> New project</button><div className="side-label">WORKSPACE</div><button className="side-item active"><Layers3 size={17}/> Studio</button><button className="side-item"><FolderOpen size={17}/> Projects</button><div className="side-label">LIBRARY</div><button className="side-item"><Video size={17}/> Video assets</button><button className="side-item"><ImageIcon size={17}/> Photo assets</button><div className="sidebar-bottom"><button className="side-item"><Settings2 size={17}/> Settings</button><div className="storage"><div className="storage-top"><span>Local workspace</span><span>On this device</span></div><div className="storage-track"><i/></div><small>Files stay on your system</small></div></div>
-  </aside>
-  <section className="main-area"><header className="topbar"><div className="crumb">Studio <span>/</span> <strong>{project}</strong></div><div className="top-actions"><span className="privacy"><span/> Local storage enabled</span><button className="icon-button" aria-label="Settings"><Settings2 size={17}/></button><div className="avatar">V</div></div></header>
-   <div className="workspace"><div className="welcome-row"><div><div className="eyebrow">CREATIVE WORKSPACE</div><h1>Make the style. <em>Make it yours.</em></h1><p>Analyze what makes a reference stand out, then apply its creative blueprint to your media.</p></div><button className="project-name" onClick={()=>{const n=prompt('Project name',project);if(n?.trim())setProject(n.trim())}}><FolderOpen size={16}/>{project}</button></div>
-   <div className="mode-switch"><button className={mode==='video'?'selected':''} onClick={()=>setMode('video')}><Clapperboard size={16}/> Video studio</button><button className={mode==='photo'?'selected':''} onClick={()=>setMode('photo')}><ImageIcon size={16}/> Photo studio</button><span className="mode-note">Shared blueprint engine · media-specific tools</span></div>
-   <div className="studio-grid"><section className="panel reference-panel"><div className="panel-heading"><div><span className="step">01</span><h2>Reference</h2></div><span className="tag">STYLE SOURCE</span></div><p className="panel-desc">Add a {mode==='video'?'viral video':'viral photo'} to extract its creative blueprint.</p><div className="reference-drop"><div className="drop-icon"><Sparkles size={21}/></div><strong>Bring in your reference</strong><span>Paste a supported link or import a local file</span><div className="reference-input"><input value={reference} onChange={e=>setReference(e.target.value)} placeholder="Paste reference URL…"/><button title="Analyze reference" onClick={()=>alert('Reference analysis service will be connected in the next implementation batch.')}><WandSparkles size={16}/></button></div><label className="outline-button"><Upload size={15}/> Import reference<input type="file" accept={mode==='video'?'video/*':'image/*'} hidden onChange={e=>addFiles(e.target.files)}/></label></div><div className="panel-foot"><span className="dot-lime"/> Blueprint covers composition, lens look, focus, lighting, color, quality{mode==='video'?', pacing, cuts and audio':''}.</div></section>
-   <section className="panel media-panel"><div className="panel-heading"><div><span className="step">02</span><h2>Your media</h2></div><span className="tag">SOURCE ASSETS</span></div><p className="panel-desc">Import the {mode==='video'?'footage':'photos'} you want to transform.</p><label className="media-drop"><div className="upload-orb"><Upload size={20}/></div><strong>Drop files here or browse</strong><span>{mode==='video'?'MP4, MOV, WebM':'JPG, PNG, WebP, TIFF'} · Originals preserved</span><input type="file" accept={mode==='video'?'video/*':'image/*'} multiple onChange={e=>addFiles(e.target.files)}/></label><div className="asset-list">{files.length===0?<div className="empty-assets"><span>No media imported yet</span><span>Assets will appear here</span></div>:files.map((f,i)=><div className="asset-row" key={`${f.name}-${i}`}><span className="asset-icon">{mode==='video'?<Video size={16}/>:<ImageIcon size={16}/>}</span><span className="asset-name">{f.name}<small>{(f.size/1024/1024).toFixed(1)} MB · selected locally</small></span><button onClick={()=>setFiles(prev=>prev.filter((_,j)=>j!==i))}>Remove</button></div>)}</div></section>
-   <section className="panel blueprint-panel"><div className="panel-heading"><div><span className="step">03</span><h2>Creative blueprint</h2></div><span className="tag muted-tag">AWAITING ANALYSIS</span></div><div className="blueprint-empty"><div className="blueprint-graphic"><div className="graphic-ring ring-one"/><div className="graphic-ring ring-two"/><div className="graphic-center"><WandSparkles size={25}/></div></div><strong>Your blueprint takes shape here</strong><span>Reference analysis will map the visual qualities and editing language into an editable blueprint.</span></div></section>
-   <section className="panel viralize-panel"><div className="viralize-content"><div className="viralize-icon"><Sparkles size={20}/></div><div><h2>Ready to VIRALIZE?</h2><p>Apply the reference blueprint to your media. This will replace the current edit state after saving a recovery snapshot.</p></div></div><button className="viralize-button" disabled={!files.length}><WandSparkles size={17}/> VIRALIZE <span>→</span></button></section>
-   </div><footer className="workspace-footer"><span><AudioLines size={14}/> {mode==='video'?'Timeline, audio & visual controls':'Image, lens & portrait controls'} will live in the unified editor</span><span>Villian · Local-first creative tools</span></footer></div>
-  </section>
- </main>
+  const [mode, setMode] = useState<Mode>('video');
+  const [project, setProject] = useState<LocalProject | null>(null);
+  const [projects, setProjects] = useState<LocalProject[]>([]);
+  const [referenceUrl, setReferenceUrl] = useState('');
+  const [projectsOpen, setProjectsOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+
+  const refreshProjects = useCallback(async (selectId?: string) => {
+    const rows = await localProjects.list();
+    setProjects(rows);
+    if (selectId) {
+      const selected = await localProjects.get(selectId);
+      setProject(selected);
+      return selected;
+    }
+    if (project && rows.some((row) => row.id === project.id)) {
+      const refreshed = await localProjects.get(project.id);
+      setProject(refreshed);
+      return refreshed;
+    }
+    if (rows.length) {
+      const selected = await localProjects.get(rows[0].id);
+      setProject(selected);
+      return selected;
+    }
+    const created = await localProjects.create('Untitled project');
+    setProjects([created]);
+    setProject(created);
+    return created;
+  }, [project]);
+
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      try {
+        const rows = await localProjects.list();
+        if (!active) return;
+        setProjects(rows);
+        const selected = rows.length ? await localProjects.get(rows[0].id) : await localProjects.create('Untitled project');
+        if (!active) return;
+        setProject(selected);
+        if (!rows.length) setProjects([selected]);
+      } catch (cause) {
+        if (active) setError(cause instanceof Error ? cause.message : 'Unable to connect to local project storage. Start the Villian API.');
+      } finally {
+        if (active) setLoading(false);
+      }
+    })();
+    return () => { active = false; };
+  }, []);
+
+  const visibleAssets = useMemo(
+    () => project?.assets.filter((asset) => asset.category === 'media' && asset.media_kind === mode) ?? [],
+    [project, mode],
+  );
+  const referenceAssets = useMemo(
+    () => project?.assets.filter((asset) => asset.category === 'reference' && asset.media_kind === mode) ?? [],
+    [project, mode],
+  );
+
+  const createProject = async () => {
+    setBusy(true); setError('');
+    try {
+      const created = await localProjects.create('Untitled project');
+      setProjects((rows) => [created, ...rows]);
+      setProject(created);
+      setProjectsOpen(false);
+      setReferenceUrl('');
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Could not create project');
+    } finally { setBusy(false); }
+  };
+
+  const openProject = async (id: string) => {
+    setBusy(true); setError('');
+    try { await refreshProjects(id); setProjectsOpen(false); setReferenceUrl(''); }
+    catch (cause) { setError(cause instanceof Error ? cause.message : 'Could not open project'); }
+    finally { setBusy(false); }
+  };
+
+  const renameProject = async () => {
+    if (!project) return;
+    const name = prompt('Project name', project.title);
+    if (!name?.trim() || name.trim() === project.title) return;
+    setBusy(true); setError('');
+    try {
+      const updated = await localProjects.update(project.id, { title: name.trim() });
+      setProject(updated);
+      setProjects((rows) => rows.map((row) => row.id === updated.id ? updated : row));
+    } catch (cause) { setError(cause instanceof Error ? cause.message : 'Could not rename project'); }
+    finally { setBusy(false); }
+  };
+
+  const importFiles = async (list: FileList | null, category: 'media' | 'reference') => {
+    if (!list?.length || !project) return;
+    const selected = Array.from(list);
+    setBusy(true); setError('');
+    try {
+      let current = project;
+      for (const file of selected) {
+        const kind: Mode = file.type.startsWith('video/') ? 'video' : file.type.startsWith('image/') ? 'photo' : mode;
+        if (kind !== mode) {
+          throw new Error(`“${file.name}” is a ${kind} file. Switch to the ${kind} studio to import it.`);
+        }
+        current = await localProjects.importAsset(current.id, file, kind, category);
+      }
+      setProject(current);
+      setProjects((rows) => rows.map((row) => row.id === current.id ? current : row));
+    } catch (cause) { setError(cause instanceof Error ? cause.message : 'Media import failed'); }
+    finally { setBusy(false); }
+  };
+
+  const removeAsset = async (asset: LocalAsset) => {
+    // Removal will be enabled alongside the safe backend asset-delete endpoint.
+    setError('Imported originals are preserved. Asset removal is not enabled yet.');
+  };
+
+  const currentTitle = project?.title ?? (loading ? 'Loading project…' : 'No project');
+  return <main className="studio-shell">
+    <aside className="sidebar">
+      <div className="brand"><span className="brand-mark"><Aperture size={21}/></span><span>VILLIAN</span><span className="local-pill">LOCAL</span></div>
+      <button className="new-project" onClick={createProject} disabled={busy}><Plus size={16}/> New project</button>
+      <div className="side-label">WORKSPACE</div>
+      <button className="side-item active"><Layers3 size={17}/> Studio</button>
+      <button className={`side-item ${projectsOpen ? 'active' : ''}`} onClick={() => setProjectsOpen((open) => !open)}><FolderOpen size={17}/> Projects <span className="side-count">{projects.length}</span></button>
+      {projectsOpen && <div className="project-list">{projects.length ? projects.map((row) => <button key={row.id} className={`project-list-item ${project?.id === row.id ? 'current' : ''}`} onClick={() => openProject(row.id)} disabled={busy}><span>{row.title}</span><small>{row.assets.length} assets</small></button>) : <small className="project-list-empty">No saved projects</small>}</div>}
+      <div className="side-label">LIBRARY</div>
+      <button className="side-item" onClick={() => setMode('video')}><Video size={17}/> Video assets</button>
+      <button className="side-item" onClick={() => setMode('photo')}><ImageIcon size={17}/> Photo assets</button>
+      <div className="sidebar-bottom"><button className="side-item" disabled><Settings2 size={17}/> Settings</button><div className="storage"><div className="storage-top"><span>Local workspace</span><span>On this device</span></div><div className="storage-track"><i/></div><small>Files stay on your system</small></div></div>
+    </aside>
+    <section className="main-area">
+      <header className="topbar"><div className="crumb">Studio <span>/</span> <strong>{currentTitle}</strong></div><div className="top-actions"><span className="privacy"><span/> Local storage enabled</span><button className="icon-button" aria-label="Settings" disabled><Settings2 size={17}/></button><div className="avatar">V</div></div></header>
+      <div className="workspace">
+        {error && <div className="error-banner" role="alert"><span>{error}</span><button onClick={() => setError('')} aria-label="Dismiss"><X size={15}/></button></div>}
+        {loading && <div className="loading-banner"><RefreshCw size={14}/> Loading local projects…</div>}
+        <div className="welcome-row"><div><div className="eyebrow">CREATIVE WORKSPACE</div><h1>Make the style. <em>Make it yours.</em></h1><p>Analyze what makes a reference stand out, then apply its creative blueprint to your media.</p></div><button className="project-name" onClick={renameProject} disabled={!project || busy}><FolderOpen size={16}/>{currentTitle}</button></div>
+        <div className="mode-switch"><button className={mode==='video'?'selected':''} onClick={()=>setMode('video')}><Clapperboard size={16}/> Video studio</button><button className={mode==='photo'?'selected':''} onClick={()=>setMode('photo')}><ImageIcon size={16}/> Photo studio</button><span className="mode-note">Shared blueprint engine · media-specific tools</span></div>
+        <div className="studio-grid">
+          <section className="panel reference-panel"><div className="panel-heading"><div><span className="step">01</span><h2>Reference</h2></div><span className="tag">STYLE SOURCE</span></div><p className="panel-desc">Add a {mode==='video'?'viral video':'viral photo'} to extract its creative blueprint.</p>
+            <div className="reference-drop"><div className="drop-icon"><Sparkles size={21}/></div><strong>Bring in your reference</strong><span>Paste a supported link or import a local file</span><div className="reference-input"><input value={referenceUrl} onChange={(e)=>setReferenceUrl(e.target.value)} placeholder="Paste reference URL…" disabled={busy}/><button title="Analyze reference" disabled><WandSparkles size={16}/></button></div>
+              <label className="outline-button"><Upload size={15}/> Import reference<input type="file" accept={mode==='video'?'video/*':'image/*'} hidden onChange={(e)=>{void importFiles(e.target.files,'reference');e.currentTarget.value='';}} disabled={busy}/></label>
+              {referenceAssets.length > 0 && <div className="reference-saved">{referenceAssets.length} reference file{referenceAssets.length===1?'':'s'} saved locally</div>}
+            </div><div className="panel-foot"><span className="dot-lime"/> Blueprint covers composition, lens look, focus, lighting, color, quality{mode==='video'?', pacing, cuts and audio':''}.</div>
+          </section>
+          <section className="panel media-panel"><div className="panel-heading"><div><span className="step">02</span><h2>Your media</h2></div><span className="tag">SOURCE ASSETS</span></div><p className="panel-desc">Import the {mode==='video'?'footage':'photos'} you want to transform.</p>
+            <label className="media-drop"><div className="upload-orb"><Upload size={20}/></div><strong>{busy?'Importing to project…':'Drop files here or browse'}</strong><span>{mode==='video'?'MP4, MOV, WebM':'JPG, PNG, WebP, TIFF'} · Originals preserved</span><input type="file" accept={mode==='video'?'video/*':'image/*'} multiple onChange={(e)=>{void importFiles(e.target.files,'media');e.currentTarget.value='';}} disabled={busy || !project}/></label>
+            <div className="asset-list">{visibleAssets.length===0?<div className="empty-assets"><span>No {mode} media imported yet</span><span>Imports are saved inside this project</span></div>:visibleAssets.map((asset)=><div className="asset-row" key={asset.id}><span className="asset-icon">{mode==='video'?<Video size={16}/>:<ImageIcon size={16}/>}</span><span className="asset-name">{asset.original_name}<small>{prettySize(asset.size_bytes)} · stored locally</small></span><a className="asset-open" href={localProjects.assetUrl(project!.id,asset.id)} target="_blank" rel="noreferrer">Open</a></div>)}</div>
+          </section>
+          <section className="panel blueprint-panel"><div className="panel-heading"><div><span className="step">03</span><h2>Creative blueprint</h2></div><span className="tag muted-tag">AWAITING ANALYSIS</span></div><div className="blueprint-empty"><div className="blueprint-graphic"><div className="graphic-ring ring-one"/><div className="graphic-ring ring-two"/><div className="graphic-center"><WandSparkles size={25}/></div></div><strong>Your blueprint takes shape here</strong><span>Reference analysis will map the visual qualities and editing language into an editable blueprint.</span></div></section>
+          <section className="panel viralize-panel"><div className="viralize-content"><div className="viralize-icon"><Sparkles size={20}/></div><div><h2>Ready to VIRALIZE?</h2><p>Apply the reference blueprint to your media. This will replace the current edit state after saving a recovery snapshot.</p></div></div><button className="viralize-button" disabled><WandSparkles size={17}/> VIRALIZE <span>→</span></button></section>
+        </div>
+        <footer className="workspace-footer"><span><AudioLines size={14}/> {mode==='video'?'Timeline, audio & visual controls':'Image, lens & portrait controls'} will live in the unified editor</span><span>Villian · Local-first creative tools</span></footer>
+      </div>
+    </section>
+  </main>;
 }
