@@ -1,16 +1,27 @@
+export type LocalAsset = {
+  id: string;
+  original_name: string;
+  media_kind: 'video' | 'photo';
+  category: 'media' | 'reference';
+  storage_path: string;
+  size_bytes: number;
+};
 export type LocalProject = {
   id: string;
   title: string;
   schema_version: number;
   created_at: string;
   updated_at: string;
-  assets: Record<string, unknown>[];
+  assets: LocalAsset[];
   edit_state: Record<string, unknown>;
   references: Record<string, unknown>[];
 };
 const API_BASE = process.env.NEXT_PUBLIC_VILLIAN_API ?? 'http://127.0.0.1:8000';
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(`${API_BASE}${path}`, { ...init, headers: { 'Content-Type': 'application/json', ...init?.headers } });
+  const response = await fetch(`${API_BASE}${path}`, {
+    ...init,
+    headers: { 'Content-Type': 'application/json', ...init?.headers },
+  });
   if (!response.ok) {
     const detail = await response.json().catch(() => null) as { detail?: string } | null;
     throw new Error(detail?.detail ?? `Local API request failed (${response.status})`);
@@ -24,4 +35,17 @@ export const localProjects = {
   get: (id: string) => request<LocalProject>(`/api/projects/${encodeURIComponent(id)}`),
   update: (id: string, patch: Partial<Pick<LocalProject, 'title' | 'assets' | 'edit_state' | 'references'>>) => request<LocalProject>(`/api/projects/${encodeURIComponent(id)}`, { method: 'PUT', body: JSON.stringify(patch) }),
   delete: (id: string) => request<void>(`/api/projects/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+  importAsset: async (id: string, file: File, mediaKind: 'video' | 'photo', category: 'media' | 'reference' = 'media') => {
+    const form = new FormData();
+    form.append('file', file);
+    form.append('media_kind', mediaKind);
+    form.append('category', category);
+    const response = await fetch(`${API_BASE}/api/projects/${encodeURIComponent(id)}/assets`, { method: 'POST', body: form });
+    if (!response.ok) {
+      const detail = await response.json().catch(() => null) as { detail?: string } | null;
+      throw new Error(detail?.detail ?? `Media import failed (${response.status})`);
+    }
+    return response.json() as Promise<LocalProject>;
+  },
+  assetUrl: (projectId: string, assetId: string) => `${API_BASE}/api/projects/${encodeURIComponent(projectId)}/assets/${encodeURIComponent(assetId)}`,
 };
