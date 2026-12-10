@@ -476,6 +476,26 @@ def projects_viralize_video(project_id: str, payload: ViralizeVideoRequest) -> V
     if directory not in source_path.parents or not source_path.is_file():
         raise HTTPException(status_code=404, detail="Source video file not found")
 
+    try:
+        source_profile = probe_video(source_path)
+    except (ValueError, RuntimeError, subprocess.SubprocessError, OSError) as exc:
+        raise HTTPException(status_code=422, detail="Unable to measure selected source video") from exc
+    preflight = evaluate_video_compatibility(blueprint, source_profile)
+    if preflight["decision"] == "soft_stop":
+        limitation = preflight["limitations"][0]
+        raise HTTPException(
+            status_code=409,
+            detail=f"Preflight soft stop — {limitation['title']}. {limitation['detail']} Remedy: {limitation['remedy']}",
+        )
+    if preflight["decision"] == "adapt":
+        guidance = "; ".join(preflight["adaptation_actions"])
+        blueprint = blueprint.model_copy(update={
+            "limitations": [
+                *blueprint.limitations,
+                f"Preflight adaptation guidance based on source duration: {guidance}. Do not treat ordinary capture quality as a blocker.",
+            ],
+        })
+
     result: VideoViralizeResponse | None = None
     try:
         result = run_video_viralize(
