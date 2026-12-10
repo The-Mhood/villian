@@ -3,42 +3,45 @@ from __future__ import annotations
 import json
 import shutil
 import subprocess
+from fractions import Fraction
+from math import gcd
 from pathlib import Path
 from typing import Any
 
-from PIL import Image, ImageStat, UnidentifiedImageError
+from PIL import Image, ImageFilter, ImageStat, UnidentifiedImageError
 
 from app.schemas import Confidence, PhotoBlueprint, VideoBlueprint
 
 
 def analyze_photo(path: Path) -> PhotoBlueprint:
-    """Measure observable photo properties; do not hallucinate scene/lens attributes."""
+    """Measure objective photo properties without claiming visual scene understanding."""
     with Image.open(path) as image:
         image.load()
         width, height = image.size
         rgb = image.convert("RGB")
         stats = ImageStat.Stat(rgb)
-        means = stats.mean
-        luminance = (0.2126 * means[0] + 0.7152 * means[1] + 0.0722 * means[2]) / 255
         contrast = sum(stats.stddev) / (3 * 255)
         exif = image.getexif()
         focal = exif.get(37386)  # EXIF focal length in mm
+        exposure_time = exif.get(33434)  # EXIF shutter duration in seconds
         focal_mm = float(focal) if focal is not None else None
-        exposure = exif.get(33434)
-        exposure_value = float(exposure) if exposure is not None else None
+        exposure_seconds = float(exposure_time) if exposure_time is not None else None
         ratio = width / height if height else 0
         orientation = "landscape" if ratio > 1.05 else "portrait" if ratio < 0.95 else "square"
+        saturation = ImageStat.Stat(rgb.convert("HSV")).mean[1] / 255
+        sharpness = ImageStat.Stat(rgb.convert("L").filter(ImageFilter.FIND_EDGES)).mean[0] / 255
         limitations = [
-            "Subject, composition intent, lighting setup, focus point, and depth of field require visual AI interpretation; this local pass does not claim to infer them.",
-            "Focal length and exposure are reported only when present in EXIF metadata.",
+            "Subject, composition intent, lighting setup, focus point, and depth of field require AI visual interpretation; this local pass does not infer them.",
+            "Focal length and shutter duration are reported only when present in EXIF metadata. Actual focal length is not equivalent focal length.",
         ]
         return PhotoBlueprint(
             composition=f"{orientation} orientation ({width}×{height})",
             crop=f"source aspect ratio {width}:{height}",
-            focal_length_equivalent_mm=focal_mm,
-            exposure=exposure_value,
+            focal_length_mm=focal_mm,
+            exposure_time_seconds=exposure_seconds,
             contrast=round(contrast, 4),
-            saturation=round((max(means) - min(means)) / 255, 4),
+            saturation=round(saturation, 4),
+            sharpness=round(sharpness, 4),
             confidence=Confidence.LOW,
             limitations=limitations,
         )
@@ -48,7 +51,7 @@ def analyze_video(path: Path) -> VideoBlueprint:
     """Extract objective container/stream data when ffprobe is installed."""
     executable = shutil.which("ffprobe")
     limitations = [
-        "This local pass measures stream metadata only; scene understanding, cut detection, camera/lens look, lighting, and color-grade interpretation require a later vision agent.",
+        "This local pass measures stream metadata only; scene understanding, cut detection, camera/lens look, lighting, and grade interpretation require a vision agent.",
     ]
     if not executable:
         return VideoBlueprint(confidence=Confidence.LOW, limitations=limitations + ["ffprobe is not installed; video metadata analysis is unavailable."])
@@ -67,11 +70,20 @@ def analyze_video(path: Path) -> VideoBlueprint:
     duration_raw = payload.get("format", {}).get("duration")
     duration = float(duration_raw) if duration_raw else None
     aspect = None
+    frame_rate = None
     if video:
         width, height = int(video["width"]), int(video["height"])
-        aspect = f"{width}:{height}"
+        divisor = gcd(width, height)
+        aspect = f"{width // divisor}:{height // divisor}"
+        try:
+            frame_rate = float(Fraction(str(video.get("avg_frame_rate") or video.get("r_frame_rate"))))
+            if frame_rate <= 0:
+                frame_rate = None
+        except (ValueError, ZeroDivisionError):
+            frame_rate = None
     return VideoBlueprint(
         aspect_ratio=aspect,
+        source_frame_rate_fps=frame_rate,
         target_duration_seconds=duration,
         confidence=Confidence.MEDIUM if video and duration else Confidence.LOW,
         limitations=limitations,
