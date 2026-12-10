@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import hashlib
 import json
 import re
 import shutil
@@ -10,6 +9,7 @@ from math import gcd
 from pathlib import Path
 from typing import Any
 
+from app.media_utils import file_sha256
 from app.schemas import Confidence, PlannedVideoOperation, VideoBlueprint, VideoEditPlan
 
 
@@ -17,7 +17,7 @@ def probe_video(path: Path) -> dict[str, Any]:
     executable = shutil.which("ffprobe")
     if not executable:
         raise RuntimeError("ffprobe is required for video processing")
-    command = [executable, "-v", "error", "-show_entries", "format=duration:stream=codec_type,codec_name,width,height,avg_frame_rate,r_frame_rate", "-of", "json", str(path)]
+    command = [executable, "-v", "error", "-show_entries", "format=duration:stream=codec_type,codec_name,width,height,avg_frame_rate,r_frame_rate,duration", "-of", "json", str(path)]
     result = subprocess.run(command, capture_output=True, text=True, timeout=45, check=True)
     payload = json.loads(result.stdout)
     streams = payload.get("streams", [])
@@ -34,7 +34,7 @@ def probe_video(path: Path) -> dict[str, Any]:
             fps = None
     except (ValueError, ZeroDivisionError):
         fps = None
-    duration_raw = payload.get("format", {}).get("duration")
+    duration_raw = payload.get("format", {}).get("duration") or video.get("duration")
     duration = float(duration_raw) if duration_raw else None
     return {
         "width": width,
@@ -238,7 +238,7 @@ def apply_video_plan(source_path: Path, output_path: Path, plan: VideoEditPlan) 
         command.extend(["-t", f"{target_duration:.3f}"])
     command.extend(["-c:v", "libx264", "-preset", "medium", "-crf", "18", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", str(output_path)])
     output_path.parent.mkdir(parents=True, exist_ok=True)
-    original_hash = hashlib.sha256(source_path.read_bytes()).hexdigest()
+    original_hash = file_sha256(source_path)
     subprocess.run(command, capture_output=True, timeout=600, check=True)
 
     rendered_profile = probe_video(output_path)
