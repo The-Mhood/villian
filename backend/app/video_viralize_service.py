@@ -7,7 +7,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from uuid import uuid4
 
-from app.schemas import VideoBlueprint, VideoEditPlan, VideoQualityReview, ViralizeVideoResponse
+from app.schemas import PlannedReferenceShotCoverage, VideoBlueprint, VideoEditPlan, VideoQualityReview, ViralizeVideoResponse
 from app.video_agent import plan_video_edit
 from app.video_editing import apply_video_plan, probe_video, validate_video_operation
 from app.video_quality_evaluator import review_video_quality
@@ -55,13 +55,13 @@ def reconcile_shot_coverage(plan: VideoEditPlan, reference_blueprint: VideoBluep
     for reference_shot in reference_blueprint.shot_sequence:
         candidate = by_index.get(reference_shot.shot_index)
         if candidate is None or abs(candidate.reference_time_seconds - reference_shot.sample_time_seconds) > 0.02:
-            reconciled.append({
-                "reference_shot_index": reference_shot.shot_index,
-                "reference_time_seconds": reference_shot.sample_time_seconds,
-                "coverage": "uncertain",
-                "suggested_source_time_seconds": None,
-                "rationale": "Planner coverage was missing or its timestamp did not align with the reference; source matching remains unverified.",
-            })
+            reconciled.append(PlannedReferenceShotCoverage(
+                reference_shot_index=reference_shot.shot_index,
+                reference_time_seconds=reference_shot.sample_time_seconds,
+                coverage="uncertain",
+                suggested_source_time_seconds=None,
+                rationale="Planner coverage was missing or its timestamp did not align with the reference; source matching remains unverified.",
+            ))
             continue
         suggested_time = candidate.suggested_source_time_seconds
         if suggested_time is not None and source_duration_seconds is not None and suggested_time > source_duration_seconds:
