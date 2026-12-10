@@ -373,3 +373,73 @@ def projects_restore_snapshot(project_id: str, snapshot_id: str) -> LocalProject
         raise HTTPException(status_code=404, detail="Project not found") from exc
     except (OSError, json.JSONDecodeError) as exc:
         raise HTTPException(status_code=422, detail="Snapshot could not be read") from exc
+
+
+
+@app.post("/api/projects/{project_id}/viralize/video", response_model=ViralizeVideoResponse)
+def projects_viralize_video(project_id: str, payload: ViralizeVideoRequest) -> ViralizeVideoResponse:
+    try:
+        project = get_project(project_id)
+        directory = project_directory(project_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail="Invalid project id") from exc
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail="Project not found") from exc
+
+    source_asset = next(
+        (item for item in project.assets if item.get("id") == payload.source_asset_id and item.get("category") == "media" and item.get("media_kind") == "video"),
+        None,
+    )
+    reference_asset = next(
+        (item for item in project.assets if item.get("id") == payload.reference_asset_id and item.get("category") == "reference" and item.get("media_kind") == "video"),
+        None,
+    )
+    if source_asset is None:
+        raise HTTPException(status_code=404, detail="Source video asset not found")
+    if reference_asset is None:
+        raise HTTPException(status_code=404, detail="Reference video asset not found")
+
+    saved_reference = next(
+        (item for item in project.references if item.get("asset_id") == payload.reference_asset_id and item.get("status") == "ready"),
+        None,
+    )
+    if saved_reference is None or not isinstance(saved_reference.get("blueprint"), dict):
+        raise HTTPException(status_code=409, detail="Analyze the reference video into a blueprint first")
+    try:
+        blueprint = VideoBlueprint.model_validate(saved_reference["blueprint"])
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail="Saved reference blueprint is not a valid video blueprint") from exc
+
+    relative = Path(str(source_asset.get("storage_path", "")))
+    if relative.is_absolute() or ".." in relative.parts:
+        raise HTTPException(status_code=400, detail="Invalid source asset path")
+    source_path = (directory / relative).resolve()
+    if directory not in source_path.parents or not source_path.is_file():
+        raise HTTPException(status_code=404, detail="Source video file not found")
+
+    result: VideoViralizeResponse | None = None
+    try:
+        result = run_video_viralize(
+            project_id=project_id,
+            project_directory=directory,
+            source_asset_id=payload.source_asset_id,
+            reference_asset_id=payload.reference_asset_id,
+            source_path=source_path,
+            reference_blueprint=blueprint,
+            previous_edit_state=project.edit_state,
+            remote_ai_consent=payload.remote_ai_consent,
+        )
+        update_project(project_id, ProjectUpdate(edit_state=result.edit_state))
+        return result
+    except APIError as exc:
+        if result is not None:
+            relative_output = Path(str(result.edit_state.get("output_path", "")))
+            if not relative_output.is_absolute() and ".." not in relative_output.parts:
+                (directory / relative_output).unlink(missing_ok=True)
+        raise HTTPException(status_code=502, detail="Video creative agent request failed. Check API access and the configured model.") from exc
+    except (ValueError, RuntimeError, OSError, subprocess.SubprocessError) as exc:
+        if result is not None:
+            relative_output = Path(str(result.edit_state.get("output_path", "")))
+            if not relative_output.is_absolute() and ".." not in relative_output.parts:
+                (directory / relative_output).unlink(missing_ok=True)
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
