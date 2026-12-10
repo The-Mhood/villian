@@ -46,7 +46,7 @@ def analyze_photo_with_vision(path: Path) -> PhotoBlueprint:
         "beautification or artificial cinematic effects."
     )
     response = _client().responses.parse(
-        model=os.getenv("VILLIAN_VISION_MODEL", "gpt-6-astra"),
+        model=os.getenv("VILLIAN_VISION_MODEL", "gpt-6.2-astra"),
         input=[{"role": "user", "content": [
             {"type": "input_text", "text": prompt},
             {"type": "input_image", "image_url": _image_data_url(path), "detail": "high"},
@@ -104,7 +104,7 @@ def analyze_video_with_vision(path: Path) -> VideoBlueprint:
     content: list[dict[str, object]] = [{"type": "input_text", "text": prompt}]
     content.extend({"type": "input_image", "image_url": frame, "detail": "high"} for frame in frame_data_urls)
     response = _client().responses.parse(
-        model=os.getenv("VILLIAN_VISION_MODEL", "gpt-6-astra"),
+        model=os.getenv("VILLIAN_VISION_MODEL", "gpt-6.2-astra"),
         input=[{"role": "user", "content": content}],
         text_format=VideoBlueprint,
     )
