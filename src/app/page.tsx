@@ -5,7 +5,7 @@ import {
   Aperture, AudioLines, Clapperboard, FolderOpen, Image as ImageIcon, Layers3,
   Plus, Settings2, Sparkles, Upload, Video, WandSparkles, X, RefreshCw,
 } from 'lucide-react';
-import { localProjects, type LocalProject } from '@/lib/local-api';
+import { localProjects, type LocalProject, type PhotoViralizeResult } from '@/lib/local-api';
 
 type Mode = 'video' | 'photo';
 const titleFromFilename = (name: string) => name.replace(/\.[^.]+$/, '').slice(0, 120) || 'Untitled project';
@@ -23,7 +23,7 @@ export default function Home() {
   const [analyzingReferenceId, setAnalyzingReferenceId] = useState<string | null>(null);
   const [remoteVisionConfigured, setRemoteVisionConfigured] = useState(false);
   const [remoteAiConsent, setRemoteAiConsent] = useState(false);
-  const [selectedBlueprintAssetId, setSelectedBlueprintAssetId] = useState<string | null>(null);
+  const [selectedBlueprintAssetId, setSelectedBlueprintAssetId] = useState<string | null>(null);\n  const [selectedPhotoSourceId, setSelectedPhotoSourceId] = useState<string | null>(null);\n  const [selectedPhotoReferenceId, setSelectedPhotoReferenceId] = useState<string | null>(null);\n  const [viralizeRemoteConsent, setViralizeRemoteConsent] = useState(false);\n  const [viralizeResult, setViralizeResult] = useState<PhotoViralizeResult | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
@@ -130,7 +130,7 @@ export default function Home() {
     finally { setBusy(false); }
   };
 
-  const analyzeReference = async (assetId: string) => {
+  const viralizePhoto = async () => {\n    if (!project || !selectedPhotoSource || !selectedPhotoReference) return;\n    setBusy(true); setError(''); setViralizeResult(null);\n    try {\n      const result = await localProjects.viralizePhoto(project.id, selectedPhotoSource.id, selectedPhotoReference.id, viralizeRemoteConsent);\n      const refreshed = await localProjects.get(project.id);\n      setProject(refreshed);\n      setProjects((rows) => rows.map((row) => row.id === refreshed.id ? refreshed : row));\n      setViralizeResult(result);\n    } catch (cause) { setError(cause instanceof Error ? cause.message : 'VIRALIZE photo processing failed'); }\n    finally { setBusy(false); setViralizeRemoteConsent(false); }\n  };\n\n  const analyzeReference = async (assetId: string) => {
     if (!project) return;
     setSelectedBlueprintAssetId(assetId);
     setAnalyzingReferenceId(assetId); setError('');
@@ -212,7 +212,15 @@ export default function Home() {
             <div className="asset-list">{visibleAssets.length===0?<div className="empty-assets"><span>No {mode} media imported yet</span><span>Imports are saved inside this project</span></div>:visibleAssets.map((asset)=><div className="asset-row" key={asset.id}><span className="asset-icon">{mode==='video'?<Video size={16}/>:<ImageIcon size={16}/>}</span><span className="asset-name">{asset.original_name}<small>{prettySize(asset.size_bytes)} · stored locally</small></span><a className="asset-open" href={localProjects.assetUrl(project!.id,asset.id)} target="_blank" rel="noreferrer">Open</a></div>)}</div>
           </section>
           <section className="panel blueprint-panel"><div className="panel-heading"><div><span className="step">03</span><h2>Creative blueprint</h2></div><span className="tag muted-tag">{blueprintValues ? "BLUEPRINT READY" : "AWAITING ANALYSIS"}</span></div>{blueprintValues ? <div className="asset-list"><strong>Reference creative blueprint</strong>{Object.entries(blueprintValues).filter(([key, value]) => !['kind', 'limitations'].includes(key) && value !== null && value !== undefined && value !== '').map(([key, value]) => <div className="asset-row" key={key}><span className="asset-name">{key.replaceAll('_', ' ')}<small>{String(value)}</small></span></div>)}<small>Confidence: {String(blueprintValues.confidence ?? 'low')}. {String(analyzedReference?.provider ?? 'local-measurements') === 'openai-vision' ? 'AI visual interpretation completed via OpenAI.' : 'Only local objective measurements were used.'}</small>{Array.isArray(blueprintValues.limitations) && blueprintValues.limitations.map((item, index) => <small key={index}>{String(item)}</small>)}</div> : <div className="blueprint-empty"><div className="blueprint-graphic"><div className="graphic-ring ring-one"/><div className="graphic-ring ring-two"/><div className="graphic-center"><WandSparkles size={25}/></div></div><strong>Your blueprint takes shape here</strong><span>Import a local reference file and select Analyze. Local measurements run by default; optional consented AI vision can interpret visual style when configured.</span></div>}</section>
-          <section className="panel viralize-panel"><div className="viralize-content"><div className="viralize-icon"><Sparkles size={20}/></div><div><h2>Ready to VIRALIZE?</h2><p>Apply the reference blueprint to your media. This will replace the current edit state after saving a recovery snapshot.</p></div></div><button className="viralize-button" disabled><WandSparkles size={17}/> VIRALIZE <span>→</span></button></section>
+          <section className="panel viralize-panel"><div className="viralize-content"><div className="viralize-icon"><Sparkles size={20}/></div><div><h2>{mode === 'photo' ? 'VIRALIZE Photo' : 'VIRALIZE Video'}</h2><p>{mode === 'photo' ? 'Run a restrained creative plan against your original photo. A recovery snapshot is saved before the edit state changes.' : 'The video VIRALIZE pipeline is being built next. Video source assets remain untouched.'}</p></div></div>
+            {mode === 'photo' && <div className="asset-list">
+              <label className="asset-name">Source photo<select value={selectedPhotoSource?.id ?? ''} onChange={(e)=>setSelectedPhotoSourceId(e.target.value || null)} disabled={busy}><option value="">Choose source photo</option>{photoSourceAssets.map((asset)=><option key={asset.id} value={asset.id}>{asset.original_name}</option>)}</select></label>
+              <label className="asset-name">Analyzed reference<select value={selectedPhotoReference?.id ?? ''} onChange={(e)=>setSelectedPhotoReferenceId(e.target.value || null)} disabled={busy}><option value="">Choose analyzed reference</option>{photoReferenceAssets.map((asset)=><option key={asset.id} value={asset.id}>{asset.original_name}</option>)}</select></label>
+              {remoteVisionConfigured && <label className="reference-saved"><input type="checkbox" checked={viralizeRemoteConsent} onChange={(e)=>setViralizeRemoteConsent(e.target.checked)} /> I consent to sending my selected source photo and its saved blueprint to OpenAI for creative edit planning. Local deterministic planning is available without consent.</label>}
+            </div>}
+            <button className="viralize-button" onClick={()=>{void viralizePhoto();}} disabled={busy || mode !== 'photo' || !selectedPhotoSource || !selectedPhotoReference}><WandSparkles size={17}/> {busy ? 'VIRALIZING…' : mode === 'photo' ? 'VIRALIZE PHOTO' : 'VIDEO ENGINE COMING'} <span>→</span></button>
+            {viralizeResult && <div className="asset-list"><strong>{viralizeResult.plan.summary}</strong><small>Planner: {viralizeResult.plan.provider} · Recovery snapshot saved ({viralizeResult.snapshot_id.slice(0,8)}…)</small>{viralizeResult.plan.operations.map((operation,index)=><div className="asset-row" key={index}><span className="asset-name">{operation.operation}<small>{operation.rationale}</small></span></div>)}<small>Output: {String(viralizeResult.quality_checks.output_resolution ?? 'processed photo')}</small><a className="asset-open" href={localProjects.renderUrl(project!.id,viralizeResult.run_id)} target="_blank" rel="noreferrer">Open rendered photo</a>{viralizeResult.plan.limitations.map((item,index)=><small key={index}>{item}</small>)}</div>}
+          </section>
         </div>
         <footer className="workspace-footer"><span><AudioLines size={14}/> {mode==='video'?'Timeline, audio & visual controls':'Image, lens & portrait controls'} will live in the unified editor</span><span>Villian · Local-first creative tools</span></footer>
       </div>
