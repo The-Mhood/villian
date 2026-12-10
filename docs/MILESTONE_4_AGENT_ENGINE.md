@@ -16,7 +16,7 @@ The first implementation uses one orchestrator with specialized roles implemente
 
 - One VIRALIZE run has a stable ID, explicit state, progress events, cancellation, and persisted error detail.
 - Plan operations are validated against a strict allowlist and media kind. The model cannot pass shell commands, arbitrary file paths, or raw FFmpeg filter strings.
-- Initial revision loop is bounded (maximum two targeted revisions). No open-ended autonomous execution.
+- Initial revision loop is bounded to one targeted revision (two plan attempts total). No open-ended autonomous execution.
 - Model-generated values are suggestions; deterministic constraints clamp/validate values and report unsupported edits.
 - User media originals are immutable. Create a recovery snapshot before replacing working edit state.
 - Repeated VIRALIZE derives a fresh authoritative state from the blueprint/source rather than appending transforms to the prior VIRALIZE state.
@@ -49,3 +49,18 @@ The first implementation uses one orchestrator with specialized roles implemente
 - Unsupported/generative steps are reported accurately rather than mocked.
 - Tests cover planning schema, allowlist enforcement, snapshot/revert, operation application, error handling, and output persistence.
 - The workflow has bounded revisions and leaves the project consistent on cancellation/failure.
+
+
+
+## Current implementation status (December 2026)
+
+The first end-to-end photo path is implemented and covered by backend integration tests:
+
+- Local objective photo measurements inform a conservative planner.
+- With explicit user consent and a configured API key, the OpenAI creative planner returns a typed allowlisted operation plan.
+- Pillow executes the plan without modifying the source asset.
+- A recovery snapshot is saved before the edit-state update and can be restored through the workspace.
+- An independent OpenAI quality reviewer scores realism, subject/identity preservation when discernible, and plan adherence. It can request one targeted revision; if the revised candidate still fails, Villian falls back to local deterministic edits rather than shipping the rejected AI candidate.
+- Output checks include decode success, original-source integrity, resolution, luminance, and clipping ratio.
+
+Still pending within the broader engine milestone: selective generative image editing, the video VIRALIZE execution path, richer progress/cancellation, and full video/photo editing timeline integration. The current photo planner does not generate new scene content.
