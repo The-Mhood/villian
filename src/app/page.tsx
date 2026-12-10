@@ -125,8 +125,8 @@ export default function Home() {
         if (cancelled) return;
         setVideoProfile(result.profile);
         const duration = typeof result.profile.duration_seconds === 'number' ? result.profile.duration_seconds : 0;
-        setManualVideoTrimStart(0);
-        setManualVideoTrimEnd(duration);
+        setManualVideoTrimStart((current) => Math.min(current, Math.max(0, duration - 0.1)));
+        setManualVideoTrimEnd((current) => current <= 0 ? duration : Math.min(current, duration));
       } catch (cause) {
         if (cancelled) return;
         setVideoProfile(null);
@@ -135,7 +135,7 @@ export default function Home() {
     };
     void loadProfile();
     return () => { cancelled = true; };
-  }, [project?.id, selectedVideoSource?.id]);
+  }, [project?.id, selectedVideoSource?.id, project?.edit_state.output_path]);
 
 
 
