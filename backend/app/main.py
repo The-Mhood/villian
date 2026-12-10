@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+import subprocess
 from uuid import uuid4
 
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
@@ -213,7 +214,7 @@ def projects_analyze_reference(project_id: str, asset_id: str, payload: AnalyzeR
         if is_configured() and payload.remote_ai_consent:
             blueprint = analyze_photo_with_vision(path) if media_kind == "photo" else analyze_video_with_vision(path)
             provider = "openai-vision"
-    except (ValueError, RuntimeError) as exc:
+    except (ValueError, RuntimeError, subprocess.SubprocessError, OSError) as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
     saved = {
