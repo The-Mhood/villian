@@ -23,7 +23,7 @@ def plan_photo_edit(source_path: Path, reference: PhotoBlueprint, remote_ai_cons
         "or speculative generative changes. You may only choose operations: exposure(stops -1..1), contrast(factor "
         "0.5..1.6), saturation(factor 0.5..1.6), sharpness(factor 0.5..1.6), crop(left/top/right/bottom normalized "
         "0..1 with valid ordering), rotate(degrees -15..15), resize(integer width/height <=8192). Use a small number "
-        "of targeted operations, ideally 0-4. Every operation needs a concise rationale. If the blueprint does not "
+        "of targeted operations, ideally 0-4. The structured operation schema uses direct typed fields: exposure uses stops; contrast/saturation/sharpness use factor; crop uses left, top, right, bottom; rotate uses degrees; resize uses integer width and height. Set every unrelated operation field to null. Every operation needs a concise rationale. If the blueprint does not "
         "justify a change, leave it out. Do not return arbitrary paths, shell commands, or raw filter strings. "
         "If an attribute is uncertain or unsupported, explain it in limitations. Do not attempt to generate new scene content."
     )
