@@ -236,6 +236,8 @@ def apply_video_plan(source_path: Path, output_path: Path, plan: VideoEditPlan) 
     # Avoid mutating the probed source profile while calculating filters.
     working_profile = dict(profile)
     video_filters, audio_filters, target_duration = _video_filters(plan.operations, working_profile)
+    if int(working_profile["width"]) % 2 or int(working_profile["height"]) % 2:
+        video_filters.append("scale=trunc(iw/2)*2:trunc(ih/2)*2")
 
     executable = shutil.which("ffmpeg")
     if not executable:
