@@ -31,6 +31,13 @@ class VideoBlueprint(BaseModel):
     captions_style: str | None = None
     transition_style: str | None = None
     audio_profile: str | None = None
+    creative_objective: str | None = None
+    scene_setting: str | None = None
+    content_beats: list[str] = Field(default_factory=list)
+    subject_actions: list[str] = Field(default_factory=list)
+    camera_angles: list[str] = Field(default_factory=list)
+    camera_movements: list[str] = Field(default_factory=list)
+    visual_realism_notes: list[str] = Field(default_factory=list)
     confidence: Confidence = Confidence.LOW
     limitations: list[str] = Field(default_factory=list)
 
