@@ -49,3 +49,23 @@ def test_media_upload_rejects_extension_mismatch(tmp_path, monkeypatch):
         files={"file": ("malware.exe", b"not-a-photo", "application/octet-stream")},
     )
     assert response.status_code == 415
+
+
+def test_agent_chat_requires_analyzed_reference(tmp_path, monkeypatch):
+    monkeypatch.setenv("VILLIAN_HOME", str(tmp_path / "local-projects"))
+    client = TestClient(app)
+    project = client.post("/api/projects", json={"title": "Agent chat"}).json()
+    upload = client.post(
+        f"/api/projects/{project['id']}/assets",
+        data={"media_kind": "photo", "category": "media"},
+        files={"file": ("portrait.jpg", b"sample-image-bytes", "image/jpeg")},
+    )
+    assert upload.status_code == 201
+    source_asset_id = upload.json()["assets"][0]["id"]
+
+    response = client.post(
+        f"/api/projects/{project['id']}/agent-chat/photo",
+        json={"source_asset_id": source_asset_id, "message": "Make the lighting softer", "remote_ai_consent": True},
+    )
+    assert response.status_code == 409
+    assert "Analyze a photo reference" in response.json()["detail"]
