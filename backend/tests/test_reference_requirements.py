@@ -26,7 +26,7 @@ def test_source_profile_updates_duration_readiness_without_hard_gate():
 def test_capture_quality_and_missing_angles_are_assistable_not_rejection_dimensions():
     result = build_video_requirements(VideoBlueprint(target_duration_seconds=30))
     quality = next(item for item in result["requirements"] if item["key"] == "capture_quality")
-    angles = next(item for item in result["requirements"] if item["key"] == "camera_angles")
+    angles = next(item for item in result["requirements"] if item["key"] == "missing_camera_coverage")
     assert quality["source_status"] == "enhanceable"
     assert any("generated coverage" in capability for capability in angles["villian_can"])
     assert result["notice"].find("not automatic rejection") >= 0
@@ -36,3 +36,22 @@ def test_requirements_response_schema_validates_projection():
     response = ReferenceRequirementsResponse.model_validate(build_video_requirements(VideoBlueprint(target_duration_seconds=20)))
     assert response.title == "What your video needs"
     assert response.assist_first is True
+
+
+
+def test_reference_semantic_fields_appear_as_guidance_without_claiming_source_match():
+    blueprint = VideoBlueprint(
+        target_duration_seconds=60,
+        creative_objective="product showcase",
+        scene_setting="outdoor garden",
+        content_beats=["opening wide shot", "detail close-up", "product reveal"],
+        camera_angles=["wide", "close-up", "low angle"],
+    )
+    result = build_video_requirements(blueprint)
+    objective = next(item for item in result["requirements"] if item["key"] == "creative_objective")
+    beats = next(item for item in result["requirements"] if item["key"] == "content_beats")
+    angles = next(item for item in result["requirements"] if item["key"] == "camera_angles")
+    assert objective["expectation"] == "product showcase"
+    assert "opening wide shot" in beats["expectation"]
+    assert "low angle" in angles["expectation"]
+    assert all(item["source_status"] == "unknown" for item in [objective, beats, angles])
