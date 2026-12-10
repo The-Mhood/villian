@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+import hashlib
 import json
 import re
 import subprocess
@@ -39,6 +40,35 @@ from app.projects import (
 )
 
 load_dotenv()
+
+
+def _video_blueprint_fingerprint(blueprint: VideoBlueprint) -> str:
+    return hashlib.sha256(blueprint.model_dump_json().encode("utf-8")).hexdigest()
+
+
+def _store_semantic_preflight(
+    project_id: str,
+    project: LocalProject,
+    reference_asset_id: str,
+    source_asset_id: str,
+    blueprint: VideoBlueprint,
+    review: object,
+) -> None:
+    review_payload = review.model_dump(mode="json")
+    fingerprint = _video_blueprint_fingerprint(blueprint)
+    updated_references = [
+        {
+            **item,
+            "semantic_preflight": {
+                "source_asset_id": source_asset_id,
+                "reference_blueprint_sha256": fingerprint,
+                "review": review_payload,
+            },
+        }
+        if item.get("asset_id") == reference_asset_id else item
+        for item in project.references
+    ]
+    update_project(project_id, ProjectUpdate(references=updated_references))
 
 app = FastAPI(title="Villian Local Media API", version="0.2.0")
 app.add_middleware(
@@ -345,6 +375,9 @@ def projects_reference_requirements(project_id: str, asset_id: str, source_asset
             raise HTTPException(status_code=502, detail="Remote semantic preflight failed. Check provider access and configured model.") from exc
         except (ValueError, RuntimeError, OSError, subprocess.SubprocessError) as exc:
             raise HTTPException(status_code=422, detail="Unable to complete semantic source-reference preflight") from exc
+
+    if semantic_review is not None and source_asset_id:
+        _store_semantic_preflight(project_id, project, asset_id, source_asset_id, blueprint, semantic_review)
 
     requirements = build_video_requirements(blueprint, source_profile)
     requirements["preflight"] = evaluate_video_compatibility(blueprint, source_profile, semantic_review)
