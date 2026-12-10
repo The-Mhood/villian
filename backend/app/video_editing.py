@@ -194,7 +194,13 @@ def _video_filters(operations: list[PlannedVideoOperation], profile: dict[str, A
             crop_width = max(2, _even(min(crop_width, width - x)))
             crop_height = max(2, _even(min(crop_height, height - y)))
             video_filters.append(f"crop={crop_width}:{crop_height}:{x}:{y}")
-            profile["width"], profile["height"] = crop_width, crop_height
+            source_ratio = width / height
+            crop_ratio = crop_width / crop_height
+            if abs(crop_ratio / source_ratio - 1) <= 0.005:
+                # Aspect-preserving zoom crops are scaled back to the source canvas resolution.
+                video_filters.append(f"scale={width}:{height}")
+            else:
+                profile["width"], profile["height"] = crop_width, crop_height
         elif name == "resize":
             width, height = int(params["width"]), int(params["height"])
             video_filters.append(f"scale={width}:{height}:force_original_aspect_ratio=decrease")
