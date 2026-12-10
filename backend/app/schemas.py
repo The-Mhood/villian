@@ -26,6 +26,20 @@ class SourceReferenceCompatibility(BaseModel):
     summary: str
 
 
+class VideoReferenceShot(BaseModel):
+    shot_index: int = Field(ge=1)
+    sample_time_seconds: float = Field(ge=0)
+    shot_scale: str | None = None
+    camera_angle: str | None = None
+    camera_movement: str | None = None
+    subject_action: str | None = None
+    scene_setting: str | None = None
+    lighting_character: str | None = None
+    composition_notes: str | None = None
+    continuity_notes: str | None = None
+    confidence: Confidence = Confidence.LOW
+
+
 class VideoBlueprint(BaseModel):
     kind: Literal[MediaKind.VIDEO] = MediaKind.VIDEO
     aspect_ratio: str | None = None
@@ -52,6 +66,7 @@ class VideoBlueprint(BaseModel):
     camera_angles: list[str] = Field(default_factory=list)
     camera_movements: list[str] = Field(default_factory=list)
     visual_realism_notes: list[str] = Field(default_factory=list)
+    shot_sequence: list[VideoReferenceShot] = Field(default_factory=list)
     confidence: Confidence = Confidence.LOW
     limitations: list[str] = Field(default_factory=list)
 
