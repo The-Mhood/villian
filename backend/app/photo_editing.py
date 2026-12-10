@@ -1,11 +1,11 @@
 from __future__ import annotations
 
-import hashlib
 import math
 from pathlib import Path
 
 from PIL import Image, ImageEnhance, ImageFilter, ImageStat
 
+from app.media_utils import file_sha256
 from app.schemas import PhotoBlueprint, PhotoEditPlan, PlannedPhotoOperation
 
 
@@ -119,7 +119,7 @@ def apply_photo_plan(source_path: Path, output_path: Path, plan: PhotoEditPlan) 
     for operation in plan.operations:
         validate_operation(operation)
 
-    original_hash = hashlib.sha256(source_path.read_bytes()).hexdigest()
+    original_hash = file_sha256(source_path)
     with Image.open(source_path) as opened:
         image = opened.copy()
     has_alpha = image.mode in {"RGBA", "LA"} or "transparency" in image.info
