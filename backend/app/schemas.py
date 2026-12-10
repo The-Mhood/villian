@@ -126,6 +126,8 @@ class PlannedVideoOperation(BaseModel):
             raise ValueError(f"{self.operation} operation must provide only {sorted(expected)}")
         if self.operation == "trim" and self.end_seconds <= self.start_seconds:
             raise ValueError("Trim end must be after trim start")
+        if self.operation == "resize" and (self.width % 2 != 0 or self.height % 2 != 0):
+            raise ValueError("Resize dimensions must be even for standard H.264 output")
         if self.operation == "crop" and not (self.left < self.right and self.top < self.bottom):
             raise ValueError("Crop bounds must be normalized and ordered")
         if self.operation == "crop" and (self.right - self.left) * (self.bottom - self.top) < 0.1:
