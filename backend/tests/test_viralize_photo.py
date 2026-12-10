@@ -69,6 +69,10 @@ def test_photo_viralize_runs_saves_snapshot_and_serves_output(tmp_path, monkeypa
     fetched_source = client.get(f"/api/projects/{project_id}/assets/{source_id}")
     assert fetched_source.content == source_original
 
+    restored = client.post(f"/api/projects/{project_id}/snapshots/{result['snapshot_id']}/restore")
+    assert restored.status_code == 200
+    assert restored.json()["edit_state"] == {"prior": "manual-state"}
+
 
 def test_photo_viralize_requires_an_analyzed_reference(tmp_path, monkeypatch):
     monkeypatch.setenv("VILLIAN_HOME", str(tmp_path / "projects"))
