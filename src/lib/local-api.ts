@@ -19,6 +19,19 @@ export type PhotoViralizeResult = {
   quality_checks: Record<string, boolean | number | string>;
   message: string;
 };
+export type VideoViralizeResult = {
+  status: 'ready' | 'failed';
+  run_id: string;
+  source_asset_id: string;
+  reference_asset_id: string;
+  snapshot_id: string;
+  output_url: string;
+  plan: { summary: string; operations: { operation: string; rationale: string; confidence?: string; start_seconds?: number | null; end_seconds?: number | null; left?: number | null; top?: number | null; right?: number | null; bottom?: number | null; width?: number | null; height?: number | null; stops?: number | null; factor?: number | null; fps?: number | null; volume_factor?: number | null; fade_in_seconds?: number | null; fade_out_seconds?: number | null }[]; provider: string; limitations: string[] };
+  edit_state: Record<string, unknown>;
+  quality_review?: { passed: boolean; visual_consistency_score: number; plan_adherence_score: number; motion_consistency: boolean | null; audio_preserved: boolean | null; artifact_flags: string[]; summary: string; revision_instructions?: string | null } | null;
+  quality_checks: Record<string, boolean | number | string>;
+  message: string;
+};
 export type LocalProject = {
   id: string;
   title: string;
@@ -63,6 +76,7 @@ export const localProjects = {
   },
   analyzeReference: (projectId: string, assetId: string, remoteAiConsent = false) => request<{ status: string; media_kind: 'video' | 'photo'; blueprint: Record<string, unknown> | null; message: string; provider?: string }>(`/api/projects/${encodeURIComponent(projectId)}/references/${encodeURIComponent(assetId)}/analyze`, { method: 'POST', body: JSON.stringify({ remote_ai_consent: remoteAiConsent }) }),
   viralizePhoto: (projectId: string, sourceAssetId: string, referenceAssetId: string, remoteAiConsent = false) => request<PhotoViralizeResult>(`/api/projects/${encodeURIComponent(projectId)}/viralize/photo`, { method: 'POST', body: JSON.stringify({ source_asset_id: sourceAssetId, reference_asset_id: referenceAssetId, remote_ai_consent: remoteAiConsent }) }),
+  viralizeVideo: (projectId: string, sourceAssetId: string, referenceAssetId: string, remoteAiConsent = false) => request<VideoViralizeResult>(`/api/projects/${encodeURIComponent(projectId)}/viralize/video`, { method: 'POST', body: JSON.stringify({ source_asset_id: sourceAssetId, reference_asset_id: referenceAssetId, remote_ai_consent: remoteAiConsent }) }),
   renderUrl: (projectId: string, renderId: string) => `${API_BASE}/api/projects/${encodeURIComponent(projectId)}/renders/${encodeURIComponent(renderId)}`,
   restoreSnapshot: (projectId: string, snapshotId: string) => request<LocalProject>(`/api/projects/${encodeURIComponent(projectId)}/snapshots/${encodeURIComponent(snapshotId)}/restore`, { method: 'POST' }),
   assetUrl: (projectId: string, assetId: string) => `${API_BASE}/api/projects/${encodeURIComponent(projectId)}/assets/${encodeURIComponent(assetId)}`,
