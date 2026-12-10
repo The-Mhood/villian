@@ -12,6 +12,20 @@ class Confidence(StrEnum):
     MEDIUM = "medium"
     HIGH = "high"
 
+class SourceReferenceCompatibility(BaseModel):
+    compatibility: Literal["compatible", "adapt", "fundamental_mismatch", "uncertain"]
+    confidence: Confidence = Confidence.LOW
+    creative_objective_match: bool | None = None
+    scene_setting_is_essential: bool = False
+    scene_setting_match: bool | None = None
+    content_beat_coverage: float | None = Field(default=None, ge=0, le=1)
+    essential_action_match: bool | None = None
+    missing_essential_elements: list[str] = Field(default_factory=list)
+    adaptation_recommendations: list[str] = Field(default_factory=list)
+    soft_stop_reason: str | None = None
+    summary: str
+
+
 class VideoBlueprint(BaseModel):
     kind: Literal[MediaKind.VIDEO] = MediaKind.VIDEO
     aspect_ratio: str | None = None
