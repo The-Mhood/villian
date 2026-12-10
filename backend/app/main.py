@@ -60,8 +60,10 @@ def capabilities() -> dict[str, object]:
         "reference_analysis": True,
         "remote_vision_configured": is_configured(),
         "remote_vision_requires_consent": True,
-        "viralize_render": False,
-        "note": "Local reference measurements and optional consented OpenAI vision analysis are available; VIRALIZE rendering remains pending.",
+        "viralize_render": True,
+        "photo_viralize_render": True,
+        "video_viralize_render": True,
+        "note": "Photo and video VIRALIZE render endpoints are available. Video processing requires FFmpeg/ffprobe; optional AI planning/review and image generation require explicit consent and a locally configured OpenAI key.",
     }
 
 
