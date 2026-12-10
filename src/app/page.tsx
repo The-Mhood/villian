@@ -85,6 +85,10 @@ export default function Home() {
     () => project?.assets.filter((asset) => asset.category === 'reference' && asset.media_kind === mode) ?? [],
     [project, mode],
   );
+  const photoSourceAssets = project?.assets.filter((asset) => asset.category === 'media' && asset.media_kind === 'photo') ?? [];
+  const photoReferenceAssets = project ? project.assets.filter((asset) => asset.category === 'reference' && asset.media_kind === 'photo' && project.references.some((item) => item.asset_id === asset.id && item.status === 'ready')) : [];
+  const selectedPhotoSource = photoSourceAssets.find((asset) => asset.id === selectedPhotoSourceId) ?? photoSourceAssets[0];
+  const selectedPhotoReference = photoReferenceAssets.find((asset) => asset.id === selectedPhotoReferenceId) ?? photoReferenceAssets[0];
 
   const createProject = async () => {
     setBusy(true); setError('');
