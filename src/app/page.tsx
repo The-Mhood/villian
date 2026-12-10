@@ -109,24 +109,17 @@ export default function Home() {
   const selectedVideoSource = videoSourceAssets.find((asset) => asset.id === selectedVideoSourceId) ?? videoSourceAssets[0];
   const selectedVideoReference = videoReferenceAssets.find((asset) => asset.id === selectedVideoReferenceId) ?? videoReferenceAssets[0];
 
-  useEffect(() => {
+
+
+  const resetEditorUI = () => {
     setSelectedPhotoSourceId(null); setSelectedPhotoReferenceId(null);
     setSelectedVideoSourceId(null); setSelectedVideoReferenceId(null);
     setViralizeResult(null); setViralizeVideoResult(null);
     setManualPhotoResult(null); setManualVideoResult(null);
-  }, [project?.id]);
-
-  useEffect(() => {
     setManualPhotoExposure(0); setManualPhotoContrast(1); setManualPhotoSaturation(1); setManualPhotoSharpness(1);
-    setManualPhotoResult(null);
-  }, [selectedPhotoSource?.id]);
-
-  useEffect(() => {
     setManualVideoExposure(0); setManualVideoContrast(1); setManualVideoSaturation(1); setManualVideoSharpness(1);
-    setManualVideoVolume(1); setManualVideoFadeOut(0); setManualVideoResult(null);
-  }, [selectedVideoSource?.id]);
-
-
+    setManualVideoVolume(1); setManualVideoFadeOut(0);
+  };
 
   const createProject = async () => {
     setBusy(true); setError('');
@@ -134,6 +127,7 @@ export default function Home() {
       const created = await localProjects.create('Untitled project');
       setProjects((rows) => [created, ...rows]);
       setProject(created);
+      resetEditorUI();
       setProjectsOpen(false);
       setReferenceUrl('');
     } catch (cause) {
@@ -143,7 +137,7 @@ export default function Home() {
 
   const openProject = async (id: string) => {
     setBusy(true); setError('');
-    try { await refreshProjects(id); setProjectsOpen(false); setReferenceUrl(''); }
+    try { await refreshProjects(id); resetEditorUI(); setProjectsOpen(false); setReferenceUrl(''); }
     catch (cause) { setError(cause instanceof Error ? cause.message : 'Could not open project'); }
     finally { setBusy(false); }
   };
@@ -264,7 +258,7 @@ export default function Home() {
 
   const viralizeVideo = async () => {
     if (!project || !selectedVideoSource || !selectedVideoReference) return;
-    setBusy(true); setError(''); setViralizeVideoResult(null);
+    setBusy(true); setError(''); setViralizeVideoResult(null); setManualVideoResult(null);
     try {
       const result = await localProjects.viralizeVideo(project.id, selectedVideoSource.id, selectedVideoReference.id, viralizeVideoRemoteConsent);
       const refreshed = await localProjects.get(project.id);
@@ -277,7 +271,7 @@ export default function Home() {
 
   const viralizePhoto = async () => {
     if (!project || !selectedPhotoSource || !selectedPhotoReference) return;
-    setBusy(true); setError(''); setViralizeResult(null);
+    setBusy(true); setError(''); setViralizeResult(null); setManualPhotoResult(null);
     try {
       const result = await localProjects.viralizePhoto(project.id, selectedPhotoSource.id, selectedPhotoReference.id, viralizeRemoteConsent);
       const refreshed = await localProjects.get(project.id);
