@@ -22,6 +22,8 @@ def measure_photo(path: Path) -> dict[str, float]:
         "saturation": round(saturation, 4),
         "sharpness": round(sharpness, 4),
         "mean_luminance": round(luminance, 4),
+        "clipping_ratio": round(clipping_ratio, 5),
+        "no_extreme_clipping": clipping_ratio <= 0.03,
     }
 
 
@@ -167,6 +169,10 @@ def apply_photo_plan(source_path: Path, output_path: Path, plan: PhotoEditPlan) 
         rendered.load()
         output_width, output_height = rendered.size
         luminance = ImageStat.Stat(rendered.convert("L")).mean[0] / 255
+        histogram = rendered.convert("RGB").histogram()
+        total_channel_values = output_width * output_height * 3
+        clipped_channel_values = sum(histogram[channel * 256] + histogram[channel * 256 + 255] for channel in range(3))
+        clipping_ratio = clipped_channel_values / total_channel_values
     original_preserved = hashlib.sha256(source_path.read_bytes()).hexdigest() == original_hash
     return {
         "output_decodes": True,
