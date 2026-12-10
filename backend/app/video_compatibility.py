@@ -62,10 +62,22 @@ def evaluate_video_compatibility(
 
     # Scene setting, objective, actions, and content beats are not reliably
     # available in the present blueprint schema. Keep them explicitly unknown.
+    semantic_dimensions = [
+        ("creative_objective", blueprint.creative_objective, "Compare the selected source's purpose/format against the reference objective."),
+        ("scene_setting", blueprint.scene_setting, "Compare selected-source environment only if scene setting is integral to the creative objective."),
+        ("content_beats", blueprint.content_beats, "Compare source coverage against the reference's ordered content beats."),
+        ("subject_actions", blueprint.subject_actions, "Check whether source footage contains or can plausibly supply these actions."),
+        ("camera_angles", blueprint.camera_angles, "Check available source coverage and generated-shot feasibility for these angles."),
+        ("camera_movements", blueprint.camera_movements, "Compare observed source movement with the reference movement."),
+        ("visual_realism_notes", blueprint.visual_realism_notes, "Use these reference traits for shot-level quality review."),
+    ]
     unknowns = [
-        {"key": "creative_objective", "status": "unknown", "detail": "The current reference blueprint does not expose a validated creative-objective label."},
-        {"key": "scene_setting", "status": "unknown", "detail": "Indoor/outdoor and scene-setting semantics are not yet measured by this metadata-only evaluator."},
-        {"key": "content_beats", "status": "unknown", "detail": "Distinct subject/action beats require shot-level reference analysis and source inspection."},
+        {
+            "key": key,
+            "status": "reference_observed_source_unassessed" if value else "unknown",
+            "detail": f"Reference observation: {', '.join(value) if isinstance(value, list) else value}. {explanation}" if value else f"Reference observation for {key.replace('_', ' ')} is unavailable. {explanation}",
+        }
+        for key, value, explanation in semantic_dimensions
     ]
 
     return {
