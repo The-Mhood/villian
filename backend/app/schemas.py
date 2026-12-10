@@ -157,3 +157,21 @@ class ViralizePhotoResponse(BaseModel):
     edit_state: dict[str, object]
     quality_checks: dict[str, bool | float | str]
     message: str
+
+
+
+class PhotoQualityReview(BaseModel):
+    model_config = {"extra": "forbid"}
+    passed: bool
+    identity_preserved: bool | None = None
+    realism_score: float = Field(ge=0, le=1)
+    plan_adherence_score: float = Field(ge=0, le=1)
+    artifact_flags: list[str] = Field(default_factory=list, max_length=20)
+    summary: str = Field(min_length=1, max_length=1000)
+    revision_instructions: str | None = Field(default=None, max_length=1500)
+
+    @model_validator(mode="after")
+    def enforce_quality_thresholds(self) -> "PhotoQualityReview":
+        if self.passed and (self.realism_score < 0.75 or self.plan_adherence_score < 0.75 or self.identity_preserved is False):
+            raise ValueError("A passing review requires realism and plan adherence scores >= 0.75 and identity preserved")
+        return self
