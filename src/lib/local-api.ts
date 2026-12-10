@@ -10,12 +10,22 @@ export type ReferenceRequirement = {
   confidence: string;
   source_observation?: string | null;
 };
+export type VideoCompatibilityPreflight = {
+  decision: string;
+  confidence: string;
+  assist_first: boolean;
+  limitations: { key: string; severity: string; title: string; detail: string; remedy: string }[];
+  adaptation_actions: string[];
+  unknown_dimensions: { key: string; status: string; detail: string }[];
+  notice: string;
+};
 export type ReferenceRequirements = {
   status: 'guidance';
   title: string;
   decision: 'not_evaluated';
   assist_first: boolean;
   requirements: ReferenceRequirement[];
+  preflight?: VideoCompatibilityPreflight | null;
   notice: string;
 };
 
