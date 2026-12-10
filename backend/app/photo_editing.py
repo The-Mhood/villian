@@ -160,7 +160,8 @@ def apply_photo_plan(source_path: Path, output_path: Path, plan: PhotoEditPlan) 
     }.get(output_path.suffix.lower(), "JPEG")
     if save_format == "JPEG" and image.mode == "RGBA":
         image = image.convert("RGB")
-    image.save(output_path, format=save_format, quality=95 if save_format == "JPEG" else None)
+    save_options = {"quality": 95} if save_format == "JPEG" else {}
+    image.save(output_path, format=save_format, **save_options)
 
     with Image.open(output_path) as rendered:
         rendered.load()
