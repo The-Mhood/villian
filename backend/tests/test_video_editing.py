@@ -60,6 +60,7 @@ def test_ffmpeg_executor_builds_allowlisted_filters_and_checks_output(monkeypatc
             PlannedVideoOperation(operation="crop", left=0.25, top=0.25, right=0.75, bottom=0.75, rationale="Centered aspect-preserving zoom."),
             PlannedVideoOperation(operation="exposure", stops=0.2, rationale="Small exposure adjustment."),
             PlannedVideoOperation(operation="contrast", factor=1.1, rationale="Match contrast."),
+            PlannedVideoOperation(operation="sharpness", factor=1.2, rationale="Small sharpness adjustment."),
             PlannedVideoOperation(operation="audio_fade", fade_out_seconds=0.5, rationale="Soft audio ending."),
         ],
         provider="local-planner",
@@ -78,6 +79,7 @@ def test_ffmpeg_executor_builds_allowlisted_filters_and_checks_output(monkeypatc
     assert "scale=1280:720" in video_filter
     assert "exposure=exposure=0.200" in video_filter
     assert "eq=contrast=1.100" in video_filter
+    assert "unsharp=5:5:0.200:5:5:0.0" in video_filter
     audio_filter = render_command[render_command.index("-af") + 1]
     assert "afade=t=out" in audio_filter
     assert all("shell" not in kwargs for kwargs in run_kwargs)
