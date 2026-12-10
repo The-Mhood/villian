@@ -213,7 +213,8 @@ def _video_filters(operations: list[PlannedVideoOperation], profile: dict[str, A
         elif name == "saturation":
             video_filters.append(f"eq=saturation={params['factor']:.3f}")
         elif name == "sharpness":
-            video_filters.append(f"unsharp=5:5:{params['factor']:.3f}:5:5:0.0")
+            amount = params["factor"] - 1.0
+            video_filters.append(f"unsharp=5:5:{amount:.3f}:5:5:0.0")
         elif name == "set_fps":
             video_filters.append(f"fps={params['fps']:.3f}")
         elif name == "audio_volume":
