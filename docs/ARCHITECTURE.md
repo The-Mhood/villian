@@ -104,3 +104,8 @@ Video vision schema/prompt was expanded to request objective, scene setting, ord
 ## Semantic preflight cache integrity
 
 A consented semantic review is stored locally on the analyzed reference record, keyed by the selected source asset ID and a SHA-256 fingerprint of the parsed reference blueprint. VIRALIZE reuses the cache only when both keys still match; otherwise it re-runs consented source analysis and comparison. This keeps the backend decision authoritative and avoids trusting a UI-only soft-stop state. Cache content is a structured compatibility review, not source media.
+
+
+### Shot-sequence analysis representation
+
+The video vision sampler returns each extracted frame with its sample timestamp. The blueprint's optional shot_sequence records per-sample shot scale, camera angle/movement, visible action, scene setting, lighting, composition/continuity notes, and confidence. Sample times label observations, not inferred cut starts. The checklist formats these records into human-readable camera coverage expectations. This improves the reference's shot grammar representation but does not yet provide source shot-by-shot alignment or a provider-backed generated-shot render path.
