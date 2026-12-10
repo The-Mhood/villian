@@ -155,6 +155,7 @@ class ViralizePhotoResponse(BaseModel):
     output_url: str
     plan: PhotoEditPlan
     edit_state: dict[str, object]
+    quality_review: PhotoQualityReview | None = None
     quality_checks: dict[str, bool | float | str]
     message: str
 
