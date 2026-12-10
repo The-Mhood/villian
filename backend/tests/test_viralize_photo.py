@@ -258,3 +258,33 @@ def test_generative_photo_operation_routes_to_image_model_adapter(tmp_path, monk
     assert result["quality_checks"]["image_edit_model"] == "mock-gpt-image-2.6-sunburst"
     assert result["quality_review"]["passed"] is True
     assert generated_models == ["mock-gpt-image-2.6-sunburst"]
+
+
+
+def test_generative_plan_is_rejected_without_remote_consent(tmp_path, monkeypatch):
+    import pytest
+    from PIL import Image
+    from app.schemas import PhotoBlueprint, PhotoEditPlan, PlannedPhotoOperation
+    from app.viralize_service import run_photo_viralize
+
+    source = tmp_path / "source.png"
+    Image.new("RGB", (64, 64), (80, 90, 100)).save(source, format="PNG")
+    plan = PhotoEditPlan(
+        summary="Content-aware edit",
+        operations=[PlannedPhotoOperation(operation="generative_edit", prompt="Replace only the background with a natural wall.", rationale="Reference requires a content-aware background change.")],
+        provider="openai-agent",
+    )
+    monkeypatch.setattr("app.viralize_service.plan_photo_edit", lambda *args, **kwargs: plan)
+    project_directory = tmp_path / "project"
+    with pytest.raises(ValueError, match="consented OpenAI"):
+        run_photo_viralize(
+            project_id="project",
+            project_directory=project_directory,
+            source_asset_id="a" * 32,
+            reference_asset_id="b" * 32,
+            source_path=source,
+            reference_blueprint=PhotoBlueprint(confidence=Confidence.LOW),
+            previous_edit_state={},
+            remote_ai_consent=False,
+        )
+    assert not (project_directory / "snapshots").exists()
