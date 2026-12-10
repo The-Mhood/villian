@@ -5,8 +5,13 @@ import os
 import shutil
 import subprocess
 from pathlib import Path
+from io import BytesIO
 
+from PIL import Image
+from pillow_heif import register_heif_opener
 from openai import OpenAI
+
+register_heif_opener()
 
 from app.schemas import PhotoBlueprint, VideoBlueprint
 
@@ -20,11 +25,14 @@ def _client() -> OpenAI:
 
 
 def _image_data_url(path: Path) -> str:
-    suffix = path.suffix.lower()
-    mime = "image/png" if suffix == ".png" else "image/webp" if suffix == ".webp" else "image/jpeg"
-    encoded = base64.b64encode(path.read_bytes()).decode("ascii")
-    return f"data:{mime};base64,{encoded}"
-
+    # Normalize formats (including HEIC) and bound remote payload dimensions.
+    with Image.open(path) as image:
+        image = image.convert("RGB")
+        image.thumbnail((2048, 2048))
+        buffer = BytesIO()
+        image.save(buffer, format="JPEG", quality=88, optimize=True)
+    encoded = base64.b64encode(buffer.getvalue()).decode("ascii")
+    return f"data:image/jpeg;base64,{encoded}"
 
 def analyze_photo_with_vision(path: Path) -> PhotoBlueprint:
     prompt = (
