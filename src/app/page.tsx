@@ -46,23 +46,6 @@ export default function Home() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
-  useEffect(() => {
-    setSelectedPhotoSourceId(null); setSelectedPhotoReferenceId(null);
-    setSelectedVideoSourceId(null); setSelectedVideoReferenceId(null);
-    setViralizeResult(null); setViralizeVideoResult(null);
-    setManualPhotoResult(null); setManualVideoResult(null);
-  }, [project?.id]);
-
-  useEffect(() => {
-    setManualPhotoExposure(0); setManualPhotoContrast(1); setManualPhotoSaturation(1); setManualPhotoSharpness(1);
-    setManualPhotoResult(null);
-  }, [selectedPhotoSource?.id]);
-
-  useEffect(() => {
-    setManualVideoExposure(0); setManualVideoContrast(1); setManualVideoSaturation(1); setManualVideoSharpness(1);
-    setManualVideoVolume(1); setManualVideoFadeOut(0); setManualVideoResult(null);
-  }, [selectedVideoSource?.id]);
-
   const refreshProjects = useCallback(async (selectId?: string) => {
     const rows = await localProjects.list();
     setProjects(rows);
@@ -125,6 +108,25 @@ export default function Home() {
   const videoReferenceAssets = project ? project.assets.filter((asset) => asset.category === 'reference' && asset.media_kind === 'video' && project.references.some((item) => item.asset_id === asset.id && item.status === 'ready')) : [];
   const selectedVideoSource = videoSourceAssets.find((asset) => asset.id === selectedVideoSourceId) ?? videoSourceAssets[0];
   const selectedVideoReference = videoReferenceAssets.find((asset) => asset.id === selectedVideoReferenceId) ?? videoReferenceAssets[0];
+
+  useEffect(() => {
+    setSelectedPhotoSourceId(null); setSelectedPhotoReferenceId(null);
+    setSelectedVideoSourceId(null); setSelectedVideoReferenceId(null);
+    setViralizeResult(null); setViralizeVideoResult(null);
+    setManualPhotoResult(null); setManualVideoResult(null);
+  }, [project?.id]);
+
+  useEffect(() => {
+    setManualPhotoExposure(0); setManualPhotoContrast(1); setManualPhotoSaturation(1); setManualPhotoSharpness(1);
+    setManualPhotoResult(null);
+  }, [selectedPhotoSource?.id]);
+
+  useEffect(() => {
+    setManualVideoExposure(0); setManualVideoContrast(1); setManualVideoSaturation(1); setManualVideoSharpness(1);
+    setManualVideoVolume(1); setManualVideoFadeOut(0); setManualVideoResult(null);
+  }, [selectedVideoSource?.id]);
+
+
 
   const createProject = async () => {
     setBusy(true); setError('');
