@@ -55,6 +55,10 @@ class PhotoBlueprint(BaseModel):
     contrast: float | None = None
     saturation: float | None = None
     sharpness: float | None = None
+    measured_contrast: float | None = Field(default=None, ge=0, le=1)
+    measured_saturation: float | None = Field(default=None, ge=0, le=1)
+    measured_sharpness: float | None = Field(default=None, ge=0, le=1)
+    mean_luminance: float | None = Field(default=None, ge=0, le=1)
     texture: str | None = None
     confidence: Confidence = Confidence.LOW
     limitations: list[str] = Field(default_factory=list)
