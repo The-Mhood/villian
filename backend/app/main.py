@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+import json
 import re
 import subprocess
 from uuid import uuid4
@@ -346,3 +347,25 @@ def projects_get_render(project_id: str, render_id: str) -> FileResponse:
     if path is None:
         raise HTTPException(status_code=404, detail="Render not found")
     return FileResponse(path, filename=path.name)
+
+
+
+@app.post("/api/projects/{project_id}/snapshots/{snapshot_id}/restore", response_model=LocalProject)
+def projects_restore_snapshot(project_id: str, snapshot_id: str) -> LocalProject:
+    if not re.fullmatch(r"[0-9a-f]{32}", snapshot_id):
+        raise HTTPException(status_code=400, detail="Invalid snapshot id")
+    try:
+        directory = project_directory(project_id)
+        snapshot_path = directory / "snapshots" / f"{snapshot_id}.json"
+        if not snapshot_path.is_file():
+            raise HTTPException(status_code=404, detail="Snapshot not found")
+        snapshot = json.loads(snapshot_path.read_text(encoding="utf-8"))
+        if snapshot.get("project_id") != project_id or not isinstance(snapshot.get("edit_state"), dict):
+            raise HTTPException(status_code=422, detail="Snapshot payload is invalid for this project")
+        return update_project(project_id, ProjectUpdate(edit_state=snapshot["edit_state"]))
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail="Invalid project id") from exc
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail="Project not found") from exc
+    except (OSError, json.JSONDecodeError) as exc:
+        raise HTTPException(status_code=422, detail="Snapshot could not be read") from exc
