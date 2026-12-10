@@ -65,6 +65,7 @@ class BlueprintResponse(BaseModel):
     status: Literal["pending", "ready", "unsupported", "failed"]
     media_kind: MediaKind
     blueprint: VideoBlueprint | PhotoBlueprint | None = None
+    provider: Literal["local-measurements", "openai-vision"] = "local-measurements"
     message: str
 
 
