@@ -52,7 +52,7 @@ export default function Home() {
   const [agentChatRemoteConsent, setAgentChatRemoteConsent] = useState(false);
   const [agentChatResult, setAgentChatResult] = useState<AgentChatResult | null>(null);
   const [videoProfile, setVideoProfile] = useState<AssetProfile['profile'] | null>(null);
-  const [referenceRequirements, setReferenceRequirements] = useState<ReferenceRequirements | null>(null);
+  const [referenceRequirements, setReferenceRequirements] = useState<{ referenceId: string; result: ReferenceRequirements } | null>(null);
   const [requirementsLoading, setRequirementsLoading] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -145,13 +145,12 @@ export default function Home() {
 
   useEffect(() => {
     if (!project || !selectedVideoReference || !project.references.some((item) => item.asset_id === selectedVideoReference.id && item.status === 'ready')) {
-      setReferenceRequirements(null);
       return;
     }
     let cancelled = false;
     setRequirementsLoading(true);
     localProjects.referenceRequirements(project.id, selectedVideoReference.id, selectedVideoSource?.id)
-      .then((result) => { if (!cancelled) setReferenceRequirements(result); })
+      .then((result) => { if (!cancelled) setReferenceRequirements({ referenceId: selectedVideoReference.id, result }); })
       .catch((cause) => {
         if (!cancelled) {
           setReferenceRequirements(null);
@@ -445,8 +444,8 @@ export default function Home() {
             <div className="panel-heading"><div><span className="step">04</span><h2>What your video needs</h2></div><span className="tag muted-tag">{requirementsLoading ? 'UPDATING' : referenceRequirements ? 'GUIDANCE' : 'LOADING'}</span></div>
             <p className="panel-desc">Reference-informed expectations before VIRALIZE. This is flexible guidance, not a rigid gate.</p>
             {requirementsLoading && <small>Checking the selected reference and source footage…</small>}
-            {referenceRequirements && <div className="asset-list">
-              {referenceRequirements.requirements.map((item) => <div className="asset-row requirement-row" key={item.key}>
+            {referenceRequirements?.referenceId === selectedVideoReference.id && <div className="asset-list">
+              {referenceRequirements.result.requirements.map((item) => <div className="asset-row requirement-row" key={item.key}>
                 <span className="asset-name"><strong>{item.title}</strong><small>{item.expectation}</small><small>{item.rationale}</small>
                   {item.source_observation && <small>Selected source: {item.source_observation}</small>}
                   <small>{item.source_status.replaceAll('_', ' ')} · confidence {item.confidence}</small>
@@ -454,7 +453,7 @@ export default function Home() {
                   {item.user_may_need.length > 0 && <small>You may need: {item.user_may_need.join('; ')}</small>}
                 </span><span className="tag muted-tag">{item.tier.toUpperCase()}</span>
               </div>)}
-              <small>{referenceRequirements.notice}</small>
+              <small>{referenceRequirements.result.notice}</small>
             </div>}
           </section>}
           <section className="panel manual-panel">
