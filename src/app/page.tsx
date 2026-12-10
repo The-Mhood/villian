@@ -5,7 +5,7 @@ import {
   Aperture, AudioLines, Clapperboard, FolderOpen, Image as ImageIcon, Layers3,
   Plus, Settings2, Sparkles, Upload, Video, WandSparkles, X, RefreshCw,
 } from 'lucide-react';
-import { localProjects, type LocalProject, type PhotoViralizeResult, type VideoViralizeResult, type ManualEditResult, type ManualEditOperation, type AssetProfile, type AgentChatResult, type ReferenceRequirements } from '@/lib/local-api';
+import { localProjects, type LocalProject, type PhotoViralizeResult, type VideoViralizeResult, type ManualEditResult, type ManualEditOperation, type AssetProfile, type AgentChatResult, type ReferenceRequirements, type VideoGenerationCapabilities } from '@/lib/local-api';
 
 type Mode = 'video' | 'photo';
 const prettySize = (bytes: number) => bytes >= 1024 * 1024 * 1024
@@ -21,6 +21,7 @@ export default function Home() {
   const [busy, setBusy] = useState(false);
   const [analyzingReferenceId, setAnalyzingReferenceId] = useState<string | null>(null);
   const [remoteVisionConfigured, setRemoteVisionConfigured] = useState(false);
+  const [videoGenerationCapabilities, setVideoGenerationCapabilities] = useState<VideoGenerationCapabilities | null>(null);
   const [remoteAiConsent, setRemoteAiConsent] = useState(false);
   const [selectedBlueprintAssetId, setSelectedBlueprintAssetId] = useState<string | null>(null);
   const [selectedPhotoSourceId, setSelectedPhotoSourceId] = useState<string | null>(null);
@@ -88,6 +89,8 @@ export default function Home() {
       try {
         const capabilities = await localProjects.capabilities();
         if (active) setRemoteVisionConfigured(capabilities.remote_vision_configured);
+        const generationCapabilities = await localProjects.videoGenerationCapabilities();
+        if (active) setVideoGenerationCapabilities(generationCapabilities);
         const rows = await localProjects.list();
         if (!active) return;
         setProjects(rows);
@@ -454,6 +457,7 @@ export default function Home() {
           {mode === 'video' && selectedVideoReference && <section className="panel blueprint-panel requirements-panel">
             <div className="panel-heading"><div><span className="step">04</span><h2>What your video needs</h2></div><span className="tag muted-tag">{requirementsLoading || (!requirementsError && (referenceRequirements?.referenceId !== selectedVideoReference.id || referenceRequirements?.sourceAssetId !== (selectedVideoSource?.id ?? null) || referenceRequirements?.remoteAiConsent !== effectivePreflightConsent)) ? 'UPDATING' : requirementsError ? 'UNAVAILABLE' : 'GUIDANCE'}</span></div>
             <p className="panel-desc">Reference-informed expectations before VIRALIZE. This is flexible guidance, not a rigid gate.</p>
+            {videoGenerationCapabilities && <small className="generation-status">Shot generation: {videoGenerationCapabilities.configured ? videoGenerationCapabilities.display_name + ' available' : videoGenerationCapabilities.display_name + ' placeholder — no generated footage yet.'} {videoGenerationCapabilities.notes.join(' ')}</small>}
             {(requirementsLoading || (!requirementsError && (referenceRequirements?.referenceId !== selectedVideoReference.id || referenceRequirements?.sourceAssetId !== (selectedVideoSource?.id ?? null) || referenceRequirements?.remoteAiConsent !== effectivePreflightConsent))) && <small>Checking the selected reference and source footage…</small>}
             {requirementsError && <small>Requirements unavailable: {requirementsError}</small>}
             {viralizeVideoRemoteConsent && !selectedVideoSource && <small>Select a source video to run consented AI semantic compatibility analysis.</small>}
