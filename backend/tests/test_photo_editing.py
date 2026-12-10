@@ -37,6 +37,8 @@ def test_local_photo_plan_executes_and_preserves_original(tmp_path):
     assert output.is_file()
     assert checks["output_decodes"] is True
     assert checks["source_original_preserved"] is True
+    assert 0 <= checks["clipping_ratio"] <= 1
+    assert isinstance(checks["no_extreme_clipping"], bool)
     assert source.read_bytes() == before
     assert checks["output_resolution"] == "320x200"
 
