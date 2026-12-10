@@ -148,7 +148,7 @@ export default function Home() {
       return;
     }
     let cancelled = false;
-    localProjects.referenceRequirements(project.id, selectedVideoReference.id, selectedVideoSource?.id)
+    localProjects.referenceRequirements(project.id, selectedVideoReference.id, selectedVideoSource?.id, viralizeVideoRemoteConsent)
       .then((result) => { if (!cancelled) setReferenceRequirements({ referenceId: selectedVideoReference.id, sourceAssetId: selectedVideoSource?.id ?? null, result }); })
       .catch((cause) => {
         if (!cancelled) {
@@ -158,7 +158,7 @@ export default function Home() {
       })
       .finally(() => { if (!cancelled) setRequirementsLoading(false); });
     return () => { cancelled = true; };
-  }, [project?.id, selectedVideoReference?.id, selectedVideoSource?.id, project?.references]);
+  }, [project?.id, selectedVideoReference?.id, selectedVideoSource?.id, project?.references, viralizeVideoRemoteConsent]);
 
 
 
@@ -456,6 +456,16 @@ export default function Home() {
                 <strong>Preflight: {referenceRequirements.result.preflight.decision.replaceAll('_', ' ')}</strong>
                 <small>Confidence: {referenceRequirements.result.preflight.confidence} · This evaluates measurable feasibility, not semantic creative similarity.</small>
                 {referenceRequirements.result.preflight.limitations.map((item) => <div className="asset-row" key={item.key}><span className="asset-name"><strong>{item.title}</strong><small>{item.detail}</small><small>Suggested remedy: {item.remedy}</small></span><span className="tag muted-tag">{item.severity.replaceAll('_', ' ')}</span></div>)}
+                {referenceRequirements.result.preflight.semantic_review && <div className="asset-list">
+                  <strong>AI semantic comparison: {referenceRequirements.result.preflight.semantic_review.compatibility.replaceAll('_', ' ')}</strong>
+                  <small>Confidence: {referenceRequirements.result.preflight.semantic_review.confidence} · {referenceRequirements.result.preflight.semantic_review.summary}</small>
+                  {referenceRequirements.result.preflight.semantic_review.creative_objective_match !== null && <small>Creative objective match: {referenceRequirements.result.preflight.semantic_review.creative_objective_match ? 'yes' : 'no'}</small>}
+                  {referenceRequirements.result.preflight.semantic_review.scene_setting_is_essential && <small>Scene setting is considered essential. Match: {referenceRequirements.result.preflight.semantic_review.scene_setting_match === null ? 'not determined' : referenceRequirements.result.preflight.semantic_review.scene_setting_match ? 'yes' : 'no'}</small>}
+                  {referenceRequirements.result.preflight.semantic_review.content_beat_coverage !== null && <small>Estimated reference beat coverage: {Math.round(referenceRequirements.result.preflight.semantic_review.content_beat_coverage * 100)}%</small>}
+                  {referenceRequirements.result.preflight.semantic_review.missing_essential_elements.map((item) => <small key={item}>Missing essential element: {item}</small>)}
+                  {referenceRequirements.result.preflight.semantic_review.adaptation_recommendations.map((item) => <small key={item}>AI recommendation: {item}</small>)}
+                  {referenceRequirements.result.preflight.semantic_review.soft_stop_reason && <small>Soft-stop reason: {referenceRequirements.result.preflight.semantic_review.soft_stop_reason}</small>}
+                </div>}
                 {referenceRequirements.result.preflight.adaptation_actions.map((item) => <small key={item}>Adaptation: {item}</small>)}
                 {referenceRequirements.result.preflight.unknown_dimensions.map((item) => <small key={item.key}>{item.key.replaceAll('_', ' ')}: {item.status} — {item.detail}</small>)}
                 <small>{referenceRequirements.result.preflight.notice}</small>
