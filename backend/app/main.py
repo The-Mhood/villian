@@ -7,8 +7,9 @@ from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 
+from app.ai_reference import analyze_photo_with_vision, analyze_video_with_vision, is_configured
 from app.reference_analysis import analyze_reference
-from app.schemas import BlueprintResponse, MediaKind
+from app.schemas import AnalyzeReferenceRequest, BlueprintResponse, MediaKind
 
 from app.projects import (
     LocalProject,
@@ -47,6 +48,8 @@ def capabilities() -> dict[str, object]:
         "local_projects": True,
         "durable_media_import": True,
         "reference_analysis": True,
+        "remote_vision_configured": is_configured(),
+        "remote_vision_requires_consent": True,
         "viralize_render": False,
         "note": "Local reference metadata analysis is available; AI interpretation and VIRALIZE rendering remain pending.",
     }
@@ -183,7 +186,7 @@ def projects_get_asset(project_id: str, asset_id: str) -> FileResponse:
 
 
 @app.post("/api/projects/{project_id}/references/{asset_id}/analyze", response_model=BlueprintResponse)
-def projects_analyze_reference(project_id: str, asset_id: str) -> BlueprintResponse:
+def projects_analyze_reference(project_id: str, asset_id: str, payload: AnalyzeReferenceRequest = AnalyzeReferenceRequest()) -> BlueprintResponse:
     try:
         project = get_project(project_id)
         from app.projects import project_directory
@@ -204,9 +207,13 @@ def projects_analyze_reference(project_id: str, asset_id: str) -> BlueprintRespo
     if directory not in path.parents or not path.is_file():
         raise HTTPException(status_code=404, detail="Reference file not found")
 
+    provider = "local-measurements"
     try:
         blueprint = analyze_reference(path, media_kind)
-    except ValueError as exc:
+        if is_configured() and payload.remote_ai_consent:
+            blueprint = analyze_photo_with_vision(path) if media_kind == "photo" else analyze_video_with_vision(path)
+            provider = "openai-vision"
+    except (ValueError, RuntimeError) as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
     saved = {
@@ -214,6 +221,7 @@ def projects_analyze_reference(project_id: str, asset_id: str) -> BlueprintRespo
         "original_name": asset.get("original_name"),
         "media_kind": media_kind,
         "status": "ready",
+        "provider": provider,
         "blueprint": blueprint.model_dump(mode="json"),
     }
     references = [item for item in project.references if item.get("asset_id") != asset_id]
@@ -227,5 +235,5 @@ def projects_analyze_reference(project_id: str, asset_id: str) -> BlueprintRespo
         status="ready",
         media_kind=MediaKind(media_kind),
         blueprint=blueprint,
-        message="Local reference measurements completed. Semantic visual interpretation is not yet included.",
+        message=("OpenAI vision interpretation completed; reference media was sent to the configured provider." if provider == "openai-vision" else "Local reference measurements completed. Remote vision was not used."),
     )
