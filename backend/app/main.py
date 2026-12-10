@@ -22,6 +22,7 @@ from app.agent_chat_service import run_photo_agent_chat, run_video_agent_chat
 from app.photo_editing import measure_photo
 from app.video_editing import probe_video
 from app.reference_requirements import build_video_requirements
+from app.video_compatibility import evaluate_video_compatibility
 from app.schemas import ReferenceRequirementsResponse
 from PIL import Image
 
@@ -317,7 +318,9 @@ def projects_reference_requirements(project_id: str, asset_id: str, source_asset
         except (ValueError, RuntimeError, subprocess.SubprocessError, OSError) as exc:
             raise HTTPException(status_code=422, detail="Unable to measure selected source video") from exc
 
-    return ReferenceRequirementsResponse.model_validate(build_video_requirements(blueprint, source_profile))
+    requirements = build_video_requirements(blueprint, source_profile)
+    requirements["preflight"] = evaluate_video_compatibility(blueprint, source_profile)
+    return ReferenceRequirementsResponse.model_validate(requirements)
 
 
 @app.post("/api/projects/{project_id}/viralize/photo", response_model=ViralizePhotoResponse)
