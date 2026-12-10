@@ -24,6 +24,7 @@ from app.projects import (
     delete_project,
     get_project,
     list_projects,
+    project_directory,
     update_project,
 )
 
