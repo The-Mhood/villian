@@ -69,3 +69,44 @@ def test_agent_chat_requires_analyzed_reference(tmp_path, monkeypatch):
     )
     assert response.status_code == 409
     assert "Analyze a photo reference" in response.json()["detail"]
+
+
+
+def test_video_viralize_soft_stops_when_source_duration_is_fundamentally_short(tmp_path, monkeypatch):
+    monkeypatch.setenv("VILLIAN_HOME", str(tmp_path / "local-projects"))
+    from app import main
+    from app.schemas import VideoBlueprint
+
+    monkeypatch.setattr(main, "probe_video", lambda _path: {"duration_seconds": 30.0, "width": 640, "height": 360})
+    monkeypatch.setattr(main, "run_video_viralize", lambda **_kwargs: (_ for _ in ()).throw(AssertionError("VIRALIZE must not run after a preflight soft stop")))
+    client = TestClient(app)
+    project = client.post("/api/projects", json={"title": "Preflight soft stop"}).json()
+
+    source_upload = client.post(
+        f"/api/projects/{project['id']}/assets",
+        data={"media_kind": "video", "category": "media"},
+        files={"file": ("source.mp4", b"mock-video-bytes", "video/mp4")},
+    )
+    reference_upload = client.post(
+        f"/api/projects/{project['id']}/assets",
+        data={"media_kind": "video", "category": "reference"},
+        files={"file": ("reference.mp4", b"mock-reference-bytes", "video/mp4")},
+    )
+    assert source_upload.status_code == 201
+    assert reference_upload.status_code == 201
+    source_id = source_upload.json()["assets"][0]["id"]
+    reference_id = reference_upload.json()["assets"][0]["id"]
+    blueprint = VideoBlueprint(target_duration_seconds=120, creative_objective="tutorial").model_dump(mode="json")
+    updated = client.put(
+        f"/api/projects/{project['id']}",
+        json={"references": [{"asset_id": reference_id, "status": "ready", "media_kind": "video", "blueprint": blueprint}]},
+    )
+    assert updated.status_code == 200
+
+    response = client.post(
+        f"/api/projects/{project['id']}/viralize/video",
+        json={"source_asset_id": source_id, "reference_asset_id": reference_id},
+    )
+    assert response.status_code == 409
+    assert "Preflight soft stop" in response.json()["detail"]
+    assert "Import more distinct footage" in response.json()["detail"]
