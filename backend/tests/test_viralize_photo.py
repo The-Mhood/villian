@@ -42,7 +42,7 @@ def test_photo_viralize_runs_saves_snapshot_and_serves_output(tmp_path, monkeypa
     source_original = client.get(f"/api/projects/{project_id}/assets/{source_id}").content
 
     analyzed = client.post(f"/api/projects/{project_id}/references/{reference_id}/analyze")
-    assert analyzed.status_code == 200
+    assert analyzed.status_code == 200, analyzed.text
     assert analyzed.json()["blueprint"]["measured_contrast"] is not None
 
     response = client.post(
@@ -94,4 +94,4 @@ def test_photo_viralize_requires_an_analyzed_reference(tmp_path, monkeypatch):
         f"/api/projects/{project['id']}/viralize/photo",
         json={"source_asset_id": source_id, "reference_asset_id": reference_id},
     )
-    assert response.status_code == 409
+    assert response.status_code == 409, response.text
