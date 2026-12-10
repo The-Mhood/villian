@@ -97,3 +97,33 @@ def test_video_crop_validation_limits_removed_area():
             bottom=0.2,
             rationale="Crop down to less than ten percent of the image.",
         )
+
+
+
+def test_trim_video_without_audio_omits_audio_filter(monkeypatch, tmp_path):
+    source = tmp_path / "silent.mp4"
+    source.write_bytes(b"silent source")
+    output = tmp_path / "silent-render.mp4"
+    silent_profile = dict(PROFILE)
+    silent_profile["audio_present"] = False
+    silent_profile["audio_codec"] = None
+    monkeypatch.setattr("app.video_editing.probe_video", lambda path: dict(silent_profile))
+    monkeypatch.setattr("app.video_editing.shutil.which", lambda name: "ffmpeg")
+    commands = []
+
+    def fake_run(command, **kwargs):
+        commands.append(command)
+        if command[-1] != "-":
+            Path(command[-1]).write_bytes(b"rendered silent stream")
+        return SimpleNamespace(stdout="", stderr="")
+
+    monkeypatch.setattr("app.video_editing.subprocess.run", fake_run)
+    plan = VideoEditPlan(
+        summary="Trim silent source",
+        operations=[PlannedVideoOperation(operation="trim", start_seconds=0, end_seconds=2, rationale="Reference duration match.")],
+        provider="local-planner",
+    )
+    checks = apply_video_plan(source, output, plan)
+    assert checks["output_decodes"] is True
+    render_command = commands[0]
+    assert "-af" not in render_command
