@@ -95,7 +95,7 @@ def test_video_viralize_soft_stops_when_source_duration_is_fundamentally_short(t
     assert source_upload.status_code == 201
     assert reference_upload.status_code == 201
     source_id = source_upload.json()["assets"][0]["id"]
-    reference_id = reference_upload.json()["assets"][0]["id"]
+    reference_id = next(asset["id"] for asset in reference_upload.json()["assets"] if asset["category"] == "reference")
     blueprint = VideoBlueprint(target_duration_seconds=120, creative_objective="tutorial").model_dump(mode="json")
     updated = client.put(
         f"/api/projects/{project['id']}",
