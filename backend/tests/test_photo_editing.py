@@ -71,4 +71,56 @@ def test_edit_plan_schema_has_only_typed_operation_fields():
     properties = operation_schema["properties"]
     assert "parameters" not in properties
     assert operation_schema["additionalProperties"] is False
-    assert properties["operation"]["enum"] == ["exposure", "contrast", "saturation", "sharpness", "crop", "rotate", "resize"]
+    assert properties["operation"]["enum"] == ["exposure", "contrast", "saturation", "sharpness", "crop", "rotate", "resize", "generative_edit"]
+
+
+
+def test_generative_operation_is_single_and_last():
+    from app.schemas import PhotoEditPlan
+
+    generation = PlannedPhotoOperation(
+        operation="generative_edit",
+        prompt="Replace only the background with a subtle natural studio backdrop.",
+        rationale="Reference explicitly calls for a background change.",
+        confidence=Confidence.MEDIUM,
+    )
+    PhotoEditPlan(summary="Scoped content-aware edit", operations=[generation], provider="openai-agent")
+    deterministic = PlannedPhotoOperation(operation="contrast", factor=1.05, rationale="Small contrast match.")
+    with pytest.raises(ValueError, match="final operation"):
+        PhotoEditPlan(summary="Invalid order", operations=[generation, deterministic], provider="openai-agent")
+    with pytest.raises(ValueError, match="requires the OpenAI"):
+        PhotoEditPlan(summary="Invalid provider", operations=[generation], provider="local-planner")
+
+
+def test_image_edit_adapter_uses_model_and_preserves_dimensions(tmp_path, monkeypatch):
+    import base64
+    from io import BytesIO
+    from types import SimpleNamespace
+    from app.image_generation import generate_or_edit_photo
+
+    source = tmp_path / "source.png"
+    Image.new("RGB", (320, 200), (80, 100, 120)).save(source, format="PNG")
+    generated_buffer = BytesIO()
+    Image.new("RGB", (100, 100), (120, 140, 160)).save(generated_buffer, format="PNG")
+    generated_b64 = base64.b64encode(generated_buffer.getvalue()).decode("ascii")
+    captured = {}
+
+    class FakeImages:
+        def edit(self, **kwargs):
+            captured.update(kwargs)
+            return SimpleNamespace(data=[SimpleNamespace(b64_json=generated_b64)])
+
+    class FakeOpenAI:
+        def __init__(self, api_key):
+            self.images = FakeImages()
+
+    monkeypatch.setenv("OPENAI_API_KEY", "test-key-not-used")
+    monkeypatch.setattr("app.image_generation.OpenAI", FakeOpenAI)
+    output = tmp_path / "generated.png"
+    model = generate_or_edit_photo(source, "Replace only the background with a natural studio backdrop.", output)
+    assert model == "gpt-image-2.6-sunburst"
+    assert captured["quality"] == "high"
+    assert captured["complexity"] == "medium"
+    assert captured["output_format"] == "png"
+    with Image.open(output) as image:
+        assert image.size == (320, 200)
