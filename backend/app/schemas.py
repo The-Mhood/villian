@@ -347,3 +347,36 @@ class AssetProfileResponse(BaseModel):
     asset_id: str
     media_kind: MediaKind
     profile: dict[str, object]
+
+
+
+class AgentChatRequest(BaseModel):
+    source_asset_id: str = Field(pattern=r"^[0-9a-f]{32}$")
+    message: str = Field(min_length=1, max_length=2000)
+    remote_ai_consent: bool = False
+
+
+class AgentChatPhotoResponse(BaseModel):
+    status: Literal["ready", "failed"]
+    run_id: str
+    snapshot_id: str
+    output_url: str
+    edit_state: dict[str, object]
+    plan: PhotoEditPlan
+    quality_review: PhotoQualityReview | None = None
+    quality_checks: dict[str, bool | float | str]
+    agent_reply: str = Field(min_length=1, max_length=2000)
+    message: str
+
+
+class AgentChatVideoResponse(BaseModel):
+    status: Literal["ready", "failed"]
+    run_id: str
+    snapshot_id: str
+    output_url: str
+    edit_state: dict[str, object]
+    plan: VideoEditPlan
+    quality_review: VideoQualityReview | None = None
+    quality_checks: dict[str, bool | float | str]
+    agent_reply: str = Field(min_length=1, max_length=2000)
+    message: str
