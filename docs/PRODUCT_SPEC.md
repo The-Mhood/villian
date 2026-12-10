@@ -10,7 +10,7 @@ Villian is a functional desktop-oriented local-first media editor. All project a
 - Video path: typed FFmpeg trim/crop/resize/color/frame-rate/audio-volume/fade operations, optional consented sampled-frame planning/review, and local fallback. Audio content remains local; the current QC only verifies audio-stream retention.
 - Workspace inline source/render previews and manual sliders (exposure, contrast, saturation, sharpness, centered crop zoom; photo rotation; video trim, volume/fade). Manual changes reapply from a stable base rather than stacking and create recovery snapshots.
 
-Not implemented yet: integrated agent chat, full photo/video timeline controls, manual crop/trim/position/overlay UI, richer asynchronous progress/cancellation, desktop packaging, and social account features. These remain the target scope below rather than claims about the current build.
+Not implemented yet: integrated agent chat, full photo/video timeline controls, advanced interactive framing/position/overlay controls, richer asynchronous progress/cancellation, desktop packaging, and social account features. These remain the target scope below rather than claims about the current build.
 
 ## Core experience
 
