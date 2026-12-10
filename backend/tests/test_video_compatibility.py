@@ -1,4 +1,4 @@
-from app.schemas import VideoBlueprint, ReferenceRequirementsResponse
+from app.schemas import VideoBlueprint, ReferenceRequirementsResponse, SourceReferenceCompatibility
 from app.video_compatibility import evaluate_video_compatibility
 
 
