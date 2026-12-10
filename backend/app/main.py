@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-from pathlib import Path
 from uuid import uuid4
 
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
@@ -91,8 +90,7 @@ async def projects_import_asset(
 ) -> LocalProject:
     try:
         project = get_project(project_id)
-        directory = Path.home() / "Villian Projects" / project_id
-        # Use the configured project root through the same validated project API.
+        # Resolve through the same validated project path used by project CRUD.
         from app.projects import project_directory
         directory = project_directory(project_id)
     except ValueError as exc:
