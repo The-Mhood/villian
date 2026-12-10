@@ -79,7 +79,8 @@ def test_remote_vision_requires_explicit_opt_in_and_records_provider(tmp_path, m
 
     opted_in = client.post(f"/api/projects/{project['id']}/references/{asset_id}/analyze", json={"remote_ai_consent": True})
     assert opted_in.status_code == 200
-    assert opted_in.json()["provider"] == "openai-vision"\n    assert opted_in.json()["blueprint"]["confidence"] == "high"
+    assert opted_in.json()["provider"] == "openai-vision"
+    assert opted_in.json()["blueprint"]["confidence"] == "high"
     saved = client.get(f"/api/projects/{project['id']}").json()["references"]
     item = next(reference for reference in saved if reference["asset_id"] == asset_id)
     assert item["provider"] == "openai-vision"
