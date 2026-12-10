@@ -23,9 +23,9 @@ def analyze_photo(path: Path) -> PhotoBlueprint:
         contrast = sum(stats.stddev) / (3 * 255)
         exif = image.getexif()
         focal = exif.get(37386)  # EXIF focal length in mm
-        focal_mm = float(focal) if isinstance(focal, (int, float)) else None
+        focal_mm = float(focal) if focal is not None else None
         exposure = exif.get(33434)
-        exposure_value = float(exposure) if isinstance(exposure, (int, float)) else None
+        exposure_value = float(exposure) if exposure is not None else None
         ratio = width / height if height else 0
         orientation = "landscape" if ratio > 1.05 else "portrait" if ratio < 0.95 else "square"
         limitations = [
@@ -39,7 +39,7 @@ def analyze_photo(path: Path) -> PhotoBlueprint:
             exposure=exposure_value,
             contrast=round(contrast, 4),
             saturation=round((max(means) - min(means)) / 255, 4),
-            confidence=Confidence.MEDIUM,
+            confidence=Confidence.LOW,
             limitations=limitations,
         )
 
