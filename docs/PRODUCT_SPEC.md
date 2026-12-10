@@ -76,3 +76,41 @@ Use filesystem-based project folders and a small local project manifest (JSON) r
 ## MVP acceptance
 
 A user can launch the app, create/open a local project, import a reference and their media, analyze the reference into a structured blueprint, apply supported transformations, manually refine, save/reopen, and export an actual result. Core actions must be wired and tests cover persistence, blueprint schema, editing state, and render pipeline. Unsupported provider features are clearly reported, not mocked.
+
+## VIRALIZE compatibility gate (required before editing)
+
+VIRALIZE is reference-guided editing, not a one-click universal style filter or a fixed template. Before it creates an edit plan or starts rendering, it must compare the reference blueprint with the user's source media and decide whether the source is a viable match for the reference's creative objective and structural requirements.
+
+### Compatibility dimensions
+
+The preflight evaluator must assess, at minimum:
+- **Creative objective and content intent:** what the reference is trying to accomplish (e.g. talking-head explanation, interview/podcast excerpt, product showcase, outdoor action sequence, narrative scene) and whether the source has compatible subject matter and intent.
+- **Duration and temporal structure:** reference duration, source duration, expected usable source duration after trims, cut/clip density, pacing, and whether requested sequences/timing can be assembled from available footage. A short source must not be approved for a substantially longer reference format merely because VIRALIZE can add transitions or duplicate footage. Example: a 30-second source is not sufficient for a 2-minute reference whose structure requires distinct timed clips and sustained content.
+- **Scene/environment compatibility:** indoor/outdoor, setting, scene type, and required visual context. An indoor source is not a valid match for an outdoor reference when the outdoor environment is integral to the reference's objective; color grading alone cannot resolve that mismatch.
+- **Subject/action coverage:** required subjects, actions, camera angles, beats, and scene changes versus what is present in the source. Determine which requirements are directly present, inferable, editable, or absent.
+- **Audio/content structure:** speech/music/ambient sound needs, dialogue continuity, and required audio beats where relevant. Never claim audio matching from stream-presence checks alone.
+
+### Decision and user feedback
+
+The evaluator returns a typed decision: **compatible**, **compatible with limitations**, or **rejected**. A rejection happens before rendering and must explain, in plain language:
+1. which requirements the reference entails;
+2. which source-media properties fail or are missing;
+3. what the user needs to provide or change (e.g. longer footage, an outdoor source, footage with the needed action/subject, or a source aligned to the reference's purpose).
+
+Do not silently proceed with an incompatible source, fabricate a successful match, or present a generic error. Limitations and confidence must be visible in the workspace. User-facing requirements should be specific and actionable, not merely a score.
+
+### Generative coverage and identity constraints
+
+Generative scene/shot insertion may be proposed when a reference contains a needed beat or angle absent from the supplied footage, but it is not an automatic loophole for failed compatibility. It requires a capable configured provider, explicit user consent, a clearly identified generated segment, and review of continuity with the source (including subject identity when a real person is depicted). The system must not promise that a generated shot will depict the exact same person faithfully. If identity/scene continuity cannot meet the required confidence or quality threshold, reject that insertion or the overall VIRALIZE request and explain the unmet requirement. Preserve source footage and disclose generated content/provenance.
+
+### Camera quality is not a compatibility rejection dimension
+
+Low capture quality (resolution, noise, exposure, focus) is a quality-enhancement concern, not a reason by itself to reject an otherwise compatible source. VIRALIZE should apply available enhancement and disclose limitations. This does not mean enhancement can recover details that were never captured or guarantee professional-quality output.
+
+### Engineering requirements
+
+- Implement preflight as a distinct, testable service/schema boundary before planning and rendering.
+- Compatibility decisions must be grounded in measured media metadata and blueprint attributes; use confidence/unknown values when analysis cannot establish a property.
+- Keep thresholds configurable and explain them; avoid a single duration-ratio rule that rejects valid shorter edits or approves impossible longer ones.
+- Rejected preflight requests must not create render outputs or replace edit state. Preserve the user's current state.
+- Cover duration insufficiency, objective mismatch, indoor/outdoor mismatch, unknown metadata, limitation decisions, and generated-coverage/identity constraints with tests.
