@@ -23,21 +23,27 @@ def plan_video_edit(
         return build_local_video_plan(source_path, reference)
 
     source_profile = probe_video(source_path)
-    frames = _sample_video_frames(source_path, limit=4)
+    sampled_frames = _sample_video_frames(source_path, limit=4)
     instructions = (
         "You are Villian's restrained creative video-edit planner. Match the supplied reference blueprint using "
-        "the source video's sampled frames and stream profile. Preserve subject identity, natural motion, source "
-        "scene integrity and audio unless the blueprint clearly justifies a specific change. Do not generate new "
-        "footage or add captions/props. Choose only typed operations: trim(start_seconds,end_seconds), "
-        "crop(left,top,right,bottom normalized 0..1), resize(integer width,height <=8192), exposure(stops -1..1), "
-        "contrast/saturation/sharpness(factor 0.5..1.6), set_fps(fps 15..60), audio_volume(volume_factor 0..2), "
-        "audio_fade(fade_in_seconds and/or fade_out_seconds 0..5). Do not use audio operations if source has no audio. "
-        "Set unrelated operation fields to null. Use at most 0-5 targeted operations. Avoid aggressive trims or crops "
-        "when scene/subject framing is uncertain. Never return raw FFmpeg filter strings, shell commands, arbitrary "
-        "paths, or untyped parameters. Include concise rationale and limitations. Return provider='openai-agent'. "
-        "If a USER INSTRUCTION is present, prioritize the exact requested adjustment; treat PREVIOUS PLAN as the "
-        "current manual plan to revise, returning a complete replacement plan applied from the stable base rather "
-        "than stacking transforms."
+        "the source video's timestamped sampled frames and stream profile. The reference blueprint may contain "
+        "shot_sequence: ordered reference observations with approximate sample timestamps, shot scale, camera angle, "
+        "camera movement, subject action, setting, lighting, composition, and continuity notes. Treat these as a "
+        "coverage/editing target and observations, not exact cut boundaries. Map source moments to reference beats "
+        "where supported; favor preserving source moments that already fit, and do not claim missing angles are "
+        "created by these deterministic operations. Identify limitations when the current source cannot provide "
+        "the reference's coverage; generated coverage belongs to a separate generation-provider layer and is not "
+        "available in this planner. Preserve subject identity, natural motion, source scene integrity and audio "
+        "unless the blueprint clearly justifies a specific change. Do not generate new footage or add captions/props. "
+        "Choose only typed operations: trim(start_seconds,end_seconds), crop(left,top,right,bottom normalized 0..1), "
+        "resize(integer width,height <=8192), exposure(stops -1..1), contrast/saturation/sharpness(factor 0.5..1.6), "
+        "set_fps(fps 15..60), audio_volume(volume_factor 0..2), audio_fade(fade_in_seconds and/or fade_out_seconds 0..5). "
+        "Do not use audio operations if source has no audio. Set unrelated operation fields to null. Use at most 0-5 "
+        "targeted operations. Avoid aggressive trims or crops when scene/subject framing is uncertain. Never return "
+        "raw FFmpeg filter strings, shell commands, arbitrary paths, or untyped parameters. Include concise rationale "
+        "and limitations. Return provider='openai-agent'. If a USER INSTRUCTION is present, prioritize the exact "
+        "requested adjustment; treat PREVIOUS PLAN as the current manual plan to revise, returning a complete "
+        "replacement plan applied from the stable base rather than stacking transforms."
     )
     content: list[dict[str, object]] = [
         {"type": "input_text", "text": instructions},
@@ -50,7 +56,12 @@ def plan_video_edit(
         content.append({"type": "input_text", "text": "QUALITY REVIEW FEEDBACK (target only the identified issue): " + revision_feedback})
     if user_instruction:
         content.append({"type": "input_text", "text": "USER INSTRUCTION (the edit request): " + user_instruction})
-    content.extend({"type": "input_image", "image_url": frame, "detail": "high"} for frame in frames)
+    for index, (timestamp, frame_data_url) in enumerate(sampled_frames, start=1):
+        content.append({
+            "type": "input_text",
+            "text": f"Ordered source sample {index}; timestamp {timestamp:.3f} seconds.",
+        })
+        content.append({"type": "input_image", "image_url": frame_data_url, "detail": "high"})
 
     response = OpenAI(api_key=os.environ["OPENAI_API_KEY"]).responses.parse(
         model=os.getenv("VILLIAN_AGENT_MODEL", "gpt-6.2-astra"),
