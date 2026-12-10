@@ -75,5 +75,5 @@ def evaluate_video_compatibility(
         "limitations": limitations,
         "adaptation_actions": actions,
         "unknown_dimensions": unknowns,
-        "notice": "This is a conservative preflight, not a verdict on creative quality. Ordinary capture weaknesses are enhancement targets. Semantic scene and action matching remain unassessed until shot-level analysis is implemented.",
+        "notice": "This is a conservative preflight, not a verdict on creative quality. Ordinary capture weaknesses are enhancement targets. Semantic scene and action matching are not assessed until shot-level analysis is implemented.",
     }
