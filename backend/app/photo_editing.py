@@ -58,7 +58,7 @@ def build_local_photo_plan(source_path: Path, reference: PhotoBlueprint) -> Phot
         if abs(stops) >= 0.08:
             operations.append(PlannedPhotoOperation(
                 operation="exposure",
-                parameters={"stops": round(stops, 3)},
+                stops=round(stops, 3),
                 rationale="Move average image luminance toward the reference while limiting exposure change.",
                 confidence=reference.confidence,
             ))
@@ -71,7 +71,7 @@ def build_local_photo_plan(source_path: Path, reference: PhotoBlueprint) -> Phot
         if abs(factor - 1.0) >= 0.06:
             operations.append(PlannedPhotoOperation(
                 operation=op_name,
-                parameters={"factor": round(factor, 3)},
+                factor=round(factor, 3),
                 rationale=f"Adjust measured {field} conservatively toward the reference metric.",
                 confidence=reference.confidence,
             ))
