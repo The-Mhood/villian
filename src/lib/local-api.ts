@@ -1,3 +1,24 @@
+export type ReferenceRequirement = {
+  key: string;
+  tier: 'recommended' | 'helpful' | 'essential';
+  title: string;
+  expectation: string;
+  rationale: string;
+  source_status: string;
+  villian_can: string[];
+  user_may_need: string[];
+  confidence: string;
+  source_observation?: string | null;
+};
+export type ReferenceRequirements = {
+  status: 'guidance';
+  title: string;
+  decision: 'not_evaluated';
+  assist_first: boolean;
+  requirements: ReferenceRequirement[];
+  notice: string;
+};
+
 export type LocalAsset = {
   id: string;
   original_name: string;
@@ -92,6 +113,7 @@ export const localProjects = {
     return response.json() as Promise<LocalProject>;
   },
   analyzeReference: (projectId: string, assetId: string, remoteAiConsent = false) => request<{ status: string; media_kind: 'video' | 'photo'; blueprint: Record<string, unknown> | null; message: string; provider?: string }>(`/api/projects/${encodeURIComponent(projectId)}/references/${encodeURIComponent(assetId)}/analyze`, { method: 'POST', body: JSON.stringify({ remote_ai_consent: remoteAiConsent }) }),
+  referenceRequirements: (projectId: string, referenceAssetId: string, sourceAssetId?: string) => request<ReferenceRequirements>(`/api/projects/${encodeURIComponent(projectId)}/references/${encodeURIComponent(referenceAssetId)}/requirements${sourceAssetId ? `?source_asset_id=${encodeURIComponent(sourceAssetId)}` : ''}`),
   viralizePhoto: (projectId: string, sourceAssetId: string, referenceAssetId: string, remoteAiConsent = false) => request<PhotoViralizeResult>(`/api/projects/${encodeURIComponent(projectId)}/viralize/photo`, { method: 'POST', body: JSON.stringify({ source_asset_id: sourceAssetId, reference_asset_id: referenceAssetId, remote_ai_consent: remoteAiConsent }) }),
   viralizeVideo: (projectId: string, sourceAssetId: string, referenceAssetId: string, remoteAiConsent = false) => request<VideoViralizeResult>(`/api/projects/${encodeURIComponent(projectId)}/viralize/video`, { method: 'POST', body: JSON.stringify({ source_asset_id: sourceAssetId, reference_asset_id: referenceAssetId, remote_ai_consent: remoteAiConsent }) }),
   renderUrl: (projectId: string, renderId: string) => `${API_BASE}/api/projects/${encodeURIComponent(projectId)}/renders/${encodeURIComponent(renderId)}`,
