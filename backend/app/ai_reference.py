@@ -13,7 +13,7 @@ from openai import OpenAI
 
 register_heif_opener()
 
-from app.schemas import PhotoBlueprint, VideoBlueprint
+from app.schemas import PhotoBlueprint, VideoBlueprint, SourceReferenceCompatibility
 
 
 def is_configured() -> bool:
@@ -116,4 +116,39 @@ def analyze_video_with_vision(path: Path) -> VideoBlueprint:
     parsed = response.output_parsed
     if not isinstance(parsed, VideoBlueprint):
         raise ValueError("Vision model did not return a valid video blueprint")
+    return parsed
+
+
+
+def compare_video_blueprints_with_vision(
+    reference: VideoBlueprint,
+    source: VideoBlueprint,
+) -> SourceReferenceCompatibility:
+    """Compare source and reference semantics using consented structured AI review."""
+    prompt = (
+        "You are a careful video compatibility reviewer. Compare the analyzed reference blueprint "
+        "with the analyzed user's source-footage blueprint. Assess whether their creative objectives "
+        "are meaningfully comparable; whether scene setting is integral to the reference objective "
+        "(do not treat indoor/outdoor difference as automatically fatal); approximate coverage of "
+        "ordered content beats and essential actions; and whether missing requirements can be adapted. "
+        "Only label fundamental_mismatch when the creative objective is genuinely unrelated or an "
+        "essential action/scene cannot reasonably be supplied, adapted, or generated with adequate "
+        "confidence. Do not soft-stop for capture quality, resolution, imperfect lighting, framing, "
+        "camera skill, ordinary duration mismatch, or an indoor/outdoor difference that is not integral. "
+        "Prefer adapt or uncertain when evidence is sparse. Use high confidence only when blueprints "
+        "provide clear evidence. Never promise exact identity continuity. Explain your reasoning and "
+        "give concrete remedies. Return the requested structured review."
+    )
+    response = _client().responses.parse(
+        model=os.getenv("VILLIAN_VISION_MODEL", "gpt-6.2-astra"),
+        input=[{"role": "user", "content": [
+            {"type": "input_text", "text": prompt},
+            {"type": "input_text", "text": "REFERENCE BLUEPRINT:\\n" + reference.model_dump_json()},
+            {"type": "input_text", "text": "USER SOURCE BLUEPRINT:\\n" + source.model_dump_json()},
+        ]}],
+        text_format=SourceReferenceCompatibility,
+    )
+    parsed = response.output_parsed
+    if not isinstance(parsed, SourceReferenceCompatibility):
+        raise ValueError("Vision model did not return a valid source-reference compatibility review")
     return parsed
