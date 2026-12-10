@@ -106,7 +106,7 @@ def test_ai_quality_review_allows_one_targeted_revision(tmp_path, monkeypatch):
     monkeypatch.setenv("VILLIAN_HOME", str(tmp_path / "projects"))
     planner_calls = []
 
-    def fake_plan(source_path, reference, consent, revision_feedback=None, previous_plan=None):
+    def fake_plan(source_path, reference, remote_ai_consent, revision_feedback=None, previous_plan=None):
         planner_calls.append(revision_feedback)
         return PhotoEditPlan(
             summary="Conservative AI-directed contrast adjustment",
