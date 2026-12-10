@@ -172,7 +172,7 @@ def apply_photo_plan(source_path: Path, output_path: Path, plan: PhotoEditPlan) 
 
 
 def evaluate_photo_output(source_path: Path, output_path: Path) -> dict[str, bool | float | str]:
-    original_hash = hashlib.sha256(source_path.read_bytes()).hexdigest()
+    original_hash = file_sha256(source_path)
     with Image.open(output_path) as rendered:
         rendered.load()
         output_width, output_height = rendered.size
@@ -181,7 +181,7 @@ def evaluate_photo_output(source_path: Path, output_path: Path) -> dict[str, boo
         total_channel_values = output_width * output_height * 3
         clipped_channel_values = sum(histogram[channel * 256] + histogram[channel * 256 + 255] for channel in range(3))
         clipping_ratio = clipped_channel_values / total_channel_values
-    original_preserved = hashlib.sha256(source_path.read_bytes()).hexdigest() == original_hash
+    original_preserved = file_sha256(source_path) == original_hash
     return {
         "output_decodes": True,
         "source_original_preserved": original_preserved,
