@@ -91,7 +91,7 @@ def test_photo_viralize_requires_an_analyzed_reference(tmp_path, monkeypatch):
         files={"file": ("reference.png", gradient_bytes(90), "image/png")},
     )
     source_id = source_upload.json()["assets"][0]["id"]
-    reference_id = reference_upload.json()["assets"][0]["id"]
+    reference_id = next(asset["id"] for asset in reference_upload.json()["assets"] if asset["category"] == "reference")
     response = client.post(
         f"/api/projects/{project['id']}/viralize/photo",
         json={"source_asset_id": source_id, "reference_asset_id": reference_id},
