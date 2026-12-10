@@ -12,8 +12,6 @@ from fastapi.responses import FileResponse
 from openai import APIError
 from dotenv import load_dotenv
 
-load_dotenv()
-
 from app.ai_reference import analyze_photo_with_vision, analyze_video_with_vision, is_configured
 from app.reference_analysis import analyze_reference
 from app.schemas import AnalyzeReferenceRequest, BlueprintResponse, MediaKind, PhotoBlueprint, ViralizePhotoRequest, ViralizePhotoResponse
@@ -30,6 +28,8 @@ from app.projects import (
     project_directory,
     update_project,
 )
+
+load_dotenv()
 
 app = FastAPI(title="Villian Local Media API", version="0.2.0")
 app.add_middleware(
