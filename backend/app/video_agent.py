@@ -29,7 +29,7 @@ def plan_video_edit(
         "the source video's timestamped sampled frames and stream profile. The reference blueprint may contain "
         "shot_sequence: ordered reference observations with approximate sample timestamps, shot scale, camera angle, "
         "camera movement, subject action, setting, lighting, composition, and continuity notes. Treat these as a "
-        "coverage/editing target and observations, not exact cut boundaries. Map source moments to reference beats "
+        "coverage/editing target and observations, not exact cut boundaries. Return a structured shot_coverage entry for every reference shot: reference_shot_index and reference_time_seconds copied from the blueprint; coverage as source_match_possible, adaptation_needed, generation_needed, or uncertain; optional suggested_source_time_seconds only when a sampled source frame provides a defensible approximate match; and a concise rationale. Use generation_needed only when a needed visual cannot be produced from the available source and would require new footage; do not imply generation is available now. Use uncertain rather than inventing a match. Map source moments to reference beats "
         "where supported; favor preserving source moments that already fit, and do not claim missing angles are "
         "created by these deterministic operations. Identify limitations when the current source cannot provide "
         "the reference's coverage; generated coverage belongs to a separate generation-provider layer and is not "

@@ -235,10 +235,22 @@ class PlannedVideoOperation(BaseModel):
         return {name: float(getattr(self, name)) for name in field_map[self.operation]}
 
 
+class PlannedReferenceShotCoverage(BaseModel):
+    """A planner's explicit coverage judgment for one observed reference shot."""
+
+    model_config = {"extra": "forbid"}
+    reference_shot_index: int = Field(ge=1)
+    reference_time_seconds: float = Field(ge=0)
+    coverage: Literal["source_match_possible", "adaptation_needed", "generation_needed", "uncertain"]
+    suggested_source_time_seconds: float | None = Field(default=None, ge=0)
+    rationale: str = Field(min_length=1, max_length=500)
+
+
 class VideoEditPlan(BaseModel):
     model_config = {"extra": "forbid"}
     summary: str = Field(min_length=1, max_length=1000)
     operations: list[PlannedVideoOperation] = Field(max_length=12)
+    shot_coverage: list[PlannedReferenceShotCoverage] = Field(default_factory=list, max_length=100)
     confidence: Confidence = Confidence.MEDIUM
     limitations: list[str] = Field(default_factory=list, max_length=20)
     provider: Literal["local-planner", "openai-agent"] = "local-planner"

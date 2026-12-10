@@ -18,7 +18,7 @@ def test_video_planner_passes_timestamped_source_samples_and_reference_shot_sequ
             )
         ],
     )
-    parsed_plan = VideoEditPlan(summary="Keep source unchanged.", operations=[], provider="openai-agent")
+    parsed_plan = VideoEditPlan(summary="Keep source unchanged.", operations=[], provider="openai-agent", shot_coverage=[{"reference_shot_index": 1, "reference_time_seconds": 1.25, "coverage": "adaptation_needed", "suggested_source_time_seconds": 2.125, "rationale": "The source sample supports a similar framing but not the exact push-in."}])
     captured = {}
 
     class FakeResponses:
@@ -46,6 +46,9 @@ def test_video_planner_passes_timestamped_source_samples_and_reference_shot_sequ
     )
 
     assert result.provider == "openai-agent"
+    assert result.shot_coverage[0].reference_shot_index == 1
+    assert result.shot_coverage[0].coverage == "adaptation_needed"
+    assert result.shot_coverage[0].suggested_source_time_seconds == 2.125
     texts = [part.get("text", "") for part in captured["content"] if part["type"] == "input_text"]
     assert any("shot_sequence" in text and "slow push-in" in text for text in texts)
     assert any("source sample 1; timestamp 2.125 seconds" in text for text in texts)
