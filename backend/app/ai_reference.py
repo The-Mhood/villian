@@ -7,7 +7,6 @@ import subprocess
 from pathlib import Path
 
 from openai import OpenAI
-from pydantic import ValidationError
 
 from app.schemas import PhotoBlueprint, VideoBlueprint
 
@@ -52,11 +51,10 @@ def analyze_photo_with_vision(path: Path) -> PhotoBlueprint:
     return parsed
 
 
-def _sample_video_frames(path: Path, limit: int = 6) -> list[Path]:
+def _sample_video_frames(path: Path, limit: int = 6) -> list[str]:
     executable = shutil.which("ffmpeg")
     if not executable:
         raise RuntimeError("ffmpeg is required for AI video reference interpretation")
-    # Sample a small evenly spaced set; ffprobe supplies duration without loading full footage.
     probe = shutil.which("ffprobe")
     duration = 0.0
     if probe:
@@ -69,9 +67,8 @@ def _sample_video_frames(path: Path, limit: int = 6) -> list[Path]:
         except ValueError:
             duration = 0.0
     times = [duration * (index + 1) / (limit + 1) for index in range(limit)] if duration else [0.5]
-    frames: list[Path] = []
-    # Temporary files remain inside the user's local project cache only for the call lifecycle.
     import tempfile
+    data_urls: list[str] = []
     with tempfile.TemporaryDirectory(prefix="villian-reference-frames-") as temp:
         folder = Path(temp)
         for index, timestamp in enumerate(times):
@@ -79,15 +76,9 @@ def _sample_video_frames(path: Path, limit: int = 6) -> list[Path]:
             command = [executable, "-v", "error", "-ss", str(timestamp), "-i", str(path), "-frames:v", "1", "-vf", "scale=1280:-2", "-q:v", "3", str(target)]
             subprocess.run(command, capture_output=True, timeout=45, check=True)
             if target.is_file() and target.stat().st_size:
-                frames.append(target)
-        # Convert to bytes-backed images before the temporary folder closes.
-        copied: list[Path] = []
-        for index, frame in enumerate(frames):
-            output = Path(tempfile.gettempdir()) / f"villian-ai-ref-{os.getpid()}-{index}.jpg"
-            output.write_bytes(frame.read_bytes())
-            copied.append(output)
-        return copied
-
+                encoded = base64.b64encode(target.read_bytes()).decode("ascii")
+                data_urls.append(f"data:image/jpeg;base64,{encoded}")
+    return data_urls
 
 def analyze_video_with_vision(path: Path) -> VideoBlueprint:
     prompt = (
@@ -99,10 +90,11 @@ def analyze_video_with_vision(path: Path) -> VideoBlueprint:
         "Do not recommend generic flashy effects or fabricate motion/audio that frames cannot show. "
         "Use duration only when independently known; frame sequence can support broad editorial observations."
     )
-    frame_paths = _sample_video_frames(path)
-    try:
-        content: list[dict[str, object]] = [{"type": "input_text", "text": prompt}]
-        content.extend({"type": "input_image", "image_url": _image_data_url(frame), "detail": "high"} for frame in frame_paths)
+    frame_data_urls = _sample_video_frames(path)
+    if not frame_data_urls:
+        raise RuntimeError("Could not extract sample frames from the video")
+    content: list[dict[str, object]] = [{"type": "input_text", "text": prompt}]
+    content.extend({"type": "input_image", "image_url": frame, "detail": "high"} for frame in frame_data_urls)
         response = _client().responses.parse(
             model=os.getenv("VILLIAN_VISION_MODEL", "gpt-6-astra"),
             input=[{"role": "user", "content": content}],
@@ -112,6 +104,3 @@ def analyze_video_with_vision(path: Path) -> VideoBlueprint:
         if not isinstance(parsed, VideoBlueprint):
             raise ValueError("Vision model did not return a valid video blueprint")
         return parsed
-    finally:
-        for frame in frame_paths:
-            frame.unlink(missing_ok=True)
