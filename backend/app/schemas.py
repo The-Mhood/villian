@@ -340,3 +340,10 @@ class PhotoQualityReview(BaseModel):
         if self.passed and (self.realism_score < 0.75 or self.plan_adherence_score < 0.75 or self.identity_preserved is False):
             self.passed = False
         return self
+
+
+
+class AssetProfileResponse(BaseModel):
+    asset_id: str
+    media_kind: MediaKind
+    profile: dict[str, object]
