@@ -14,10 +14,11 @@ from dotenv import load_dotenv
 
 from app.ai_reference import analyze_photo_with_vision, analyze_video_with_vision, is_configured
 from app.reference_analysis import analyze_reference
-from app.schemas import AnalyzeReferenceRequest, BlueprintResponse, MediaKind, PhotoBlueprint, ViralizePhotoRequest, ViralizePhotoResponse, VideoBlueprint, ViralizeVideoRequest, ViralizeVideoResponse, ManualPhotoEditRequest, ManualVideoEditRequest, ManualEditResponse, AssetProfileResponse
+from app.schemas import AnalyzeReferenceRequest, BlueprintResponse, MediaKind, PhotoBlueprint, ViralizePhotoRequest, ViralizePhotoResponse, VideoBlueprint, ViralizeVideoRequest, ViralizeVideoResponse, ManualPhotoEditRequest, ManualVideoEditRequest, ManualEditResponse, AssetProfileResponse, AgentChatRequest, AgentChatPhotoResponse, AgentChatVideoResponse
 from app.viralize_service import run_photo_viralize
 from app.video_viralize_service import run_video_viralize
 from app.manual_edit_service import apply_manual_photo_edit, apply_manual_video_edit, _resolve_base
+from app.agent_chat_service import run_photo_agent_chat, run_video_agent_chat
 from app.photo_editing import measure_photo
 from app.video_editing import probe_video
 from PIL import Image
@@ -540,6 +541,70 @@ def projects_manual_video_edit(project_id: str, payload: ManualVideoEditRequest)
                 (directory / output_relative).unlink(missing_ok=True)
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
+
+
+@app.post("/api/projects/{project_id}/agent-chat/photo", response_model=AgentChatPhotoResponse)
+def projects_agent_chat_photo(project_id: str, payload: AgentChatRequest) -> AgentChatPhotoResponse:
+    try:
+        project = get_project(project_id)
+        directory = project_directory(project_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail="Invalid project id") from exc
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail="Project not found") from exc
+
+    source_asset = next((item for item in project.assets if item.get("id") == payload.source_asset_id and item.get("category") == "media" and item.get("media_kind") == "photo"), None)
+    if source_asset is None:
+        raise HTTPException(status_code=404, detail="Source photo asset not found")
+    reference = next((item for item in project.references if item.get("media_kind") == "photo" and item.get("status") == "ready" and isinstance(item.get("blueprint"), dict)), None)
+    if reference is None:
+        raise HTTPException(status_code=409, detail="Analyze a photo reference before using agent chat")
+    relative = Path(str(source_asset.get("storage_path", "")))
+    if relative.is_absolute() or ".." in relative.parts:
+        raise HTTPException(status_code=400, detail="Invalid source asset path")
+    source_path = (directory / relative).resolve()
+    if directory not in source_path.parents or not source_path.is_file():
+        raise HTTPException(status_code=404, detail="Source photo file not found")
+    try:
+        result = run_photo_agent_chat(project_id, directory, payload.source_asset_id, relative.as_posix(), source_path, project.edit_state, PhotoBlueprint.model_validate(reference["blueprint"]), payload.message, payload.remote_ai_consent)
+        update_project(project_id, ProjectUpdate(edit_state=result.edit_state))
+        return result
+    except APIError as exc:
+        raise HTTPException(status_code=502, detail="Photo agent request failed. Check API access and the configured model.") from exc
+    except (ValueError, RuntimeError, OSError, subprocess.SubprocessError) as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@app.post("/api/projects/{project_id}/agent-chat/video", response_model=AgentChatVideoResponse)
+def projects_agent_chat_video(project_id: str, payload: AgentChatRequest) -> AgentChatVideoResponse:
+    try:
+        project = get_project(project_id)
+        directory = project_directory(project_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail="Invalid project id") from exc
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail="Project not found") from exc
+
+    source_asset = next((item for item in project.assets if item.get("id") == payload.source_asset_id and item.get("category") == "media" and item.get("media_kind") == "video"), None)
+    if source_asset is None:
+        raise HTTPException(status_code=404, detail="Source video asset not found")
+    reference = next((item for item in project.references if item.get("media_kind") == "video" and item.get("status") == "ready" and isinstance(item.get("blueprint"), dict)), None)
+    if reference is None:
+        raise HTTPException(status_code=409, detail="Analyze a video reference before using agent chat")
+    relative = Path(str(source_asset.get("storage_path", "")))
+    if relative.is_absolute() or ".." in relative.parts:
+        raise HTTPException(status_code=400, detail="Invalid source asset path")
+    source_path = (directory / relative).resolve()
+    if directory not in source_path.parents or not source_path.is_file():
+        raise HTTPException(status_code=404, detail="Source video file not found")
+    try:
+        result = run_video_agent_chat(project_id, directory, payload.source_asset_id, relative.as_posix(), source_path, project.edit_state, VideoBlueprint.model_validate(reference["blueprint"]), payload.message, payload.remote_ai_consent)
+        update_project(project_id, ProjectUpdate(edit_state=result.edit_state))
+        return result
+    except APIError as exc:
+        raise HTTPException(status_code=502, detail="Video agent request failed. Check API access and the configured model.") from exc
+    except (ValueError, RuntimeError, OSError, subprocess.SubprocessError) as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
 
 
 @app.get("/api/projects/{project_id}/assets/{asset_id}/profile", response_model=AssetProfileResponse)
