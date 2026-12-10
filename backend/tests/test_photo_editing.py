@@ -58,3 +58,15 @@ def test_local_planner_avoids_guessing_without_comparable_metrics(tmp_path):
     plan = build_local_photo_plan(source, PhotoBlueprint(confidence=Confidence.LOW))
     assert plan.operations == []
     assert plan.limitations
+
+
+
+def test_edit_plan_schema_has_only_typed_operation_fields():
+    from app.schemas import PhotoEditPlan
+
+    schema = PhotoEditPlan.model_json_schema()
+    operation_schema = schema["$defs"]["PlannedPhotoOperation"]
+    properties = operation_schema["properties"]
+    assert "parameters" not in properties
+    assert operation_schema["additionalProperties"] is False
+    assert properties["operation"]["enum"] == ["exposure", "contrast", "saturation", "sharpness", "crop", "rotate", "resize"]
