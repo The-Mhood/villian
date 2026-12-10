@@ -264,7 +264,7 @@ def test_generative_photo_operation_routes_to_image_model_adapter(tmp_path, monk
 def test_generative_plan_is_rejected_without_remote_consent(tmp_path, monkeypatch):
     import pytest
     from PIL import Image
-    from app.schemas import PhotoBlueprint, PhotoEditPlan, PlannedPhotoOperation
+    from app.schemas import Confidence, PhotoBlueprint, PhotoEditPlan, PlannedPhotoOperation
     from app.viralize_service import run_photo_viralize
 
     source = tmp_path / "source.png"
