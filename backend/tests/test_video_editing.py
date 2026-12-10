@@ -57,6 +57,7 @@ def test_ffmpeg_executor_builds_allowlisted_filters_and_checks_output(monkeypatc
         summary="Short conservative video match",
         operations=[
             PlannedVideoOperation(operation="trim", start_seconds=0.0, end_seconds=7.0, rationale="Match reference duration."),
+            PlannedVideoOperation(operation="crop", left=0.25, top=0.25, right=0.75, bottom=0.75, rationale="Centered aspect-preserving zoom."),
             PlannedVideoOperation(operation="exposure", stops=0.2, rationale="Small exposure adjustment."),
             PlannedVideoOperation(operation="contrast", factor=1.1, rationale="Match contrast."),
             PlannedVideoOperation(operation="audio_fade", fade_out_seconds=0.5, rationale="Soft audio ending."),
@@ -73,6 +74,8 @@ def test_ffmpeg_executor_builds_allowlisted_filters_and_checks_output(monkeypatc
     assert "-vf" in render_command
     video_filter = render_command[render_command.index("-vf") + 1]
     assert "trim=start=0.000:end=7.000" in video_filter
+    assert "crop=640:360:320:180" in video_filter
+    assert "scale=1280:720" in video_filter
     assert "exposure=exposure=0.200" in video_filter
     assert "eq=contrast=1.100" in video_filter
     audio_filter = render_command[render_command.index("-af") + 1]
