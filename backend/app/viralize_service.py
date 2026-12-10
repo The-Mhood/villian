@@ -7,7 +7,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 from uuid import uuid4
 
-from app.photo_editing import apply_photo_plan, build_local_photo_plan, validate_operation
+from app.image_generation import generate_or_edit_photo
+from app.photo_editing import apply_photo_plan, build_local_photo_plan, evaluate_photo_output, validate_operation
 from app.quality_evaluator import review_photo_quality
 from app.schemas import PhotoBlueprint, PhotoEditPlan, PhotoQualityReview, ViralizePhotoResponse
 from app.viralize_agent import plan_photo_edit
@@ -42,6 +43,40 @@ def _quality_checks_from_review(review: PhotoQualityReview, revision_attempts: i
     return checks
 
 
+def _execute_plan(
+    source_path: Path,
+    candidate_path: Path,
+    intermediate_path: Path,
+    plan: PhotoEditPlan,
+) -> dict[str, bool | float | str]:
+    generation_operation = plan.operations[-1] if plan.operations and plan.operations[-1].operation == "generative_edit" else None
+    deterministic_operations = plan.operations[:-1] if generation_operation else plan.operations
+    for operation in deterministic_operations:
+        validate_operation(operation)
+
+    deterministic_plan = PhotoEditPlan(
+        summary=plan.summary,
+        operations=deterministic_operations,
+        confidence=plan.confidence,
+        limitations=plan.limitations,
+        provider=plan.provider,
+    )
+    if generation_operation is None:
+        checks = apply_photo_plan(source_path, candidate_path, deterministic_plan)
+        checks["generative_edit_used"] = False
+        return checks
+
+    validate_operation(generation_operation)
+    if not generation_operation.prompt:
+        raise ValueError("Generative edit plan is missing its prompt")
+    apply_photo_plan(source_path, intermediate_path, deterministic_plan)
+    model = generate_or_edit_photo(intermediate_path, generation_operation.prompt, candidate_path)
+    checks = evaluate_photo_output(source_path, candidate_path)
+    checks["generative_edit_used"] = True
+    checks["image_edit_model"] = model
+    return checks
+
+
 def run_photo_viralize(
     project_id: str,
     project_directory: Path,
@@ -57,8 +92,9 @@ def run_photo_viralize(
     plan = plan_photo_edit(source_path, reference_blueprint, remote_ai_consent)
     if len(plan.operations) > 12:
         raise ValueError("Creative plan exceeded the maximum operation count")
-    for operation in plan.operations:
-        validate_operation(operation)
+    if any(operation.operation == "generative_edit" for operation in plan.operations):
+        if plan.provider != "openai-agent" or not remote_ai_consent:
+            raise ValueError("Generative editing requires the consented OpenAI creative planner")
 
     snapshot = {
         "snapshot_id": snapshot_id,
@@ -80,6 +116,7 @@ def run_photo_viralize(
     output_relative = Path("renders") / f"{run_id}{suffix}"
     output_path = project_directory / output_relative
     temporary_output = renders / f".{run_id}.tmp{suffix}"
+    temporary_intermediate = renders / f".{run_id}.ai-input{suffix}"
 
     quality_review: PhotoQualityReview | None = None
     revision_attempts = 0
@@ -87,7 +124,8 @@ def run_photo_viralize(
     try:
         while True:
             temporary_output.unlink(missing_ok=True)
-            quality_checks = apply_photo_plan(source_path, temporary_output, plan)
+            temporary_intermediate.unlink(missing_ok=True)
+            quality_checks = _execute_plan(source_path, temporary_output, temporary_intermediate, plan)
             if not quality_checks.get("output_decodes") or not quality_checks.get("source_original_preserved"):
                 raise RuntimeError("Photo render failed a required quality check")
 
@@ -109,6 +147,11 @@ def run_photo_viralize(
                     previous_plan=previous_plan,
                 )
                 revision_attempts += 1
+                if len(plan.operations) > 12:
+                    raise ValueError("Revised creative plan exceeded the maximum operation count")
+                if any(operation.operation == "generative_edit" for operation in plan.operations):
+                    if plan.provider != "openai-agent" or not remote_ai_consent:
+                        raise ValueError("Revised generative plan requires explicit consent")
                 for operation in plan.operations:
                     validate_operation(operation)
                 continue
@@ -117,7 +160,9 @@ def run_photo_viralize(
             plan = build_local_photo_plan(source_path, reference_blueprint)
             plan.summary = "AI-directed plan did not pass quality review; using conservative local measured adjustments."
             plan.limitations.append("The AI reviewer rejected its candidate after one targeted revision; final output uses the local deterministic plan.")
-            quality_checks = apply_photo_plan(source_path, temporary_output, plan)
+            temporary_output.unlink(missing_ok=True)
+            temporary_intermediate.unlink(missing_ok=True)
+            quality_checks = _execute_plan(source_path, temporary_output, temporary_intermediate, plan)
             quality_checks["ai_review_rejected_plan"] = True
             quality_checks["ai_revision_attempts"] = revision_attempts
             used_local_fallback = True
@@ -128,6 +173,7 @@ def run_photo_viralize(
         os.replace(temporary_output, output_path)
     except Exception:
         temporary_output.unlink(missing_ok=True)
+        temporary_intermediate.unlink(missing_ok=True)
         raise
 
     next_edit_state: dict[str, object] = {
