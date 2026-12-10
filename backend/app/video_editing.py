@@ -141,8 +141,8 @@ def validate_video_operation(operation: PlannedVideoOperation, profile: dict[str
         if (right - left) * (bottom - top) < 0.1:
             raise ValueError("Crop may not remove more than 90% of source area")
     elif operation.operation == "resize":
-        if set(params) != {"width", "height"} or not (2 <= params["width"] <= 8192 and 2 <= params["height"] <= 8192):
-            raise ValueError("Resize requires valid width and height")
+        if set(params) != {"width", "height"} or not (2 <= params["width"] <= 8192 and 2 <= params["height"] <= 8192 and int(params["width"]) == params["width"] and int(params["height"]) == params["height"] and int(params["width"]) % 2 == 0 and int(params["height"]) % 2 == 0):
+            raise ValueError("Resize requires even integer width and height within 2..8192")
     elif operation.operation == "exposure":
         if set(params) != {"stops"} or not -1 <= params["stops"] <= 1:
             raise ValueError("Exposure requires stops between -1 and 1")
@@ -162,6 +162,9 @@ def validate_video_operation(operation: PlannedVideoOperation, profile: dict[str
             raise ValueError("Audio fade requires a positive fade-in or fade-out duration")
         if not profile.get("audio_present"):
             raise ValueError("Cannot apply audio fade to a video without an audio stream")
+        duration = profile.get("duration_seconds")
+        if duration and any(value is not None and value > duration for value in (operation.fade_in_seconds, operation.fade_out_seconds)):
+            raise ValueError("Audio fade duration cannot exceed the source video duration")
 
 
 def _even(value: float) -> int:
@@ -187,8 +190,8 @@ def _video_filters(operations: list[PlannedVideoOperation], profile: dict[str, A
             y = _even(params["top"] * height)
             crop_width = _even((params["right"] - params["left"]) * width)
             crop_height = _even((params["bottom"] - params["top"]) * height)
-            crop_width = max(2, min(crop_width, width - x))
-            crop_height = max(2, min(crop_height, height - y))
+            crop_width = max(2, _even(min(crop_width, width - x)))
+            crop_height = max(2, _even(min(crop_height, height - y)))
             video_filters.append(f"crop={crop_width}:{crop_height}:{x}:{y}")
             profile["width"], profile["height"] = crop_width, crop_height
         elif name == "resize":
