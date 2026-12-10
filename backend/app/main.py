@@ -21,6 +21,8 @@ from app.manual_edit_service import apply_manual_photo_edit, apply_manual_video_
 from app.agent_chat_service import run_photo_agent_chat, run_video_agent_chat
 from app.photo_editing import measure_photo
 from app.video_editing import probe_video
+from app.reference_requirements import build_video_requirements
+from app.schemas import ReferenceRequirementsResponse
 from PIL import Image
 
 from app.projects import (
@@ -270,6 +272,52 @@ def projects_analyze_reference(project_id: str, asset_id: str, payload: AnalyzeR
         message=("OpenAI vision interpretation completed; reference media was sent to the configured provider." if provider == "openai-vision" else "Local reference measurements completed. Remote vision was not used."),
     )
 
+
+
+@app.get("/api/projects/{project_id}/references/{asset_id}/requirements", response_model=ReferenceRequirementsResponse)
+def projects_reference_requirements(project_id: str, asset_id: str, source_asset_id: str | None = None) -> ReferenceRequirementsResponse:
+    """Return an inspectable, advisory checklist for an analyzed video reference."""
+    try:
+        project = get_project(project_id)
+        directory = project_directory(project_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail="Invalid project id") from exc
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail="Project not found") from exc
+
+    saved_reference = next(
+        (item for item in project.references if item.get("asset_id") == asset_id and item.get("status") == "ready"),
+        None,
+    )
+    if saved_reference is None or not isinstance(saved_reference.get("blueprint"), dict):
+        raise HTTPException(status_code=409, detail="Analyze the reference video into a blueprint first")
+    if saved_reference.get("media_kind") != "video":
+        raise HTTPException(status_code=422, detail="Reference requirements are currently available for video references")
+    try:
+        blueprint = VideoBlueprint.model_validate(saved_reference["blueprint"])
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail="Saved reference blueprint is not a valid video blueprint") from exc
+
+    source_profile: dict[str, object] | None = None
+    if source_asset_id:
+        source = next(
+            (item for item in project.assets if item.get("id") == source_asset_id and item.get("category") == "media" and item.get("media_kind") == "video"),
+            None,
+        )
+        if source is None:
+            raise HTTPException(status_code=404, detail="Source video asset not found")
+        relative = Path(str(source.get("storage_path", "")))
+        if relative.is_absolute() or ".." in relative.parts:
+            raise HTTPException(status_code=400, detail="Invalid source asset path")
+        source_path = (directory / relative).resolve()
+        if directory not in source_path.parents or not source_path.is_file():
+            raise HTTPException(status_code=404, detail="Source video file not found")
+        try:
+            source_profile = probe_video(source_path)
+        except (ValueError, RuntimeError, subprocess.SubprocessError, OSError) as exc:
+            raise HTTPException(status_code=422, detail="Unable to measure selected source video") from exc
+
+    return ReferenceRequirementsResponse.model_validate(build_video_requirements(blueprint, source_profile))
 
 
 @app.post("/api/projects/{project_id}/viralize/photo", response_model=ViralizePhotoResponse)
