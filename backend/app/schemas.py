@@ -186,7 +186,7 @@ class VideoQualityReview(BaseModel):
     @model_validator(mode="after")
     def enforce_video_quality_thresholds(self) -> "VideoQualityReview":
         if self.passed and (self.visual_consistency_score < 0.75 or self.plan_adherence_score < 0.75 or self.motion_consistency is False):
-            raise ValueError("A passing video review requires visual consistency and plan adherence >= 0.75")
+            self.passed = False
         return self
 
 
@@ -317,5 +317,5 @@ class PhotoQualityReview(BaseModel):
     @model_validator(mode="after")
     def enforce_quality_thresholds(self) -> "PhotoQualityReview":
         if self.passed and (self.realism_score < 0.75 or self.plan_adherence_score < 0.75 or self.identity_preserved is False):
-            raise ValueError("A passing review requires realism and plan adherence scores >= 0.75 and identity preserved")
+            self.passed = False
         return self
