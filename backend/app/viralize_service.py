@@ -93,6 +93,7 @@ def run_photo_viralize(
         snapshot_id=snapshot_id,
         output_url=f"/api/projects/{project_id}/renders/{run_id}",
         plan=plan,
+        edit_state=next_edit_state,
         quality_checks=quality_checks,
         message="VIRALIZE created a new photo edit from the original source and saved a recovery snapshot.",
     )
