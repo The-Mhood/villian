@@ -15,23 +15,34 @@ class NamedBytesIO(BytesIO):
         self.name = name
 
 
-def _prepare_source(path: Path) -> tuple[NamedBytesIO, tuple[int, int]]:
+def _prepare_source(path: Path) -> tuple[NamedBytesIO, tuple[int, int], bool]:
     with Image.open(path) as image:
         original_size = image.size
-        image = image.convert("RGB")
+        has_alpha = image.mode in {"RGBA", "LA"} or "transparency" in image.info
+        image = image.convert("RGBA" if has_alpha else "RGB")
         image.thumbnail((4096, 4096))
         buffer = BytesIO()
-        image.save(buffer, format="JPEG", quality=90, optimize=True)
-        data = buffer.getvalue()
-        if len(data) >= 50 * 1024 * 1024:
-            image.thumbnail((3072, 3072))
-            buffer = BytesIO()
-            image.save(buffer, format="JPEG", quality=82, optimize=True)
+        if has_alpha:
+            image.save(buffer, format="PNG", optimize=True)
             data = buffer.getvalue()
+            if len(data) >= 50 * 1024 * 1024:
+                image.thumbnail((3072, 3072))
+                buffer = BytesIO()
+                image.save(buffer, format="PNG", optimize=True)
+                data = buffer.getvalue()
+            name = "villian-source.png"
+        else:
+            image.save(buffer, format="JPEG", quality=90, optimize=True)
+            data = buffer.getvalue()
+            if len(data) >= 50 * 1024 * 1024:
+                image.thumbnail((3072, 3072))
+                buffer = BytesIO()
+                image.save(buffer, format="JPEG", quality=82, optimize=True)
+                data = buffer.getvalue()
+            name = "villian-source.jpg"
     if len(data) >= 50 * 1024 * 1024:
         raise ValueError("Prepared image exceeds the image-edit API size limit")
-    return NamedBytesIO(data, "villian-source.jpg"), original_size
-
+    return NamedBytesIO(data, name), original_size, has_alpha
 
 def generate_or_edit_photo(source_path: Path, prompt: str, output_path: Path) -> str:
     """Use the configured GPT Image edit model only for an explicit generative plan operation."""
@@ -40,7 +51,7 @@ def generate_or_edit_photo(source_path: Path, prompt: str, output_path: Path) ->
     if len(prompt.strip()) < 20 or len(prompt) > 32000:
         raise ValueError("Generative edit prompt must contain 20 to 32000 characters")
 
-    source_file, original_size = _prepare_source(source_path)
+    source_file, original_size, has_alpha = _prepare_source(source_path)
     model = os.getenv("VILLIAN_IMAGE_EDIT_MODEL", "gpt-image-2.6-sunburst")
     suffix = output_path.suffix.lower()
     output_format = "jpeg" if suffix in {".jpg", ".jpeg"} else "webp" if suffix == ".webp" else "png"
