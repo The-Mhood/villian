@@ -188,6 +188,68 @@ export default function Home() {
     finally { setBusy(false); }
   };
 
+  const applyManualPhoto = async () => {
+    if (!project || !selectedPhotoSource) return;
+    const operations: ManualEditOperation[] = [];
+    if (manualPhotoExposure !== 0) operations.push({ operation: 'exposure', stops: manualPhotoExposure, rationale: 'User-selected manual exposure adjustment.', confidence: 'high' });
+    if (manualPhotoContrast !== 1) operations.push({ operation: 'contrast', factor: manualPhotoContrast, rationale: 'User-selected manual contrast adjustment.', confidence: 'high' });
+    if (manualPhotoSaturation !== 1) operations.push({ operation: 'saturation', factor: manualPhotoSaturation, rationale: 'User-selected manual saturation adjustment.', confidence: 'high' });
+    if (manualPhotoSharpness !== 1) operations.push({ operation: 'sharpness', factor: manualPhotoSharpness, rationale: 'User-selected manual sharpness adjustment.', confidence: 'high' });
+    setBusy(true); setError(''); setManualPhotoResult(null); setViralizeResult(null);
+    try {
+      const result = await localProjects.applyManualPhoto(project.id, selectedPhotoSource.id, operations);
+      const refreshed = await localProjects.get(project.id);
+      setProject(refreshed);
+      setProjects((rows) => rows.map((row) => row.id === refreshed.id ? refreshed : row));
+      setManualPhotoResult(result);
+    } catch (cause) { setError(cause instanceof Error ? cause.message : 'Manual photo edit failed'); }
+    finally { setBusy(false); }
+  };
+
+  const applyManualVideo = async () => {
+    if (!project || !selectedVideoSource) return;
+    const operations: ManualEditOperation[] = [];
+    if (manualVideoExposure !== 0) operations.push({ operation: 'exposure', stops: manualVideoExposure, rationale: 'User-selected manual video exposure adjustment.', confidence: 'high' });
+    if (manualVideoContrast !== 1) operations.push({ operation: 'contrast', factor: manualVideoContrast, rationale: 'User-selected manual video contrast adjustment.', confidence: 'high' });
+    if (manualVideoSaturation !== 1) operations.push({ operation: 'saturation', factor: manualVideoSaturation, rationale: 'User-selected manual video saturation adjustment.', confidence: 'high' });
+    if (manualVideoSharpness !== 1) operations.push({ operation: 'sharpness', factor: manualVideoSharpness, rationale: 'User-selected manual video sharpness adjustment.', confidence: 'high' });
+    if (manualVideoVolume !== 1) operations.push({ operation: 'audio_volume', volume_factor: manualVideoVolume, rationale: 'User-selected manual audio volume adjustment.', confidence: 'high' });
+    if (manualVideoFadeOut > 0) operations.push({ operation: 'audio_fade', fade_out_seconds: manualVideoFadeOut, rationale: 'User-selected manual audio fade-out.', confidence: 'high' });
+    setBusy(true); setError(''); setManualVideoResult(null); setViralizeVideoResult(null);
+    try {
+      const result = await localProjects.applyManualVideo(project.id, selectedVideoSource.id, operations);
+      const refreshed = await localProjects.get(project.id);
+      setProject(refreshed);
+      setProjects((rows) => rows.map((row) => row.id === refreshed.id ? refreshed : row));
+      setManualVideoResult(result);
+    } catch (cause) { setError(cause instanceof Error ? cause.message : 'Manual video edit failed'); }
+    finally { setBusy(false); }
+  };
+
+  const restoreManualPhotoSnapshot = async () => {
+    if (!project || !manualPhotoResult) return;
+    setBusy(true); setError('');
+    try {
+      const restored = await localProjects.restoreSnapshot(project.id, manualPhotoResult.snapshot_id);
+      setProject(restored);
+      setProjects((rows) => rows.map((row) => row.id === restored.id ? restored : row));
+      setManualPhotoResult(null);
+    } catch (cause) { setError(cause instanceof Error ? cause.message : 'Manual photo snapshot restore failed'); }
+    finally { setBusy(false); }
+  };
+
+  const restoreManualVideoSnapshot = async () => {
+    if (!project || !manualVideoResult) return;
+    setBusy(true); setError('');
+    try {
+      const restored = await localProjects.restoreSnapshot(project.id, manualVideoResult.snapshot_id);
+      setProject(restored);
+      setProjects((rows) => rows.map((row) => row.id === restored.id ? restored : row));
+      setManualVideoResult(null);
+    } catch (cause) { setError(cause instanceof Error ? cause.message : 'Manual video snapshot restore failed'); }
+    finally { setBusy(false); }
+  };
+
   const restoreVideoViralizeSnapshot = async () => {
     if (!project || !viralizeVideoResult) return;
     setBusy(true); setError('');
