@@ -5,7 +5,7 @@ import {
   Aperture, AudioLines, Clapperboard, FolderOpen, Image as ImageIcon, Layers3,
   Plus, Settings2, Sparkles, Upload, Video, WandSparkles, X, RefreshCw,
 } from 'lucide-react';
-import { localProjects, type LocalProject, type PhotoViralizeResult, type VideoViralizeResult, type ManualEditResult, type ManualEditOperation } from '@/lib/local-api';
+import { localProjects, type LocalProject, type PhotoViralizeResult, type VideoViralizeResult, type ManualEditResult, type ManualEditOperation, type AssetProfile } from '@/lib/local-api';
 
 type Mode = 'video' | 'photo';
 const prettySize = (bytes: number) => bytes >= 1024 * 1024 * 1024
@@ -37,12 +37,18 @@ export default function Home() {
   const [manualPhotoContrast, setManualPhotoContrast] = useState(1);
   const [manualPhotoSaturation, setManualPhotoSaturation] = useState(1);
   const [manualPhotoSharpness, setManualPhotoSharpness] = useState(1);
+  const [manualPhotoCropZoom, setManualPhotoCropZoom] = useState(1);
+  const [manualPhotoRotation, setManualPhotoRotation] = useState(0);
   const [manualVideoExposure, setManualVideoExposure] = useState(0);
   const [manualVideoContrast, setManualVideoContrast] = useState(1);
   const [manualVideoSaturation, setManualVideoSaturation] = useState(1);
   const [manualVideoSharpness, setManualVideoSharpness] = useState(1);
   const [manualVideoVolume, setManualVideoVolume] = useState(1);
   const [manualVideoFadeOut, setManualVideoFadeOut] = useState(0);
+  const [manualVideoCropZoom, setManualVideoCropZoom] = useState(1);
+  const [manualVideoTrimStart, setManualVideoTrimStart] = useState(0);
+  const [manualVideoTrimEnd, setManualVideoTrimEnd] = useState(0);
+  const [videoProfile, setVideoProfile] = useState<Record<string, unknown> | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
