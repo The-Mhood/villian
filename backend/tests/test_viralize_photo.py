@@ -38,7 +38,7 @@ def test_photo_viralize_runs_saves_snapshot_and_serves_output(tmp_path, monkeypa
         files={"file": ("reference.png", gradient_bytes(70), "image/png")},
     )
     source_id = source_upload.json()["assets"][0]["id"]
-    reference_id = reference_upload.json()["assets"][0]["id"]
+    reference_id = next(asset["id"] for asset in reference_upload.json()["assets"] if asset["category"] == "reference")
     source_original = client.get(f"/api/projects/{project_id}/assets/{source_id}").content
 
     analyzed = client.post(f"/api/projects/{project_id}/references/{reference_id}/analyze")
