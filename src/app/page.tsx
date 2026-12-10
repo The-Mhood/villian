@@ -5,7 +5,7 @@ import {
   Aperture, AudioLines, Clapperboard, FolderOpen, Image as ImageIcon, Layers3,
   Plus, Settings2, Sparkles, Upload, Video, WandSparkles, X, RefreshCw,
 } from 'lucide-react';
-import { localProjects, type LocalAsset, type LocalProject } from '@/lib/local-api';
+import { localProjects, type LocalProject } from '@/lib/local-api';
 
 type Mode = 'video' | 'photo';
 const titleFromFilename = (name: string) => name.replace(/\.[^.]+$/, '').slice(0, 120) || 'Untitled project';
@@ -126,11 +126,6 @@ export default function Home() {
       setProjects((rows) => rows.map((row) => row.id === current.id ? current : row));
     } catch (cause) { setError(cause instanceof Error ? cause.message : 'Media import failed'); }
     finally { setBusy(false); }
-  };
-
-  const removeAsset = async (asset: LocalAsset) => {
-    // Removal will be enabled alongside the safe backend asset-delete endpoint.
-    setError('Imported originals are preserved. Asset removal is not enabled yet.');
   };
 
   const currentTitle = project?.title ?? (loading ? 'Loading project…' : 'No project');
