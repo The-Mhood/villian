@@ -196,3 +196,65 @@ def test_failed_ai_quality_review_falls_back_to_local_plan(tmp_path, monkeypatch
     assert payload["quality_review"]["passed"] is False
     assert payload["quality_checks"]["ai_review_rejected_plan"] is True
     assert "local fallback" in payload["message"]
+
+
+
+def test_generative_photo_operation_routes_to_image_model_adapter(tmp_path, monkeypatch):
+    import shutil
+    from app.schemas import PhotoEditPlan, PlannedPhotoOperation, PhotoQualityReview
+
+    monkeypatch.setenv("VILLIAN_HOME", str(tmp_path / "projects"))
+    plan = PhotoEditPlan(
+        summary="Make the requested reference-specific background adjustment only.",
+        operations=[
+            PlannedPhotoOperation(
+                operation="generative_edit",
+                prompt="Replace only the background with a natural softly lit studio wall.",
+                rationale="The reference specifically requires a content-aware background change.",
+            ),
+        ],
+        provider="openai-agent",
+    )
+    monkeypatch.setattr("app.viralize_service.plan_photo_edit", lambda *args, **kwargs: plan)
+    generated_models = []
+
+    def fake_image_edit(source_path, prompt, output_path):
+        assert "background" in prompt
+        shutil.copyfile(source_path, output_path)
+        generated_models.append("mock-gpt-image-2.6-sunburst")
+        return "mock-gpt-image-2.6-sunburst"
+
+    monkeypatch.setattr("app.viralize_service.generate_or_edit_photo", fake_image_edit)
+    monkeypatch.setattr(
+        "app.viralize_service.review_photo_quality",
+        lambda *args: PhotoQualityReview(passed=True, identity_preserved=True, realism_score=0.95, plan_adherence_score=0.92, summary="The candidate appears natural and follows the scoped edit."),
+    )
+
+    client = TestClient(app)
+    project = client.post("/api/projects", json={"title": "Selective generation"}).json()
+    source_upload = client.post(
+        f"/api/projects/{project['id']}/assets",
+        data={"media_kind": "photo", "category": "media"},
+        files={"file": ("source.png", gradient_bytes(30), "image/png")},
+    )
+    reference_upload = client.post(
+        f"/api/projects/{project['id']}/assets",
+        data={"media_kind": "photo", "category": "reference"},
+        files={"file": ("reference.png", gradient_bytes(100), "image/png")},
+    )
+    source_id = source_upload.json()["assets"][0]["id"]
+    reference_id = next(asset["id"] for asset in reference_upload.json()["assets"] if asset["category"] == "reference")
+    analyzed = client.post(f"/api/projects/{project['id']}/references/{reference_id}/analyze")
+    assert analyzed.status_code == 200, analyzed.text
+
+    response = client.post(
+        f"/api/projects/{project['id']}/viralize/photo",
+        json={"source_asset_id": source_id, "reference_asset_id": reference_id, "remote_ai_consent": True},
+    )
+    assert response.status_code == 200, response.text
+    result = response.json()
+    assert result["plan"]["operations"][0]["operation"] == "generative_edit"
+    assert result["quality_checks"]["generative_edit_used"] is True
+    assert result["quality_checks"]["image_edit_model"] == "mock-gpt-image-2.6-sunburst"
+    assert result["quality_review"]["passed"] is True
+    assert generated_models == ["mock-gpt-image-2.6-sunburst"]
