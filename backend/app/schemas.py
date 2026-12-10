@@ -159,6 +159,18 @@ class VideoEditPlan(BaseModel):
     limitations: list[str] = Field(default_factory=list, max_length=20)
     provider: Literal["local-planner", "openai-agent"] = "local-planner"
 
+    @model_validator(mode="after")
+    def bound_video_timeline_operations(self) -> "VideoEditPlan":
+        trims = [item for item in self.operations if item.operation == "trim"]
+        if len(trims) > 1:
+            raise ValueError("A video edit plan may include at most one trim operation")
+        if trims:
+            effective_duration = trims[0].end_seconds - trims[0].start_seconds
+            for operation in self.operations:
+                if operation.operation == "audio_fade" and any(value is not None and value > effective_duration for value in (operation.fade_in_seconds, operation.fade_out_seconds)):
+                    raise ValueError("Audio fade duration cannot exceed the planned trimmed video duration")
+        return self
+
 
 class VideoQualityReview(BaseModel):
     model_config = {"extra": "forbid"}
