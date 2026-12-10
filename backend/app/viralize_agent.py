@@ -17,6 +17,7 @@ def plan_photo_edit(
     remote_ai_consent: bool,
     revision_feedback: str | None = None,
     previous_plan: PhotoEditPlan | None = None,
+    user_instruction: str | None = None,
 ) -> PhotoEditPlan:
     if not remote_ai_consent or not os.environ.get("OPENAI_API_KEY", "").strip():
         return build_local_photo_plan(source_path, reference)
@@ -50,6 +51,8 @@ def plan_photo_edit(
         content.append({"type": "input_text", "text": "PREVIOUS PLAN: " + previous_plan.model_dump_json()})
     if revision_feedback:
         content.append({"type": "input_text", "text": "QUALITY REVIEW FEEDBACK (make only targeted changes): " + revision_feedback})
+    if user_instruction:
+        content.append({"type": "input_text", "text": "USER INSTRUCTION (the edit request): " + user_instruction})
     content.append({"type": "input_image", "image_url": _image_data_url(source_path), "detail": "high"})
 
     response = OpenAI(api_key=os.environ["OPENAI_API_KEY"]).responses.parse(
