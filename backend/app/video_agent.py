@@ -17,6 +17,7 @@ def plan_video_edit(
     remote_ai_consent: bool,
     revision_feedback: str | None = None,
     previous_plan: VideoEditPlan | None = None,
+    user_instruction: str | None = None,
 ) -> VideoEditPlan:
     if not remote_ai_consent or not os.environ.get("OPENAI_API_KEY", "").strip():
         return build_local_video_plan(source_path, reference)
@@ -33,7 +34,10 @@ def plan_video_edit(
         "audio_fade(fade_in_seconds and/or fade_out_seconds 0..5). Do not use audio operations if source has no audio. "
         "Set unrelated operation fields to null. Use at most 0-5 targeted operations. Avoid aggressive trims or crops "
         "when scene/subject framing is uncertain. Never return raw FFmpeg filter strings, shell commands, arbitrary "
-        "paths, or untyped parameters. Include concise rationale and limitations. Return provider='openai-agent'."
+        "paths, or untyped parameters. Include concise rationale and limitations. Return provider='openai-agent'. "
+        "If a USER INSTRUCTION is present, prioritize the exact requested adjustment; treat PREVIOUS PLAN as the "
+        "current manual plan to revise, returning a complete replacement plan applied from the stable base rather "
+        "than stacking transforms."
     )
     content: list[dict[str, object]] = [
         {"type": "input_text", "text": instructions},
@@ -44,6 +48,8 @@ def plan_video_edit(
         content.append({"type": "input_text", "text": "PREVIOUS PLAN: " + previous_plan.model_dump_json()})
     if revision_feedback:
         content.append({"type": "input_text", "text": "QUALITY REVIEW FEEDBACK (target only the identified issue): " + revision_feedback})
+    if user_instruction:
+        content.append({"type": "input_text", "text": "USER INSTRUCTION (the edit request): " + user_instruction})
     content.extend({"type": "input_image", "image_url": frame, "detail": "high"} for frame in frames)
 
     response = OpenAI(api_key=os.environ["OPENAI_API_KEY"]).responses.parse(
