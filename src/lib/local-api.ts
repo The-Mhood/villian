@@ -15,6 +15,7 @@ export type PhotoViralizeResult = {
   output_url: string;
   plan: { summary: string; operations: { operation: string; rationale: string; confidence?: string; stops?: number | null; factor?: number | null; left?: number | null; top?: number | null; right?: number | null; bottom?: number | null; degrees?: number | null; width?: number | null; height?: number | null }[]; provider: string; limitations: string[] };
   edit_state: Record<string, unknown>;
+  quality_review?: { passed: boolean; identity_preserved: boolean | null; realism_score: number; plan_adherence_score: number; artifact_flags: string[]; summary: string; revision_instructions?: string | null } | null;
   quality_checks: Record<string, boolean | number | string>;
   message: string;
 };
