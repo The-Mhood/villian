@@ -138,6 +138,18 @@ export default function Home() {
     finally { setBusy(false); }
   };
 
+  const restoreViralizeSnapshot = async () => {
+    if (!project || !viralizeResult) return;
+    setBusy(true); setError('');
+    try {
+      const restored = await localProjects.restoreSnapshot(project.id, viralizeResult.snapshot_id);
+      setProject(restored);
+      setProjects((rows) => rows.map((row) => row.id === restored.id ? restored : row));
+      setViralizeResult(null);
+    } catch (cause) { setError(cause instanceof Error ? cause.message : 'Snapshot restore failed'); }
+    finally { setBusy(false); }
+  };
+
   const viralizePhoto = async () => {
     if (!project || !selectedPhotoSource || !selectedPhotoReference) return;
     setBusy(true); setError(''); setViralizeResult(null);
@@ -240,7 +252,7 @@ export default function Home() {
               {remoteVisionConfigured && <label className="reference-saved"><input type="checkbox" checked={viralizeRemoteConsent} onChange={(e)=>setViralizeRemoteConsent(e.target.checked)} /> I consent to sending my selected source photo and its saved blueprint to OpenAI for creative edit planning. Local deterministic planning is available without consent.</label>}
             </div>}
             <button className="viralize-button" onClick={()=>{void viralizePhoto();}} disabled={busy || mode !== 'photo' || !selectedPhotoSource || !selectedPhotoReference}><WandSparkles size={17}/> {busy ? 'VIRALIZING…' : mode === 'photo' ? 'VIRALIZE PHOTO' : 'VIDEO ENGINE COMING'} <span>→</span></button>
-            {viralizeResult && <div className="asset-list"><strong>{viralizeResult.plan.summary}</strong><small>Planner: {viralizeResult.plan.provider} · Recovery snapshot saved ({viralizeResult.snapshot_id.slice(0,8)}…)</small>{viralizeResult.plan.operations.map((operation,index)=><div className="asset-row" key={index}><span className="asset-name">{operation.operation}<small>{operation.rationale}</small></span></div>)}<small>Output: {String(viralizeResult.quality_checks.output_resolution ?? 'processed photo')}</small><a className="asset-open" href={localProjects.renderUrl(project!.id,viralizeResult.run_id)} target="_blank" rel="noreferrer">Open rendered photo</a>{viralizeResult.plan.limitations.map((item,index)=><small key={index}>{item}</small>)}</div>}
+            {viralizeResult && <div className="asset-list"><strong>{viralizeResult.plan.summary}</strong><small>Planner: {viralizeResult.plan.provider} · Recovery snapshot saved ({viralizeResult.snapshot_id.slice(0,8)}…)</small>{viralizeResult.plan.operations.map((operation,index)=><div className="asset-row" key={index}><span className="asset-name">{operation.operation}<small>{operation.rationale}</small></span></div>)}<small>Output: {String(viralizeResult.quality_checks.output_resolution ?? 'processed photo')}</small><a className="asset-open" href={localProjects.renderUrl(project!.id,viralizeResult.run_id)} target="_blank" rel="noreferrer">Open rendered photo</a><button className="asset-open" onClick={()=>{void restoreViralizeSnapshot();}} disabled={busy}>Restore pre-VIRALIZE edit state</button>{viralizeResult.plan.limitations.map((item,index)=><small key={index}>{item}</small>)}</div>}
           </section>
         </div>
         <footer className="workspace-footer"><span><AudioLines size={14}/> {mode==='video'?'Timeline, audio & visual controls':'Image, lens & portrait controls'} will live in the unified editor</span><span>Villian · Local-first creative tools</span></footer>
