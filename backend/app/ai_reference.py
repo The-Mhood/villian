@@ -95,12 +95,12 @@ def analyze_video_with_vision(path: Path) -> VideoBlueprint:
         raise RuntimeError("Could not extract sample frames from the video")
     content: list[dict[str, object]] = [{"type": "input_text", "text": prompt}]
     content.extend({"type": "input_image", "image_url": frame, "detail": "high"} for frame in frame_data_urls)
-        response = _client().responses.parse(
-            model=os.getenv("VILLIAN_VISION_MODEL", "gpt-6-astra"),
-            input=[{"role": "user", "content": content}],
-            text_format=VideoBlueprint,
-        )
-        parsed = response.output_parsed
-        if not isinstance(parsed, VideoBlueprint):
-            raise ValueError("Vision model did not return a valid video blueprint")
-        return parsed
+    response = _client().responses.parse(
+        model=os.getenv("VILLIAN_VISION_MODEL", "gpt-6-astra"),
+        input=[{"role": "user", "content": content}],
+        text_format=VideoBlueprint,
+    )
+    parsed = response.output_parsed
+    if not isinstance(parsed, VideoBlueprint):
+        raise ValueError("Vision model did not return a valid video blueprint")
+    return parsed
