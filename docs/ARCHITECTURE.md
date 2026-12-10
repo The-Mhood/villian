@@ -109,3 +109,12 @@ A consented semantic review is stored locally on the analyzed reference record, 
 ### Shot-sequence analysis representation
 
 The video vision sampler returns each extracted frame with its sample timestamp. The blueprint's optional shot_sequence records per-sample shot scale, camera angle/movement, visible action, scene setting, lighting, composition/continuity notes, and confidence. Sample times label observations, not inferred cut starts. The checklist formats these records into human-readable camera coverage expectations. This improves the reference's shot grammar representation but does not yet provide source shot-by-shot alignment or a provider-backed generated-shot render path.
+
+
+## Provider-neutral video generation contract (development placeholder)
+
+`app/video_generation.py` defines typed generation request/job/capability models and a provider protocol for future text-to-video, image-to-video, video-to-video, reference-guided, camera-controlled, and audio-capable adapters. The active development adapter is intentionally a no-op: it returns `not_configured`, does not fabricate a job ID or output asset, and states that no video was rendered. This keeps shot-planning and orchestration work unblocked without introducing paid-provider credentials, SDKs, or billing behavior.
+
+The eventual paid generation integration (planned for the full-app testing milestone) must implement the same protocol, report its actual capabilities, preserve per-shot prompt/reference/continuity metadata, and return provider job/output identifiers. UI and service layers must branch on capability/status instead of assuming a render exists. Higgsfield is the planned service integration at that milestone; no subscription connection is required during this placeholder phase.
+
+The video edit planner now consumes the reference blueprint's ordered `shot_sequence` and timestamped source-frame samples. Its prompt treats reference samples as camera/beat coverage guidance, explicitly distinguishes these deterministic edit operations from generation, and records limitations when the source cannot provide missing coverage. This is planner context only: actual shot generation, source/reference temporal alignment, and final continuity validation remain future work.
