@@ -15,7 +15,7 @@ from dotenv import load_dotenv
 
 from app.ai_reference import analyze_photo_with_vision, analyze_video_with_vision, compare_video_blueprints_with_vision, is_configured
 from app.reference_analysis import analyze_reference
-from app.schemas import AnalyzeReferenceRequest, BlueprintResponse, MediaKind, PhotoBlueprint, ViralizePhotoRequest, ViralizePhotoResponse, VideoBlueprint, ViralizeVideoRequest, ViralizeVideoResponse, ManualPhotoEditRequest, ManualVideoEditRequest, ManualEditResponse, AssetProfileResponse, AgentChatRequest, AgentChatPhotoResponse, AgentChatVideoResponse
+from app.schemas import AnalyzeReferenceRequest, BlueprintResponse, MediaKind, PhotoBlueprint, ViralizePhotoRequest, ViralizePhotoResponse, VideoBlueprint, ViralizeVideoRequest, ViralizeVideoResponse, SourceReferenceCompatibility, ManualPhotoEditRequest, ManualVideoEditRequest, ManualEditResponse, AssetProfileResponse, AgentChatRequest, AgentChatPhotoResponse, AgentChatVideoResponse
 from app.viralize_service import run_photo_viralize
 from app.video_viralize_service import run_video_viralize
 from app.manual_edit_service import apply_manual_photo_edit, apply_manual_video_edit, _resolve_base
@@ -541,7 +541,39 @@ def projects_viralize_video(project_id: str, payload: ViralizeVideoRequest) -> V
         source_profile = probe_video(source_path)
     except (ValueError, RuntimeError, subprocess.SubprocessError, OSError) as exc:
         raise HTTPException(status_code=422, detail="Unable to measure selected source video") from exc
-    preflight = evaluate_video_compatibility(blueprint, source_profile)
+    semantic_review = None
+    if payload.remote_ai_consent:
+        if not is_configured():
+            raise HTTPException(status_code=422, detail="Remote semantic preflight requires a configured AI provider")
+        cached = saved_reference.get("semantic_preflight")
+        fingerprint = _video_blueprint_fingerprint(blueprint)
+        if (
+            isinstance(cached, dict)
+            and cached.get("source_asset_id") == payload.source_asset_id
+            and cached.get("reference_blueprint_sha256") == fingerprint
+            and isinstance(cached.get("review"), dict)
+        ):
+            try:
+                semantic_review = SourceReferenceCompatibility.model_validate(cached["review"])
+            except ValueError:
+                semantic_review = None
+        if semantic_review is None:
+            reference_relative = Path(str(reference_asset.get("storage_path", "")))
+            if reference_relative.is_absolute() or ".." in reference_relative.parts:
+                raise HTTPException(status_code=400, detail="Invalid reference asset path")
+            reference_path = (directory / reference_relative).resolve()
+            if directory not in reference_path.parents or not reference_path.is_file():
+                raise HTTPException(status_code=404, detail="Reference video file not found")
+            try:
+                source_blueprint = analyze_video_with_vision(source_path)
+                semantic_review = compare_video_blueprints_with_vision(blueprint, source_blueprint)
+                _store_semantic_preflight(project_id, project, payload.reference_asset_id, payload.source_asset_id, blueprint, semantic_review)
+            except APIError as exc:
+                raise HTTPException(status_code=502, detail="Remote semantic preflight failed. Check provider access and configured model.") from exc
+            except (ValueError, RuntimeError, OSError, subprocess.SubprocessError) as exc:
+                raise HTTPException(status_code=422, detail="Unable to complete semantic source-reference preflight") from exc
+
+    preflight = evaluate_video_compatibility(blueprint, source_profile, semantic_review)
     if preflight["decision"] == "soft_stop":
         limitation = preflight["limitations"][0]
         raise HTTPException(
