@@ -210,6 +210,27 @@ class ViralizeVideoResponse(BaseModel):
     message: str
 
 
+
+class ManualPhotoEditRequest(BaseModel):
+    source_asset_id: str = Field(pattern=r"^[0-9a-f]{32}$")
+    operations: list[PlannedPhotoOperation] = Field(max_length=12)
+
+
+class ManualVideoEditRequest(BaseModel):
+    source_asset_id: str = Field(pattern=r"^[0-9a-f]{32}$")
+    operations: list[PlannedVideoOperation] = Field(max_length=12)
+
+
+class ManualEditResponse(BaseModel):
+    status: Literal["ready", "failed"]
+    run_id: str
+    snapshot_id: str
+    output_url: str
+    edit_state: dict[str, object]
+    quality_checks: dict[str, bool | float | str]
+    message: str
+
+
 class ViralizePhotoRequest(BaseModel):
     source_asset_id: str = Field(pattern=r"^[0-9a-f]{32}$")
     reference_asset_id: str = Field(pattern=r"^[0-9a-f]{32}$")
