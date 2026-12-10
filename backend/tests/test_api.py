@@ -110,3 +110,55 @@ def test_video_viralize_soft_stops_when_source_duration_is_fundamentally_short(t
     assert response.status_code == 409
     assert "Preflight soft stop" in response.json()["detail"]
     assert "Import more distinct footage" in response.json()["detail"]
+
+
+
+def test_reference_requirements_endpoint_runs_semantic_review_only_with_consent(tmp_path, monkeypatch):
+    monkeypatch.setenv("VILLIAN_HOME", str(tmp_path / "local-projects"))
+    from app import main
+    from app.schemas import SourceReferenceCompatibility, VideoBlueprint
+
+    monkeypatch.setattr(main, "probe_video", lambda _path: {"duration_seconds": 58.0, "width": 1280, "height": 720})
+    monkeypatch.setattr(main, "is_configured", lambda: True)
+    monkeypatch.setattr(main, "analyze_video_with_vision", lambda _path: VideoBlueprint(creative_objective="product showcase", content_beats=["reveal"]))
+    monkeypatch.setattr(
+        main,
+        "compare_video_blueprints_with_vision",
+        lambda _reference, _source: SourceReferenceCompatibility(
+            compatibility="adapt",
+            confidence="medium",
+            content_beat_coverage=0.7,
+            adaptation_recommendations=["Prioritize the reveal"],
+            summary="The source objective is similar but its beat coverage is partial.",
+        ),
+    )
+    client = TestClient(app)
+    project = client.post("/api/projects", json={"title": "Semantic requirements"}).json()
+    source_upload = client.post(
+        f"/api/projects/{project['id']}/assets",
+        data={"media_kind": "video", "category": "media"},
+        files={"file": ("source.mp4", b"mock-source", "video/mp4")},
+    )
+    reference_upload = client.post(
+        f"/api/projects/{project['id']}/assets",
+        data={"media_kind": "video", "category": "reference"},
+        files={"file": ("reference.mp4", b"mock-reference", "video/mp4")},
+    )
+    source_id = next(asset["id"] for asset in source_upload.json()["assets"] if asset["category"] == "media")
+    reference_id = next(asset["id"] for asset in reference_upload.json()["assets"] if asset["category"] == "reference")
+    blueprint = VideoBlueprint(target_duration_seconds=60, creative_objective="product showcase").model_dump(mode="json")
+    updated = client.put(
+        f"/api/projects/{project['id']}",
+        json={"references": [{"asset_id": reference_id, "status": "ready", "media_kind": "video", "blueprint": blueprint}]},
+    )
+    assert updated.status_code == 200
+
+    response = client.get(
+        f"/api/projects/{project['id']}/references/{reference_id}/requirements",
+        params={"source_asset_id": source_id, "remote_ai_consent": "true"},
+    )
+    assert response.status_code == 200, response.text
+    preflight = response.json()["preflight"]
+    assert preflight["semantic_review"]["compatibility"] == "adapt"
+    assert preflight["semantic_review"]["content_beat_coverage"] == 0.7
+    assert "Prioritize the reveal" in preflight["adaptation_actions"]
