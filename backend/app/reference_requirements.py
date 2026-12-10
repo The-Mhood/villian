@@ -38,15 +38,24 @@ def build_video_requirements(blueprint: VideoBlueprint, source_profile: dict[str
         ("color_grade", "Color and texture", "Adapt the color palette and finish to the reference.", ["grade color, contrast, saturation, and detail"]),
         ("transition_style", "Cuts and transitions", "Follow the reference's editing rhythm where the available content allows.", ["adapt cuts and transitions"]),
         ("audio_profile", "Audio character", "Audio matching depends on actual audio analysis; stream presence alone is not sound-quality evidence.", ["adjust available audio levels/fades", "offer audio limitations honestly"]),
+        ("creative_objective", "Creative objective / format", "The source should support a comparable creative purpose. This is reference analysis, not proof the selected source matches.", ["adapt edit structure and emphasis"]),
+        ("scene_setting", "Scene setting", "Use a comparable environment when it is integral to the reference; indoor/outdoor is not a blanket compatibility gate.", ["adapt color and atmosphere", "propose generation only where supported and reviewed"]),
+        ("content_beats", "Reference content beats", "These ordered beats describe the reference. Source-footage coverage still needs semantic analysis.", ["prioritize or adapt available beats"]),
+        ("subject_actions", "Subject actions", "The actions are reference observations; do not assume they exist in the selected source.", ["adapt the edit around present actions"]),
+        ("camera_angles", "Reference camera angles", "Observed angles inform coverage; missing angles may be generated only with capable provider support and continuity review.", ["reframe source", "propose generated coverage when supported and consented"]),
+        ("camera_movements", "Camera movement", "Movement is listed only when discernible in sampled frames.", ["stabilize or adapt movement where supported"]),
+        ("visual_realism_notes", "Visual continuity and realism", "Use these reference-informed visual traits to guide edit planning and later quality review.", ["match grade and supported visual characteristics"]),
+
     ]
     for field, title, expectation, capabilities in semantic:
         value = getattr(blueprint, field, None)
-        if value is not None and str(value).strip():
+        if value is not None and (bool(value) if isinstance(value, list) else bool(str(value).strip())):
+            display_value = "; ".join(str(part) for part in value) if isinstance(value, list) else str(value)
             requirements.append({
                 "key": field,
                 "tier": "helpful",
                 "title": title,
-                "expectation": str(value),
+                "expectation": display_value,
                 "rationale": expectation,
                 "source_status": "unknown",
                 "villian_can": capabilities,
@@ -67,7 +76,7 @@ def build_video_requirements(blueprint: VideoBlueprint, source_profile: dict[str
             "confidence": "high",
         },
         {
-            "key": "camera_angles",
+            "key": "missing_camera_coverage",
             "tier": "helpful",
             "title": "Camera angles and missing coverage",
             "expectation": "The reference's camera coverage is a creative target; you do not need to capture every angle yourself.",
