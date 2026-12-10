@@ -22,7 +22,8 @@ export default function Home() {
   const [busy, setBusy] = useState(false);
   const [analyzingReferenceId, setAnalyzingReferenceId] = useState<string | null>(null);
   const [remoteVisionConfigured, setRemoteVisionConfigured] = useState(false);
-  const [remoteAiConsent, setRemoteAiConsent] = useState(false);\n  const [selectedBlueprintAssetId, setSelectedBlueprintAssetId] = useState<string | null>(null);
+  const [remoteAiConsent, setRemoteAiConsent] = useState(false);
+  const [selectedBlueprintAssetId, setSelectedBlueprintAssetId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
@@ -131,7 +132,8 @@ export default function Home() {
 
   const analyzeReference = async (assetId: string) => {
     if (!project) return;
-    setSelectedBlueprintAssetId(assetId);\n    setAnalyzingReferenceId(assetId); setError('');
+    setSelectedBlueprintAssetId(assetId);
+    setAnalyzingReferenceId(assetId); setError('');
     try {
       await localProjects.analyzeReference(project.id, assetId, remoteAiConsent);
       const refreshed = await localProjects.get(project.id);
