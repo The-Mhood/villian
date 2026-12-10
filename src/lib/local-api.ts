@@ -32,6 +32,7 @@ export type VideoViralizeResult = {
   quality_checks: Record<string, boolean | number | string>;
   message: string;
 };
+export type AssetProfile = { asset_id: string; media_kind: 'photo' | 'video'; profile: Record<string, unknown> };
 export type ManualEditResult = { status: 'ready' | 'failed'; run_id: string; snapshot_id: string; output_url: string; edit_state: Record<string, unknown>; quality_checks: Record<string, boolean | number | string>; message: string };
 export type ManualEditOperation = Record<string, string | number>;
 export type LocalProject = {
@@ -81,6 +82,7 @@ export const localProjects = {
   viralizeVideo: (projectId: string, sourceAssetId: string, referenceAssetId: string, remoteAiConsent = false) => request<VideoViralizeResult>(`/api/projects/${encodeURIComponent(projectId)}/viralize/video`, { method: 'POST', body: JSON.stringify({ source_asset_id: sourceAssetId, reference_asset_id: referenceAssetId, remote_ai_consent: remoteAiConsent }) }),
   renderUrl: (projectId: string, renderId: string) => `${API_BASE}/api/projects/${encodeURIComponent(projectId)}/renders/${encodeURIComponent(renderId)}`,
   restoreSnapshot: (projectId: string, snapshotId: string) => request<LocalProject>(`/api/projects/${encodeURIComponent(projectId)}/snapshots/${encodeURIComponent(snapshotId)}/restore`, { method: 'POST' }),
+  assetProfile: (projectId: string, assetId: string) => request<AssetProfile>(`/api/projects/${encodeURIComponent(projectId)}/assets/${encodeURIComponent(assetId)}/profile`),
   applyManualPhoto: (projectId: string, sourceAssetId: string, operations: ManualEditOperation[]) => request<ManualEditResult>(`/api/projects/${encodeURIComponent(projectId)}/manual/photo`, { method: 'POST', body: JSON.stringify({ source_asset_id: sourceAssetId, operations }) }),
   applyManualVideo: (projectId: string, sourceAssetId: string, operations: ManualEditOperation[]) => request<ManualEditResult>(`/api/projects/${encodeURIComponent(projectId)}/manual/video`, { method: 'POST', body: JSON.stringify({ source_asset_id: sourceAssetId, operations }) }),
   assetUrl: (projectId: string, assetId: string) => `${API_BASE}/api/projects/${encodeURIComponent(projectId)}/assets/${encodeURIComponent(assetId)}`,
