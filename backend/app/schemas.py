@@ -39,7 +39,7 @@ class PhotoBlueprint(BaseModel):
     crop: str | None = None
     perspective: str | None = None
     lens_look: str | None = None
-    focal_length_equivalent_mm: float | None = Field(default=None, gt=0)
+    focal_length_mm: float | None = Field(default=None, gt=0)\n    exposure_time_seconds: float | None = Field(default=None, gt=0)\n    focal_length_equivalent_mm: float | None = Field(default=None, gt=0)
     zoom: float | None = Field(default=None, gt=0)
     focus_point: str | None = None
     depth_of_field: str | None = None
