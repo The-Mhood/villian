@@ -210,9 +210,19 @@ def projects_analyze_reference(project_id: str, asset_id: str, payload: AnalyzeR
 
     provider = "local-measurements"
     try:
-        blueprint = analyze_reference(path, media_kind)
+        local_blueprint = analyze_reference(path, media_kind)
+        blueprint = local_blueprint
         if is_configured() and payload.remote_ai_consent:
             blueprint = analyze_photo_with_vision(path) if media_kind == "photo" else analyze_video_with_vision(path)
+            if media_kind == "photo":
+                blueprint.focal_length_mm = local_blueprint.focal_length_mm
+                blueprint.exposure_time_seconds = local_blueprint.exposure_time_seconds
+                blueprint.limitations.extend(item for item in local_blueprint.limitations if item not in blueprint.limitations)
+            else:
+                blueprint.aspect_ratio = local_blueprint.aspect_ratio
+                blueprint.source_frame_rate_fps = local_blueprint.source_frame_rate_fps
+                blueprint.target_duration_seconds = local_blueprint.target_duration_seconds
+                blueprint.limitations.extend(item for item in local_blueprint.limitations if item not in blueprint.limitations)
             provider = "openai-vision"
     except (ValueError, RuntimeError, subprocess.SubprocessError, OSError) as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
