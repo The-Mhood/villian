@@ -18,6 +18,7 @@ from app.reference_analysis import analyze_reference
 from app.schemas import AnalyzeReferenceRequest, BlueprintResponse, MediaKind, PhotoBlueprint, ViralizePhotoRequest, ViralizePhotoResponse, VideoBlueprint, ViralizeVideoRequest, ViralizeVideoResponse, SourceReferenceCompatibility, ManualPhotoEditRequest, ManualVideoEditRequest, ManualEditResponse, AssetProfileResponse, AgentChatRequest, AgentChatPhotoResponse, AgentChatVideoResponse
 from app.viralize_service import run_photo_viralize
 from app.video_viralize_service import run_video_viralize
+from app.video_generation import get_video_generation_provider
 from app.manual_edit_service import apply_manual_photo_edit, apply_manual_video_edit, _resolve_base
 from app.agent_chat_service import run_photo_agent_chat, run_video_agent_chat
 from app.photo_editing import measure_photo
@@ -103,6 +104,13 @@ def capabilities() -> dict[str, object]:
         "video_viralize_render": True,
         "note": "Photo and video VIRALIZE render endpoints are available. Video processing requires FFmpeg/ffprobe; optional AI planning/review and image generation require explicit consent and a locally configured OpenAI key.",
     }
+
+
+@app.get("/api/video-generation/capabilities")
+def video_generation_capabilities() -> dict[str, object]:
+    """Expose the active adapter's actual capabilities; placeholder means no generated video."""
+    provider = get_video_generation_provider()
+    return provider.capabilities.model_dump(mode="json")
 
 
 @app.get("/api/projects", response_model=list[LocalProject])
