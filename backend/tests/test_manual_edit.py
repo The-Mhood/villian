@@ -1,0 +1,125 @@
+from pathlib import Path
+import shutil
+
+from fastapi.testclient import TestClient
+from PIL import Image
+
+from app.main import app
+
+
+VIDEO_PROFILE = {
+    "width": 1280,
+    "height": 720,
+    "aspect_ratio": "16:9",
+    "fps": 30.0,
+    "duration_seconds": 4.0,
+    "audio_present": True,
+    "audio_codec": "aac",
+    "video_codec": "h264",
+}
+
+
+def test_manual_photo_reapplies_from_stable_base_and_restores_snapshot(tmp_path, monkeypatch):
+    monkeypatch.setenv("VILLIAN_HOME", str(tmp_path / "projects"))
+    client = TestClient(app)
+    project = client.post("/api/projects", json={"title": "Manual photo"}).json()
+    source_image = Image.new("RGB", (120, 80), (80, 90, 100))
+    source_path_buffer = tmp_path / "source.png"
+    source_image.save(source_path_buffer, format="PNG")
+    source_bytes = source_path_buffer.read_bytes()
+    upload = client.post(
+        f"/api/projects/{project['id']}/assets",
+        data={"media_kind": "photo", "category": "media"},
+        files={"file": ("source.png", source_bytes, "image/png")},
+    )
+    source_id = upload.json()["assets"][0]["id"]
+
+    project_dir = tmp_path / "projects" / project["id"]
+    base_path = project_dir / "renders" / "base.png"
+    base_path.parent.mkdir(parents=True, exist_ok=True)
+    Image.new("RGB", (120, 80), (150, 130, 110)).save(base_path, format="PNG")
+    seeded_state = {"mode": "viralize", "source_asset_id": source_id, "output_path": "renders/base.png", "run_id": "base-run"}
+    seeded = client.put(f"/api/projects/{project['id']}", json={"edit_state": seeded_state})
+    assert seeded.status_code == 200
+
+    first = client.post(
+        f"/api/projects/{project['id']}/manual/photo",
+        json={"source_asset_id": source_id, "operations": [
+            {"operation": "exposure", "stops": 0.25, "rationale": "Manual exposure slider.", "confidence": "high"},
+            {"operation": "contrast", "factor": 1.1, "rationale": "Manual contrast slider.", "confidence": "high"},
+        ]},
+    )
+    assert first.status_code == 200, first.text
+    first_state = first.json()["edit_state"]
+    assert first_state["mode"] == "manual-photo"
+    assert first_state["base_output_path"] == "renders/base.png"
+    assert first.json()["quality_checks"]["source_asset_preserved"] is True
+
+    second = client.post(
+        f"/api/projects/{project['id']}/manual/photo",
+        json={"source_asset_id": source_id, "operations": [
+            {"operation": "contrast", "factor": 1.2, "rationale": "Replace contrast setting.", "confidence": "high"},
+        ]},
+    )
+    assert second.status_code == 200, second.text
+    assert second.json()["edit_state"]["base_output_path"] == "renders/base.png"
+    assert base_path.is_file()
+    assert client.get(f"/api/projects/{project['id']}/assets/{source_id}").content == source_bytes
+
+    restored = client.post(f"/api/projects/{project['id']}/snapshots/{second.json()['snapshot_id']}/restore")
+    assert restored.status_code == 200
+    assert restored.json()["edit_state"]["output_path"] == first_state["output_path"]
+
+
+def test_manual_video_endpoint_uses_stable_base_and_recovery_snapshot(tmp_path, monkeypatch):
+    monkeypatch.setenv("VILLIAN_HOME", str(tmp_path / "projects"))
+    monkeypatch.setattr("app.manual_edit_service.probe_video", lambda path: dict(VIDEO_PROFILE))
+
+    def fake_apply(source_path: Path, output_path: Path, plan):
+        shutil.copyfile(source_path, output_path)
+        return {
+            "output_decodes": True,
+            "source_original_preserved": True,
+            "output_resolution": "1280x720",
+            "output_duration_seconds": 4.0,
+            "output_frame_rate_fps": 30.0,
+            "output_audio_present": True,
+            "output_file_bytes": output_path.stat().st_size,
+        }
+
+    monkeypatch.setattr("app.manual_edit_service.apply_video_plan", fake_apply)
+    client = TestClient(app)
+    project = client.post("/api/projects", json={"title": "Manual video"}).json()
+    source_bytes = b"source video bytes"
+    upload = client.post(
+        f"/api/projects/{project['id']}/assets",
+        data={"media_kind": "video", "category": "media"},
+        files={"file": ("source.mp4", source_bytes, "video/mp4")},
+    )
+    source_id = upload.json()["assets"][0]["id"]
+
+    project_dir = tmp_path / "projects" / project["id"]
+    base_path = project_dir / "renders" / "base.mp4"
+    base_path.parent.mkdir(parents=True, exist_ok=True)
+    base_path.write_bytes(b"base VIRALIZE video")
+    seeded_state = {"mode": "viralize", "source_asset_id": source_id, "output_path": "renders/base.mp4", "run_id": "base-run"}
+    seeded = client.put(f"/api/projects/{project['id']}", json={"edit_state": seeded_state})
+    assert seeded.status_code == 200
+
+    result = client.post(
+        f"/api/projects/{project['id']}/manual/video",
+        json={"source_asset_id": source_id, "operations": [
+            {"operation": "contrast", "factor": 1.1, "rationale": "Manual contrast slider.", "confidence": "high"},
+            {"operation": "audio_volume", "volume_factor": 0.8, "rationale": "Manual volume slider.", "confidence": "high"},
+        ]},
+    )
+    assert result.status_code == 200, result.text
+    state = result.json()["edit_state"]
+    assert state["mode"] == "manual-video"
+    assert state["base_output_path"] == "renders/base.mp4"
+    assert result.json()["quality_checks"]["source_asset_preserved"] is True
+    assert client.get(f"/api/projects/{project['id']}/assets/{source_id}").content == source_bytes
+
+    restored = client.post(f"/api/projects/{project['id']}/snapshots/{result.json()['snapshot_id']}/restore")
+    assert restored.status_code == 200
+    assert restored.json()["edit_state"] == seeded_state
