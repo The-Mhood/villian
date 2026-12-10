@@ -6,7 +6,7 @@ export type LocalAsset = {
   storage_path: string;
   size_bytes: number;
 };
-export type LocalProject = {
+export type PhotoViralizeResult = {\n  status: 'ready' | 'failed';\n  run_id: string;\n  source_asset_id: string;\n  reference_asset_id: string;\n  snapshot_id: string;\n  output_url: string;\n  plan: { summary: string; operations: { operation: string; parameters: Record<string, number>; rationale: string }[]; provider: string; limitations: string[] };\n  edit_state: Record<string, unknown>;\n  quality_checks: Record<string, boolean | number | string>;\n  message: string;\n};\nexport type LocalProject = {
   id: string;
   title: string;
   schema_version: number;
@@ -48,6 +48,6 @@ export const localProjects = {
     }
     return response.json() as Promise<LocalProject>;
   },
-  analyzeReference: (projectId: string, assetId: string, remoteAiConsent = false) => request<{ status: string; media_kind: 'video' | 'photo'; blueprint: Record<string, unknown> | null; message: string; provider?: string }>(`/api/projects/${encodeURIComponent(projectId)}/references/${encodeURIComponent(assetId)}/analyze`, { method: 'POST', body: JSON.stringify({ remote_ai_consent: remoteAiConsent }) }),
+  analyzeReference: (projectId: string, assetId: string, remoteAiConsent = false) => request<{ status: string; media_kind: 'video' | 'photo'; blueprint: Record<string, unknown> | null; message: string; provider?: string }>(`/api/projects/${encodeURIComponent(projectId)}/references/${encodeURIComponent(assetId)}/analyze`, { method: 'POST', body: JSON.stringify({ remote_ai_consent: remoteAiConsent }) }),\n  viralizePhoto: (projectId: string, sourceAssetId: string, referenceAssetId: string, remoteAiConsent = false) => request<PhotoViralizeResult>(`/api/projects/${encodeURIComponent(projectId)}/viralize/photo`, { method: 'POST', body: JSON.stringify({ source_asset_id: sourceAssetId, reference_asset_id: referenceAssetId, remote_ai_consent: remoteAiConsent }) }),\n  renderUrl: (projectId: string, renderId: string) => `${API_BASE}/api/projects/${encodeURIComponent(projectId)}/renders/${encodeURIComponent(renderId)}`,
   assetUrl: (projectId: string, assetId: string) => `${API_BASE}/api/projects/${encodeURIComponent(projectId)}/assets/${encodeURIComponent(assetId)}`,
 };
