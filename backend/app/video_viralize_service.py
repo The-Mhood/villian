@@ -137,6 +137,7 @@ def run_video_viralize(
                     revision_feedback=quality_review.revision_instructions,
                     previous_plan=previous_plan,
                 )
+                plan = reconcile_shot_coverage(plan, reference_blueprint, source_profile.get("duration_seconds"))
                 revision_attempts += 1
                 if len(plan.operations) > 12:
                     raise ValueError("Revised creative video plan exceeded the maximum operation count")
@@ -145,6 +146,7 @@ def run_video_viralize(
                 continue
 
             plan = build_local_video_plan(source_path, reference_blueprint)
+            plan = reconcile_shot_coverage(plan, reference_blueprint, source_profile.get("duration_seconds"))
             plan.summary = "AI-directed video plan did not pass quality review; using conservative local metadata edits."
             plan.limitations.append("The AI reviewer rejected its candidate after one targeted revision; final output uses the local metadata-driven plan.")
             temporary_output.unlink(missing_ok=True)
