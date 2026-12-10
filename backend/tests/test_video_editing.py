@@ -43,9 +43,11 @@ def test_ffmpeg_executor_builds_allowlisted_filters_and_checks_output(monkeypatc
     monkeypatch.setattr("app.video_editing.probe_video", lambda path: dict(PROFILE))
     monkeypatch.setattr("app.video_editing.shutil.which", lambda name: "ffmpeg")
     commands = []
+    run_kwargs = []
 
     def fake_run(command, **kwargs):
         commands.append(command)
+        run_kwargs.append(kwargs)
         if command[-1] != "-":
             Path(command[-1]).write_bytes(b"mock encoded video bytes")
         return SimpleNamespace(stdout="", stderr="")
@@ -75,7 +77,7 @@ def test_ffmpeg_executor_builds_allowlisted_filters_and_checks_output(monkeypatc
     assert "eq=contrast=1.100" in video_filter
     audio_filter = render_command[render_command.index("-af") + 1]
     assert "afade=t=out" in audio_filter
-    assert not any(kwargs.get("shell") for kwargs in [{}])
+    assert all("shell" not in kwargs for kwargs in run_kwargs)
 
 
 def test_video_operation_schema_rejects_odd_resize_and_empty_audio_fade():
@@ -90,9 +92,9 @@ def test_video_crop_validation_limits_removed_area():
         operation="crop",
         left=0.0,
         top=0.0,
-        right=0.5,
-        bottom=0.5,
-        rationale="Crop down to one quarter of the image.",
+        right=0.2,
+        bottom=0.2,
+        rationale="Crop down to less than ten percent of the image.",
     )
     with pytest.raises(ValueError, match="90%"):
         validate_video_operation(operation, PROFILE)
