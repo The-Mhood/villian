@@ -97,3 +97,102 @@ def test_photo_viralize_requires_an_analyzed_reference(tmp_path, monkeypatch):
         json={"source_asset_id": source_id, "reference_asset_id": reference_id},
     )
     assert response.status_code == 409, response.text
+
+
+
+def test_ai_quality_review_allows_one_targeted_revision(tmp_path, monkeypatch):
+    from app.schemas import PhotoEditPlan, PlannedPhotoOperation, PhotoQualityReview
+
+    monkeypatch.setenv("VILLIAN_HOME", str(tmp_path / "projects"))
+    planner_calls = []
+
+    def fake_plan(source_path, reference, consent, revision_feedback=None, previous_plan=None):
+        planner_calls.append(revision_feedback)
+        return PhotoEditPlan(
+            summary="Conservative AI-directed contrast adjustment",
+            operations=[PlannedPhotoOperation(operation="contrast", factor=1.1, rationale="Match measured reference contrast.")],
+            provider="openai-agent",
+        )
+
+    reviews = iter([
+        PhotoQualityReview(passed=False, identity_preserved=True, realism_score=0.6, plan_adherence_score=0.6, artifact_flags=["Contrast slightly overshot."], summary="Candidate needs a smaller contrast change.", revision_instructions="Reduce the contrast factor a little; leave all other properties unchanged."),
+        PhotoQualityReview(passed=True, identity_preserved=True, realism_score=0.92, plan_adherence_score=0.9, summary="Targeted revision looks natural and follows the plan."),
+    ])
+    monkeypatch.setattr("app.viralize_service.plan_photo_edit", fake_plan)
+    monkeypatch.setattr("app.viralize_service.review_photo_quality", lambda *args: next(reviews))
+
+    client = TestClient(app)
+    project = client.post("/api/projects", json={"title": "Bounded QC loop"}).json()
+    source_upload = client.post(
+        f"/api/projects/{project['id']}/assets",
+        data={"media_kind": "photo", "category": "media"},
+        files={"file": ("source.png", gradient_bytes(20), "image/png")},
+    )
+    reference_upload = client.post(
+        f"/api/projects/{project['id']}/assets",
+        data={"media_kind": "photo", "category": "reference"},
+        files={"file": ("reference.png", gradient_bytes(80), "image/png")},
+    )
+    source_id = source_upload.json()["assets"][0]["id"]
+    reference_id = next(asset["id"] for asset in reference_upload.json()["assets"] if asset["category"] == "reference")
+    analyzed = client.post(f"/api/projects/{project['id']}/references/{reference_id}/analyze")
+    assert analyzed.status_code == 200, analyzed.text
+
+    result = client.post(
+        f"/api/projects/{project['id']}/viralize/photo",
+        json={"source_asset_id": source_id, "reference_asset_id": reference_id, "remote_ai_consent": True},
+    )
+    assert result.status_code == 200, result.text
+    payload = result.json()
+    assert payload["plan"]["provider"] == "openai-agent"
+    assert payload["quality_review"]["passed"] is True
+    assert payload["quality_checks"]["ai_revision_attempts"] == 1
+    assert len(planner_calls) == 2
+    assert planner_calls[1] is not None
+
+
+def test_failed_ai_quality_review_falls_back_to_local_plan(tmp_path, monkeypatch):
+    from app.schemas import PhotoEditPlan, PlannedPhotoOperation, PhotoQualityReview
+
+    monkeypatch.setenv("VILLIAN_HOME", str(tmp_path / "projects"))
+    monkeypatch.setattr(
+        "app.viralize_service.plan_photo_edit",
+        lambda *args, **kwargs: PhotoEditPlan(
+            summary="AI-directed edit candidate",
+            operations=[PlannedPhotoOperation(operation="contrast", factor=1.15, rationale="Reference style match.")],
+            provider="openai-agent",
+        ),
+    )
+    reviews = iter([
+        PhotoQualityReview(passed=False, identity_preserved=False, realism_score=0.4, plan_adherence_score=0.4, artifact_flags=["Subject changed."], summary="The edit altered the subject.", revision_instructions="Preserve the subject."),
+        PhotoQualityReview(passed=False, identity_preserved=False, realism_score=0.45, plan_adherence_score=0.5, artifact_flags=["Subject identity remains altered."], summary="Second candidate still changes the subject."),
+    ])
+    monkeypatch.setattr("app.viralize_service.review_photo_quality", lambda *args: next(reviews))
+
+    client = TestClient(app)
+    project = client.post("/api/projects", json={"title": "QC fallback"}).json()
+    source_upload = client.post(
+        f"/api/projects/{project['id']}/assets",
+        data={"media_kind": "photo", "category": "media"},
+        files={"file": ("source.png", gradient_bytes(25), "image/png")},
+    )
+    reference_upload = client.post(
+        f"/api/projects/{project['id']}/assets",
+        data={"media_kind": "photo", "category": "reference"},
+        files={"file": ("reference.png", gradient_bytes(95), "image/png")},
+    )
+    source_id = source_upload.json()["assets"][0]["id"]
+    reference_id = next(asset["id"] for asset in reference_upload.json()["assets"] if asset["category"] == "reference")
+    analyzed = client.post(f"/api/projects/{project['id']}/references/{reference_id}/analyze")
+    assert analyzed.status_code == 200, analyzed.text
+
+    result = client.post(
+        f"/api/projects/{project['id']}/viralize/photo",
+        json={"source_asset_id": source_id, "reference_asset_id": reference_id, "remote_ai_consent": True},
+    )
+    assert result.status_code == 200, result.text
+    payload = result.json()
+    assert payload["plan"]["provider"] == "local-planner"
+    assert payload["quality_review"]["passed"] is False
+    assert payload["quality_checks"]["ai_review_rejected_plan"] is True
+    assert "local fallback" in payload["message"]
