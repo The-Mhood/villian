@@ -81,12 +81,37 @@ class ReferenceRequirement(BaseModel):
     source_observation: str | None = None
 
 
+class CompatibilityLimitation(BaseModel):
+    key: str
+    severity: str
+    title: str
+    detail: str
+    remedy: str
+
+
+class CompatibilityUnknownDimension(BaseModel):
+    key: str
+    status: str
+    detail: str
+
+
+class VideoCompatibilityPreflight(BaseModel):
+    decision: str
+    confidence: Confidence = Confidence.LOW
+    assist_first: bool = True
+    limitations: list[CompatibilityLimitation] = Field(default_factory=list)
+    adaptation_actions: list[str] = Field(default_factory=list)
+    unknown_dimensions: list[CompatibilityUnknownDimension] = Field(default_factory=list)
+    notice: str
+
+
 class ReferenceRequirementsResponse(BaseModel):
     status: Literal["guidance"]
     title: str
     decision: Literal["not_evaluated"] = "not_evaluated"
     assist_first: bool = True
     requirements: list[ReferenceRequirement]
+    preflight: VideoCompatibilityPreflight | None = None
     notice: str
 
 
