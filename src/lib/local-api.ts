@@ -47,5 +47,6 @@ export const localProjects = {
     }
     return response.json() as Promise<LocalProject>;
   },
+  analyzeReference: (projectId: string, assetId: string) => request<{ status: string; media_kind: 'video' | 'photo'; blueprint: Record<string, unknown> | null; message: string }>(`/api/projects/${encodeURIComponent(projectId)}/references/${encodeURIComponent(assetId)}/analyze`, { method: 'POST' }),
   assetUrl: (projectId: string, assetId: string) => `${API_BASE}/api/projects/${encodeURIComponent(projectId)}/assets/${encodeURIComponent(assetId)}`,
 };
