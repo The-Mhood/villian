@@ -7,7 +7,7 @@ from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 
-from app.projects import (
+from app.reference_analysis import analyze_reference\nfrom app.schemas import BlueprintResponse, MediaKind\n\nfrom app.projects import (
     LocalProject,
     ProjectCreate,
     ProjectUpdate,
@@ -43,9 +43,9 @@ def capabilities() -> dict[str, object]:
         "media_kinds": ["video", "photo"],
         "local_projects": True,
         "durable_media_import": True,
-        "reference_analysis": False,
+        "reference_analysis": True,
         "viralize_render": False,
-        "note": "Reference analysis and VIRALIZE rendering are not yet connected; unavailable features are not mocked.",
+        "note": "Local reference metadata analysis is available; AI interpretation and VIRALIZE rendering remain pending.",
     }
 
 
@@ -177,3 +177,52 @@ def projects_get_asset(project_id: str, asset_id: str) -> FileResponse:
     if directory not in path.parents or not path.is_file():
         raise HTTPException(status_code=404, detail="Asset file not found")
     return FileResponse(path, filename=str(asset.get("original_name", path.name)))
+
+
+@app.post("/api/projects/{project_id}/references/{asset_id}/analyze", response_model=BlueprintResponse)
+def projects_analyze_reference(project_id: str, asset_id: str) -> BlueprintResponse:
+    try:
+        project = get_project(project_id)
+        from app.projects import project_directory
+        directory = project_directory(project_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail="Invalid project id") from exc
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail="Project not found") from exc
+
+    asset = next((item for item in project.assets if item.get("id") == asset_id), None)
+    if asset is None or asset.get("category") != "reference":
+        raise HTTPException(status_code=404, detail="Reference asset not found")
+    media_kind = str(asset.get("media_kind", ""))
+    relative = Path(str(asset.get("storage_path", "")))
+    if relative.is_absolute() or ".." in relative.parts:
+        raise HTTPException(status_code=400, detail="Invalid reference path")
+    path = (directory / relative).resolve()
+    if directory not in path.parents or not path.is_file():
+        raise HTTPException(status_code=404, detail="Reference file not found")
+
+    try:
+        blueprint = analyze_reference(path, media_kind)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+    saved = {
+        "asset_id": asset_id,
+        "original_name": asset.get("original_name"),
+        "media_kind": media_kind,
+        "status": "ready",
+        "blueprint": blueprint.model_dump(mode="json"),
+    }
+    references = [item for item in project.references if item.get("asset_id") != asset_id]
+    references.append(saved)
+    try:
+        update_project(project_id, ProjectUpdate(references=references))
+    except OSError as exc:
+        raise HTTPException(status_code=500, detail="Unable to persist reference blueprint") from exc
+
+    return BlueprintResponse(
+        status="ready",
+        media_kind=MediaKind(media_kind),
+        blueprint=blueprint,
+        message="Local reference measurements completed. Semantic visual interpretation is not yet included.",
+    )
