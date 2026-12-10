@@ -123,6 +123,7 @@ class VideoCompatibilityPreflight(BaseModel):
     limitations: list[CompatibilityLimitation] = Field(default_factory=list)
     adaptation_actions: list[str] = Field(default_factory=list)
     unknown_dimensions: list[CompatibilityUnknownDimension] = Field(default_factory=list)
+    semantic_review: SourceReferenceCompatibility | None = None
     notice: str
 
 
