@@ -127,3 +127,15 @@ def test_trim_video_without_audio_omits_audio_filter(monkeypatch, tmp_path):
     assert checks["output_decodes"] is True
     render_command = commands[0]
     assert "-af" not in render_command
+
+
+
+def test_video_plan_schema_uses_strict_typed_operations():
+    from app.schemas import VideoEditPlan
+
+    schema = VideoEditPlan.model_json_schema()
+    operation_schema = schema["$defs"]["PlannedVideoOperation"]
+    properties = operation_schema["properties"]
+    assert operation_schema["additionalProperties"] is False
+    assert "parameters" not in properties
+    assert properties["operation"]["enum"] == ["trim", "crop", "resize", "exposure", "contrast", "saturation", "sharpness", "set_fps", "audio_volume", "audio_fade"]
