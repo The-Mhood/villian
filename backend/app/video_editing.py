@@ -182,7 +182,8 @@ def _video_filters(operations: list[PlannedVideoOperation], profile: dict[str, A
         if name == "trim":
             start, end = params["start_seconds"], params["end_seconds"]
             video_filters.extend([f"trim=start={start:.3f}:end={end:.3f}", "setpts=PTS-STARTPTS"])
-            audio_filters.extend([f"atrim=start={start:.3f}:end={end:.3f}", "asetpts=PTS-STARTPTS"])
+            if profile.get("audio_present"):
+                audio_filters.extend([f"atrim=start={start:.3f}:end={end:.3f}", "asetpts=PTS-STARTPTS"])
             target_duration = end - start
         elif name == "crop":
             width, height = profile["width"], profile["height"]
