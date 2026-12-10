@@ -48,7 +48,7 @@ export default function Home() {
   const [manualVideoCropZoom, setManualVideoCropZoom] = useState(1);
   const [manualVideoTrimStart, setManualVideoTrimStart] = useState(0);
   const [manualVideoTrimEnd, setManualVideoTrimEnd] = useState(0);
-  const [videoProfile, setVideoProfile] = useState<Record<string, unknown> | null>(null);
+  const [videoProfile, setVideoProfile] = useState<AssetProfile['profile'] | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
@@ -114,6 +114,28 @@ export default function Home() {
   const videoReferenceAssets = project ? project.assets.filter((asset) => asset.category === 'reference' && asset.media_kind === 'video' && project.references.some((item) => item.asset_id === asset.id && item.status === 'ready')) : [];
   const selectedVideoSource = videoSourceAssets.find((asset) => asset.id === selectedVideoSourceId) ?? videoSourceAssets[0];
   const selectedVideoReference = videoReferenceAssets.find((asset) => asset.id === selectedVideoReferenceId) ?? videoReferenceAssets[0];
+  const videoDurationSeconds = typeof videoProfile?.duration_seconds === 'number' ? videoProfile.duration_seconds : 0;
+
+  useEffect(() => {
+    if (!project || !selectedVideoSource) return;
+    let cancelled = false;
+    const loadProfile = async () => {
+      try {
+        const result = await localProjects.assetProfile(project.id, selectedVideoSource.id);
+        if (cancelled) return;
+        setVideoProfile(result.profile);
+        const duration = typeof result.profile.duration_seconds === 'number' ? result.profile.duration_seconds : 0;
+        setManualVideoTrimStart(0);
+        setManualVideoTrimEnd(duration);
+      } catch (cause) {
+        if (cancelled) return;
+        setVideoProfile(null);
+        setError(cause instanceof Error ? cause.message : 'Unable to read video profile');
+      }
+    };
+    void loadProfile();
+    return () => { cancelled = true; };
+  }, [project?.id, selectedVideoSource?.id]);
 
 
 
