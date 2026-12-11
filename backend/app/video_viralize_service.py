@@ -51,6 +51,9 @@ def reconcile_shot_coverage(plan: VideoEditPlan, reference_blueprint: VideoBluep
         return plan
 
     by_index = {shot.reference_shot_index: shot for shot in plan.shot_coverage}
+    trim = next((operation for operation in plan.operations if operation.operation == "trim"), None)
+    selected_source_start = trim.start_seconds if trim is not None else 0.0
+    selected_source_end = trim.end_seconds if trim is not None else source_duration_seconds
     reconciled = []
     for reference_shot in reference_blueprint.shot_sequence:
         candidate = by_index.get(reference_shot.shot_index)
@@ -64,10 +67,19 @@ def reconcile_shot_coverage(plan: VideoEditPlan, reference_blueprint: VideoBluep
             ))
             continue
         suggested_time = candidate.suggested_source_time_seconds
-        if suggested_time is not None and source_duration_seconds is not None and suggested_time > source_duration_seconds:
+        outside_source = suggested_time is not None and source_duration_seconds is not None and suggested_time > source_duration_seconds
+        outside_selected_trim = suggested_time is not None and (
+            suggested_time < selected_source_start
+            or (selected_source_end is not None and suggested_time > selected_source_end)
+        )
+        if outside_source or outside_selected_trim:
             candidate.coverage = "uncertain"
             candidate.suggested_source_time_seconds = None
-            candidate.rationale = "Suggested source timestamp falls outside the source duration; matching remains unverified."
+            candidate.rationale = (
+                "Suggested source timestamp falls outside the selected trim window; matching remains unverified."
+                if outside_selected_trim
+                else "Suggested source timestamp falls outside the source duration; matching remains unverified."
+            )
         candidate.reference_time_seconds = reference_shot.sample_time_seconds
         reconciled.append(candidate)
     plan.shot_coverage = reconciled

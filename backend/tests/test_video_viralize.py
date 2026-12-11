@@ -200,3 +200,36 @@ def test_reconcile_shot_coverage_corrects_timestamp_mismatch_to_uncertain():
     assert shot.reference_time_seconds == 2.0
     assert shot.coverage == "uncertain"
     assert shot.suggested_source_time_seconds is None
+
+
+def test_reconcile_shot_coverage_rejects_match_outside_selected_trim_window():
+    reference = VideoBlueprint(
+        shot_sequence=[VideoReferenceShot(shot_index=1, sample_time_seconds=1.0)]
+    )
+    plan = VideoEditPlan(
+        summary="Trimmed edit coverage",
+        operations=[
+            PlannedVideoOperation(
+                operation="trim",
+                start_seconds=1.0,
+                end_seconds=3.0,
+                rationale="Select the intended source segment.",
+            )
+        ],
+        provider="openai-agent",
+        shot_coverage=[
+            {
+                "reference_shot_index": 1,
+                "reference_time_seconds": 1.0,
+                "coverage": "source_match_possible",
+                "suggested_source_time_seconds": 0.5,
+                "rationale": "Potential match before selected segment.",
+            }
+        ],
+    )
+
+    reconciled = reconcile_shot_coverage(plan, reference, source_duration_seconds=4.0)
+    shot = reconciled.shot_coverage[0]
+    assert shot.coverage == "uncertain"
+    assert shot.suggested_source_time_seconds is None
+    assert "selected trim window" in shot.rationale
