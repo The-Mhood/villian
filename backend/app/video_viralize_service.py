@@ -70,7 +70,7 @@ def reconcile_shot_coverage(plan: VideoEditPlan, reference_blueprint: VideoBluep
         outside_source = suggested_time is not None and source_duration_seconds is not None and suggested_time > source_duration_seconds
         outside_selected_trim = suggested_time is not None and (
             suggested_time < selected_source_start
-            or (selected_source_end is not None and suggested_time > selected_source_end)
+            or (selected_source_end is not None and suggested_time >= selected_source_end)
         )
         if outside_source or outside_selected_trim:
             candidate.coverage = "uncertain"
