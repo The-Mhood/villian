@@ -127,10 +127,10 @@ def build_local_video_plan(source_path: Path, reference: VideoBlueprint) -> Vide
 def validate_video_operation(operation: PlannedVideoOperation, profile: dict[str, Any]) -> None:
     params = operation.parameters
     if operation.operation == "trim":
-        if set(params) != {"start_seconds", "end_seconds"} or params["end_seconds"] <= params["start_seconds"]:
-            raise ValueError("Trim requires a valid start/end time range")
+        if set(params) != {"start_seconds", "end_seconds"} or params["start_seconds"] < 0 or params["end_seconds"] <= params["start_seconds"]:
+            raise ValueError("Trim requires a non-negative start and a valid start/end time range")
         duration = profile.get("duration_seconds")
-        if duration and params["end_seconds"] > duration + 0.05:
+        if duration is not None and params["end_seconds"] > duration + 0.05:
             raise ValueError("Trim end exceeds source duration")
     elif operation.operation == "crop":
         if set(params) != {"left", "top", "right", "bottom"}:
