@@ -99,7 +99,7 @@ def test_video_viralize_endpoint_persists_render_and_restorable_snapshot(tmp_pat
 
 def test_video_agent_quality_loop_requests_one_targeted_revision(tmp_path, monkeypatch):
     monkeypatch.setenv("VILLIAN_HOME", str(tmp_path / "projects"))
-    reference_blueprint = VideoBlueprint(aspect_ratio="16:9", target_duration_seconds=2.0, confidence=Confidence.MEDIUM)
+    reference_blueprint = VideoBlueprint(aspect_ratio="16:9", target_duration_seconds=2.0, confidence=Confidence.MEDIUM, shot_sequence=[VideoReferenceShot(shot_index=1, sample_time_seconds=1.0, confidence=Confidence.HIGH)])
     monkeypatch.setattr("app.main.analyze_reference", lambda path, kind: reference_blueprint)
     monkeypatch.setattr("app.video_viralize_service.probe_video", lambda path: dict(PROFILE))
     monkeypatch.setattr("app.main.probe_video", lambda path: dict(PROFILE))
@@ -114,6 +114,7 @@ def test_video_agent_quality_loop_requests_one_targeted_revision(tmp_path, monke
             summary="Conservative AI-directed video trim.",
             operations=[PlannedVideoOperation(operation="trim", start_seconds=0.0, end_seconds=2.0, rationale="Match reference duration.")],
             provider="openai-agent",
+            shot_coverage=[{"reference_shot_index": 1, "reference_time_seconds": 1.0 if len(planner_feedback) == 1 else 1.8, "coverage": "source_match_possible", "suggested_source_time_seconds": 1.5, "rationale": "Candidate match."}],
         )
 
     reviews = iter([
@@ -140,6 +141,10 @@ def test_video_agent_quality_loop_requests_one_targeted_revision(tmp_path, monke
     assert result["quality_checks"]["ai_revision_attempts"] == 1
     assert len(planner_feedback) == 2
     assert planner_feedback[1] is not None
+    final_shot = result["plan"]["shot_coverage"][0]
+    assert final_shot["reference_time_seconds"] == 1.0
+    assert final_shot["coverage"] == "uncertain"
+    assert final_shot["suggested_source_time_seconds"] is None
 
 
 def test_reconcile_shot_coverage_fills_missing_and_rejects_out_of_range_source_time():
