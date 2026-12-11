@@ -85,10 +85,9 @@ def test_ffmpeg_executor_builds_allowlisted_filters_and_checks_output(monkeypatc
     assert all("shell" not in kwargs for kwargs in run_kwargs)
 
 
-def test_trim_validation_rejects_negative_start_time():
-    operation = PlannedVideoOperation(operation="trim", start_seconds=-0.25, end_seconds=2.0, rationale="Invalid negative offset.")
-    with pytest.raises(ValueError, match="non-negative start"):
-        validate_video_operation(operation, PROFILE)
+def test_trim_schema_rejects_negative_start_time():
+    with pytest.raises(ValueError, match="greater than or equal to 0"):
+        PlannedVideoOperation(operation="trim", start_seconds=-0.25, end_seconds=2.0, rationale="Invalid negative offset.")
 
 
 def test_video_operation_schema_rejects_odd_resize_and_empty_audio_fade():
