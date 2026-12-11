@@ -215,3 +215,15 @@ def test_odd_source_dimensions_are_normalized_for_h264(monkeypatch, tmp_path):
     apply_video_plan(source, output, plan)
     assert "-vf" in commands[0]
     assert "scale=trunc(iw/2)*2:trunc(ih/2)*2" in commands[0][commands[0].index("-vf") + 1]
+
+
+def test_video_plan_requires_trim_before_timeline_effects():
+    with pytest.raises(ValueError, match="Trim must be the first video operation"):
+        VideoEditPlan(
+            summary="Trim follows a fade operation",
+            operations=[
+                PlannedVideoOperation(operation="audio_fade", fade_out_seconds=0.5, rationale="Fade the ending."),
+                PlannedVideoOperation(operation="trim", start_seconds=0, end_seconds=2, rationale="Shorten the timeline."),
+            ],
+            provider="local-planner",
+        )

@@ -261,6 +261,9 @@ class VideoEditPlan(BaseModel):
         if len(trims) > 1:
             raise ValueError("A video edit plan may include at most one trim operation")
         if trims:
+            trim_index = next(index for index, item in enumerate(self.operations) if item.operation == "trim")
+            if trim_index != 0:
+                raise ValueError("Trim must be the first video operation so timeline effects use the trimmed duration")
             effective_duration = trims[0].end_seconds - trims[0].start_seconds
             for operation in self.operations:
                 if operation.operation == "audio_fade" and any(value is not None and value > effective_duration for value in (operation.fade_in_seconds, operation.fade_out_seconds)):
