@@ -180,6 +180,21 @@ def test_video_quality_review_downgrades_inconsistent_pass():
 
 
 
+def test_video_quality_review_downgrades_pass_when_audio_not_retained():
+    from app.schemas import VideoQualityReview
+
+    review = VideoQualityReview(
+        passed=True,
+        visual_consistency_score=0.9,
+        plan_adherence_score=0.9,
+        motion_consistency=True,
+        audio_stream_retained=False,
+        summary="The output dropped the source audio stream.",
+    )
+    assert review.passed is False
+
+
+
 def test_odd_source_dimensions_are_normalized_for_h264(monkeypatch, tmp_path):
     source = tmp_path / "odd-source.mp4"
     source.write_bytes(b"odd-dimension source")

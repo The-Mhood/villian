@@ -286,7 +286,7 @@ class VideoQualityReview(BaseModel):
 
     @model_validator(mode="after")
     def enforce_video_quality_thresholds(self) -> "VideoQualityReview":
-        if self.passed and (self.visual_consistency_score < 0.75 or self.plan_adherence_score < 0.75 or self.motion_consistency is False):
+        if self.passed and (self.visual_consistency_score < 0.75 or self.plan_adherence_score < 0.75 or self.motion_consistency is False or self.audio_stream_retained is False):
             self.passed = False
         return self
 
