@@ -244,6 +244,7 @@ class PlannedReferenceShotCoverage(BaseModel):
     reference_time_seconds: float = Field(ge=0)
     coverage: Literal["source_match_possible", "adaptation_needed", "generation_needed", "uncertain"]
     suggested_source_time_seconds: float | None = Field(default=None, ge=0)
+    generation_prompt: str | None = Field(default=None, min_length=40, max_length=4000)
     rationale: str = Field(min_length=1, max_length=500)
 
 
