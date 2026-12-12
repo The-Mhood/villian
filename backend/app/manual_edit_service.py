@@ -105,13 +105,7 @@ def apply_manual_photo_edit(
         quality_checks["source_asset_preserved"] = file_sha256(source_original_path) == original_hash
         if not quality_checks.get("output_decodes") or not quality_checks.get("source_asset_preserved"):
             raise RuntimeError("Manual photo edit failed required output/source-integrity checks")
-        if cancel_event is not None and cancel_event.is_set():
-            raise TimelineRenderCancelled("Timeline render cancelled by user.")
-        if progress_callback is not None:
-            progress_callback(99.0, "saving")
         os.replace(temporary_output, output_path)
-        if progress_callback is not None:
-            progress_callback(100.0, "completed")
     except Exception:
         temporary_output.unlink(missing_ok=True)
         raise
@@ -374,7 +368,13 @@ def render_multi_clip_timeline(
         originals_preserved = all(file_sha256(path) == digest for (_, path, _), digest in zip(clips, source_hashes))
         if not originals_preserved:
             raise RuntimeError("A source original changed during timeline rendering")
+        if cancel_event is not None and cancel_event.is_set():
+            raise TimelineRenderCancelled("Timeline render cancelled by user.")
+        if progress_callback is not None:
+            progress_callback(99.0, "saving")
         os.replace(temporary_output, output_path)
+        if progress_callback is not None:
+            progress_callback(100.0, "completed")
     except Exception:
         temporary_output.unlink(missing_ok=True)
         raise
