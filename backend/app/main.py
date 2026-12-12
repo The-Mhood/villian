@@ -20,7 +20,7 @@ from openai import APIError
 from dotenv import load_dotenv
 
 from app.ai_reference import analyze_photo_with_vision, analyze_video_with_vision, compare_video_blueprints_with_vision, is_configured
-from app.ai_provider import selected_provider
+from app.ai_provider import selected_provider, configuration_summary
 from app.reference_analysis import analyze_reference
 from app.schemas import AnalyzeReferenceRequest, BlueprintResponse, MediaKind, PhotoBlueprint, ViralizePhotoRequest, ViralizePhotoResponse, VideoBlueprint, ViralizeVideoRequest, ViralizeVideoResponse, SourceReferenceCompatibility, ManualPhotoEditRequest, ManualVideoEditRequest, TimelineRenderRequest, TimelineClip, TimelineRenderJobResponse, ManualEditResponse, AssetProfileResponse, AgentChatRequest, AgentChatPhotoResponse, AgentChatVideoResponse, GenerateImageRequest
 from app.viralize_service import run_photo_viralize
@@ -123,6 +123,7 @@ def capabilities() -> dict[str, object]:
         "reference_analysis": True,
         "remote_vision_configured": is_configured(),
         "remote_ai_provider": selected_provider(),
+        "remote_ai_configuration": configuration_summary(),
         "image_edit_provider": os.getenv("VILLIAN_IMAGE_EDIT_PROVIDER", os.getenv("VILLIAN_AI_PROVIDER", "openai")).strip().lower(),
         "xai_image_generation_configured": bool(os.getenv("XAI_API_KEY", "").strip()),
         "remote_vision_requires_consent": True,
