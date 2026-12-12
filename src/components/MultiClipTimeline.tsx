@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { ArrowDown, ArrowUp, Film, Plus, Split, Trash2 } from 'lucide-react';
-import { localProjects, type LocalProject, type LocalAsset, type TimelineClip, type ManualEditResult } from '@/lib/local-api';
+import { localProjects, type LocalProject, type LocalAsset, type TimelineClip, type ManualEditResult, type TimelineRenderJob } from '@/lib/local-api';
 
 type Props = {
   project: LocalProject;
@@ -30,6 +30,8 @@ export default function MultiClipTimeline({ project, videoAssets, setProject }: 
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [result, setResult] = useState<ManualEditResult | null>(null);
+  const [job, setJob] = useState<TimelineRenderJob | null>(null);
+  const [jobId, setJobId] = useState<string | null>(null);
   const clipPreviewRef = useRef<HTMLVideoElement | null>(null);
 
   const activeAssetId = videoAssets.some((asset) => asset.id === selectedAssetId)
@@ -52,6 +54,7 @@ export default function MultiClipTimeline({ project, videoAssets, setProject }: 
     setBusy(true);
     setClips(next);
     setResult(null);
+    setJob(null);
     setError('');
     try {
       const updated = await localProjects.update(project.id, {
@@ -127,16 +130,64 @@ export default function MultiClipTimeline({ project, videoAssets, setProject }: 
     setBusy(true);
     setError('');
     setResult(null);
+    setJob(null);
     try {
-      const rendered = await localProjects.renderTimeline(project.id, clips);
-      setResult(rendered);
-      setProject(await localProjects.get(project.id));
+      const queued = await localProjects.renderTimeline(project.id, clips);
+      setJob(queued);
+      setJobId(queued.job_id);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Timeline rendering failed.');
-    } finally {
+      setError(cause instanceof Error ? cause.message : 'Unable to start timeline render.');
       setBusy(false);
     }
   };
+
+  const cancelRender = async () => {
+    if (!jobId || job?.status === 'cancelling') return;
+    try {
+      setJob(await localProjects.cancelTimelineRender(project.id, jobId));
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Unable to cancel timeline render.');
+    }
+  };
+
+  useEffect(() => {
+    if (!jobId) return;
+    let active = true;
+    let polling = false;
+    const poll = async () => {
+      if (polling) return;
+      polling = true;
+      try {
+        const updated = await localProjects.timelineRenderJob(project.id, jobId);
+        if (!active) return;
+        setJob(updated);
+        if (updated.status === 'completed') {
+          if (updated.result) setResult(updated.result);
+          setProject(await localProjects.get(project.id));
+          setBusy(false);
+          setJobId(null);
+        } else if (updated.status === 'failed' || updated.status === 'cancelled') {
+          setError(updated.error ?? updated.message);
+          setBusy(false);
+          setJobId(null);
+        }
+      } catch (cause) {
+        if (active) {
+          setError(cause instanceof Error ? cause.message : 'Lost connection to timeline render status.');
+          setBusy(false);
+          setJobId(null);
+        }
+      } finally {
+        polling = false;
+      }
+    };
+    const interval = setInterval(() => { void poll(); }, 700);
+    void poll();
+    return () => {
+      active = false;
+      clearInterval(interval);
+    };
+  }, [jobId, project.id, setProject]);
 
   const restore = async () => {
     if (!result || busy) return;
@@ -194,7 +245,15 @@ export default function MultiClipTimeline({ project, videoAssets, setProject }: 
       </div>}
       <div className="timeline-total"><span>{clips.length} segment(s)</span><strong>{totalDuration.toFixed(2)}s total sequence</strong></div>
       {error && <div className="error-banner" role="alert">{error}</div>}
-      <button className="viralize-button" onClick={() => void render()} disabled={busy || clips.length === 0}><Film size={16}/>{busy ? 'RENDERING TIMELINE…' : 'RENDER MULTI-CLIP TIMELINE'} <span>→</span></button>
+      <div className="timeline-render-actions">
+        <button className="viralize-button" onClick={() => void render()} disabled={busy || clips.length === 0}><Film size={16}/>{busy ? 'RENDERING TIMELINE…' : 'RENDER MULTI-CLIP TIMELINE'} <span>→</span></button>
+        {jobId && <button className="outline-button timeline-cancel-button" onClick={() => void cancelRender()} disabled={job?.status === 'cancelling'}>{job?.status === 'cancelling' ? 'CANCELLING…' : 'Cancel render'}</button>}
+      </div>
+      {job && <div className="timeline-job-progress" role="status" aria-live="polite">
+        <div className="timeline-job-heading"><span>{job.stage.replaceAll('_', ' ').toUpperCase()}</span><strong>{Math.round(job.progress)}%</strong></div>
+        <progress max={100} value={job.progress} aria-label="Timeline render progress"/>
+        <small>{job.message}</small>
+      </div>}
       {result && <div className="asset-list"><strong>{result.message}</strong><small>QC: {Object.entries(result.quality_checks).map(([key, value]) => `${key}=${String(value)}`).join(' · ')}</small><div className="media-preview"><video controls preload="metadata" src={localProjects.renderUrl(project.id, result.run_id)}/><small>Rendered multi-clip sequence</small></div><a className="asset-open" href={localProjects.renderUrl(project.id, result.run_id)} target="_blank" rel="noreferrer">Open rendered timeline</a><button className="asset-open" onClick={() => void restore()} disabled={busy}>Restore prior edit state</button></div>}
     </section>
   );
