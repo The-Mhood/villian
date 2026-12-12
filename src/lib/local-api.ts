@@ -168,7 +168,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   return response.json() as Promise<T>;
 }
 export const localProjects = {
-  capabilities: () => request<{ remote_vision_configured: boolean; remote_vision_requires_consent: boolean }>('/api/capabilities'),
+  capabilities: () => request<{ remote_vision_configured: boolean; remote_vision_requires_consent: boolean; remote_ai_provider: 'openai' | 'xai' }>('/api/capabilities'),
   videoGenerationCapabilities: () => request<VideoGenerationCapabilities>('/api/video-generation/capabilities'),
   submitVideoGeneration: (projectId: string, payload: VideoGenerationRequest) => request<VideoGenerationJob>(`/api/projects/${encodeURIComponent(projectId)}/video-generation/jobs`, { method: 'POST', body: JSON.stringify(payload) }),
   pollVideoGeneration: (projectId: string, jobId: string) => request<VideoGenerationJob>(`/api/projects/${encodeURIComponent(projectId)}/video-generation/jobs/${encodeURIComponent(jobId)}`),
