@@ -78,7 +78,7 @@ chmod 700 "$HOME/Library/Application Support/Villian"
 chmod 600 "$HOME/Library/Application Support/Villian/.env"
 ```
 
-OpenAI remains the default AI analysis/planning/QC provider; set `VILLIAN_AI_PROVIDER=xai` to use xAI Grok for those tasks. Video generation independently uses xAI Imagine when `XAI_API_KEY` is present and `VILLIAN_VIDEO_GENERATION_PROVIDER=xai`. The app displays consent before sending reference/source media to the selected remote AI provider. Image content-aware edits can use xAI Imagine (`VILLIAN_IMAGE_EDIT_PROVIDER=xai`) or OpenAI Image (`VILLIAN_IMAGE_EDIT_PROVIDER=openai`); each requires its matching local API key. Without provider keys, local filesystem operations, local measurements, and FFmpeg-based edits remain available; remote AI and generated video are unavailable.
+OpenAI remains the default AI analysis/planning/QC provider; set `VILLIAN_AI_PROVIDER=xai` to use xAI Grok for those tasks. Video generation independently uses xAI Imagine when `XAI_API_KEY` is present and `VILLIAN_VIDEO_GENERATION_PROVIDER=xai`. The app displays consent before sending reference/source media to the selected remote AI provider. Image content-aware edits can use xAI Imagine (`VILLIAN_IMAGE_EDIT_PROVIDER=xai`) or OpenAI Image (`VILLIAN_IMAGE_EDIT_PROVIDER=openai`); each requires its matching local API key. The Photo Studio's text-to-image generation currently uses xAI Imagine and requires `XAI_API_KEY`; its output is saved into the local project. Without provider keys, local filesystem operations, local measurements, and FFmpeg-based edits remain available; remote AI and generated video are unavailable.
 
 ## GitHub Actions artifact
 
