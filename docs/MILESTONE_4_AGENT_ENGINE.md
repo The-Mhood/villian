@@ -64,7 +64,7 @@ Photo and video VIRALIZE paths are implemented and covered by backend tests:
 
 Validation caveat: CI exercises the photo transformations with Pillow, but the OpenAI planner/reviewer/image-edit calls are mocked. Video integration tests mock FFmpeg/ffprobe subprocess execution; actual local encoding and live provider calls still need a Mac smoke test with the locally configured API key.
 
-Still pending within the broader engine milestone: generative video, richer progress/cancellation, and full video/photo editing timeline integration. The current video planner does not generate new footage.
+Video generation is now wired through a provider-neutral adapter contract with a Higgsfield Seedance 2.5 implementation for consented text-to-video and single-image-to-video jobs. Submission, signed image upload, async status polling, and output URL mapping are covered by mocked adapter tests; xAI Imagine remains an explicit alternate provider. CI validates adapter contracts but does not spend provider credits. Live API calls, generated asset download and local timeline insertion still require a Mac smoke test with locally configured credentials. Remaining engine follow-ups include richer per-shot continuity/realism validation and broader timeline editing integration.
 
 
 ## Multi-clip timeline implementation slice
