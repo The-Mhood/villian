@@ -47,7 +47,7 @@ class VideoBlueprint(BaseModel):
     target_duration_seconds: float | None = Field(default=None, gt=0)
     pacing_bpm: float | None = Field(default=None, gt=0)
     cut_density: float | None = Field(default=None, ge=0, le=1)
-    cut_timestamps_seconds: list[float] = Field(default_factory=list, ge=0)
+    cut_timestamps_seconds: list[float] = Field(default_factory=list)
     framing: str | None = None
     lens_look: str | None = None
     zoom: float | None = Field(default=None, gt=0)
