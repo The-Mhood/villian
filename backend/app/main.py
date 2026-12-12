@@ -728,8 +728,106 @@ def projects_manual_video_edit(project_id: str, payload: ManualVideoEditRequest)
 
 
 
-@app.post("/api/projects/{project_id}/timeline/render", response_model=ManualEditResponse)
-def projects_render_timeline(project_id: str, payload: TimelineRenderRequest) -> ManualEditResponse:
+def _timeline_progress_message(stage: str, progress: float) -> str:
+    labels = {
+        "preparing": "Preparing source clips and render settings…",
+        "rendering": "Rendering the timeline with FFmpeg…",
+        "verifying": "Verifying the rendered video and decoding every frame…",
+        "saving": "Finalizing the render and saving the project state…",
+        "completed": "Timeline render completed.",
+    }
+    return labels.get(stage, f"Timeline render {progress:.0f}% complete.")
+
+
+def _run_timeline_render_worker(
+    project_id: str,
+    job_id: str,
+    directory: Path,
+    current_edit_state: dict[str, object],
+    resolved_clips: list[tuple[TimelineClip, Path, str]],
+    cancel_event: Event,
+) -> None:
+    result: ManualEditResponse | None = None
+    try:
+        _update_timeline_job(
+            job_id,
+            status="running" if not cancel_event.is_set() else "cancelling",
+            stage="preparing",
+            progress=2.0,
+            message=_timeline_progress_message("preparing", 2.0),
+        )
+
+        def report_progress(progress: float, stage: str) -> None:
+            with _TIMELINE_JOB_LOCK:
+                job = _TIMELINE_JOBS.get(job_id)
+                if job is None or job.get("status") == "cancelling":
+                    return
+                job.update(
+                    status="running",
+                    progress=max(0.0, min(100.0, progress)),
+                    stage=stage,
+                    message=_timeline_progress_message(stage, progress),
+                )
+
+        result = render_multi_clip_timeline(
+            project_id=project_id,
+            project_directory=directory,
+            current_edit_state=current_edit_state,
+            clips=resolved_clips,
+            progress_callback=report_progress,
+            cancel_event=cancel_event,
+        )
+        if cancel_event.is_set():
+            output_relative = Path(str(result.edit_state.get("output_path", "")))
+            if not output_relative.is_absolute() and ".." not in output_relative.parts:
+                (directory / output_relative).unlink(missing_ok=True)
+            raise TimelineRenderCancelled("Timeline render cancelled by user.")
+        current_project = get_project(project_id)
+        if current_project.edit_state != current_edit_state:
+            output_relative = Path(str(result.edit_state.get("output_path", "")))
+            if not output_relative.is_absolute() and ".." not in output_relative.parts:
+                (directory / output_relative).unlink(missing_ok=True)
+            raise RuntimeError("Project edit state changed while rendering; the render was not committed to the project.")
+        update_project(project_id, ProjectUpdate(edit_state=result.edit_state))
+        _update_timeline_job(
+            job_id,
+            status="completed",
+            progress=100.0,
+            stage="completed",
+            message=result.message,
+            result=result,
+            error=None,
+        )
+    except TimelineRenderCancelled as exc:
+        if result is not None:
+            output_relative = Path(str(result.edit_state.get("output_path", "")))
+            if not output_relative.is_absolute() and ".." not in output_relative.parts:
+                (directory / output_relative).unlink(missing_ok=True)
+        _update_timeline_job(
+            job_id,
+            status="cancelled",
+            stage="cancelled",
+            message="Render cancelled. The previous project state is unchanged.",
+            error=str(exc),
+            result=None,
+        )
+    except Exception as exc:
+        if result is not None:
+            output_relative = Path(str(result.edit_state.get("output_path", "")))
+            if not output_relative.is_absolute() and ".." not in output_relative.parts:
+                (directory / output_relative).unlink(missing_ok=True)
+        _update_timeline_job(
+            job_id,
+            status="failed",
+            stage="failed",
+            message="Timeline render failed; the previous project state is unchanged.",
+            error=str(exc),
+            result=None,
+        )
+
+
+@app.post("/api/projects/{project_id}/timeline/render", response_model=TimelineRenderJobResponse, status_code=202)
+def projects_render_timeline(project_id: str, payload: TimelineRenderRequest) -> TimelineRenderJobResponse:
     try:
         project = get_project(project_id)
         directory = project_directory(project_id)
@@ -754,22 +852,62 @@ def projects_render_timeline(project_id: str, payload: TimelineRenderRequest) ->
             raise HTTPException(status_code=404, detail="Timeline source video file not found")
         resolved_clips.append((clip, source_path, relative.as_posix()))
 
-    result: ManualEditResponse | None = None
+    job_id = uuid4().hex
+    cancel_event = Event()
+    job_record: dict[str, object] = {
+        "job_id": job_id,
+        "project_id": project_id,
+        "status": "queued",
+        "progress": 0.0,
+        "stage": "queued",
+        "message": "Timeline render queued.",
+        "result": None,
+        "error": None,
+    }
+    with _TIMELINE_JOB_LOCK:
+        _TIMELINE_JOBS[job_id] = job_record
+        _TIMELINE_CANCEL_EVENTS[job_id] = cancel_event
+        # Keep only a bounded in-memory history; no database or account is involved.
+        terminal_jobs = [key for key, value in _TIMELINE_JOBS.items() if value.get("status") in {"completed", "failed", "cancelled"}]
+        while len(terminal_jobs) > 50:
+            oldest = terminal_jobs.pop(0)
+            _TIMELINE_JOBS.pop(oldest, None)
+            _TIMELINE_CANCEL_EVENTS.pop(oldest, None)
+
+    worker = Thread(
+        target=_run_timeline_render_worker,
+        args=(project_id, job_id, directory, project.edit_state, resolved_clips, cancel_event),
+        daemon=True,
+        name=f"villian-timeline-{job_id[:8]}",
+    )
     try:
-        result = render_multi_clip_timeline(
-            project_id=project_id,
-            project_directory=directory,
-            current_edit_state=project.edit_state,
-            clips=resolved_clips,  # validated project-local assets only
-        )
-        update_project(project_id, ProjectUpdate(edit_state=result.edit_state))
-        return result
-    except (ValueError, RuntimeError, OSError, subprocess.SubprocessError) as exc:
-        if result is not None:
-            output_relative = Path(str(result.edit_state.get("output_path", "")))
-            if not output_relative.is_absolute() and ".." not in output_relative.parts:
-                (directory / output_relative).unlink(missing_ok=True)
-        raise HTTPException(status_code=422, detail=str(exc)) from exc
+        worker.start()
+    except RuntimeError as exc:
+        _update_timeline_job(job_id, status="failed", stage="failed", message="Could not start timeline render worker.", error=str(exc))
+        raise HTTPException(status_code=500, detail="Could not start timeline render worker.") from exc
+    return TimelineRenderJobResponse.model_validate(job_record)
+
+
+@app.get("/api/projects/{project_id}/timeline/jobs/{job_id}", response_model=TimelineRenderJobResponse)
+def projects_get_timeline_job(project_id: str, job_id: str) -> TimelineRenderJobResponse:
+    with _TIMELINE_JOB_LOCK:
+        job = _TIMELINE_JOBS.get(job_id)
+        if job is None or job.get("project_id") != project_id:
+            raise HTTPException(status_code=404, detail="Timeline render job not found")
+        return TimelineRenderJobResponse.model_validate(job)
+
+
+@app.post("/api/projects/{project_id}/timeline/jobs/{job_id}/cancel", response_model=TimelineRenderJobResponse)
+def projects_cancel_timeline_job(project_id: str, job_id: str) -> TimelineRenderJobResponse:
+    with _TIMELINE_JOB_LOCK:
+        job = _TIMELINE_JOBS.get(job_id)
+        cancel_event = _TIMELINE_CANCEL_EVENTS.get(job_id)
+        if job is None or job.get("project_id") != project_id or cancel_event is None:
+            raise HTTPException(status_code=404, detail="Timeline render job not found")
+        if job.get("status") in {"queued", "running"}:
+            cancel_event.set()
+            job.update(status="cancelling", message="Cancellation requested; stopping FFmpeg…")
+        return TimelineRenderJobResponse.model_validate(job)
 
 
 @app.post("/api/projects/{project_id}/agent-chat/photo", response_model=AgentChatPhotoResponse)
