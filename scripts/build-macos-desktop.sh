@@ -68,3 +68,4 @@ fi
 
 echo "Villian macOS desktop build finished for $TARGET."
 echo "DMG output: $ROOT/src-tauri/target/release/bundle/dmg"
+echo "This build is unsigned and not notarized; use it for local testing only."
