@@ -11,12 +11,17 @@ test('workspace boots and UI-created project persists through the FastAPI API', 
   // The app keeps an empty live-region alert in the DOM when no error is present.
   await expect(page.getByRole('alert')).toHaveText('');
 
+  const beforeResponse = await request.get('http://127.0.0.1:8000/api/projects');
+  expect(beforeResponse.ok()).toBeTruthy();
+  const beforeProjects = await beforeResponse.json();
+  const beforeIds = new Set(beforeProjects.map((item: { id: string }) => item.id));
+
   await page.getByRole('button', { name: /New project/i }).click();
 
   const projectsResponse = await request.get('http://127.0.0.1:8000/api/projects');
   expect(projectsResponse.ok()).toBeTruthy();
   const projects = await projectsResponse.json();
-  const createdProject = projects.find((item: { title: string }) => item.title === 'Untitled project');
+  const createdProject = projects.find((item: { id: string; title: string }) => item.title === 'Untitled project' && !beforeIds.has(item.id));
   expect(createdProject).toBeTruthy();
 
   const reopened = await request.get(`http://127.0.0.1:8000/api/projects/${createdProject.id}`);
