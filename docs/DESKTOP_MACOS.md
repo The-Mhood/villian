@@ -36,7 +36,7 @@ Outputs are under:
 - `src-tauri/target/release/bundle/macos/Villian.app.zip`
 - `src-tauri/target/release/bundle/dmg/`
 
-The build script smoke-tests the frozen PyInstaller sidecar by launching it on a test port and waiting for `/api/health` before creating the native package. The PyInstaller sidecar bundles the Python API/runtime. FFmpeg is currently a system dependency, not redistributed inside the DMG. The app discovers standard Homebrew paths (`/opt/homebrew/bin` and `/usr/local/bin`); custom locations can be configured in the desktop env file.
+The build script smoke-tests the frozen PyInstaller sidecar by launching it on a test port, waiting for `/api/health`, creating local synthetic source videos, running an asynchronous multi-clip FFmpeg render through the packaged API, downloading the output MP4, and validating its streams/duration before creating the native package. The PyInstaller sidecar bundles the Python API/runtime. FFmpeg is currently a system dependency, not redistributed inside the DMG. The app discovers standard Homebrew paths (`/opt/homebrew/bin` and `/usr/local/bin`); custom locations can be configured in the desktop env file.
 
 ## Local provider configuration
 
