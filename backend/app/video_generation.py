@@ -39,7 +39,7 @@ class VideoGenerationCapabilities(BaseModel):
 class VideoGenerationRequest(BaseModel):
     prompt: str = Field(min_length=1, max_length=12000)
     negative_prompt: str | None = Field(default=None, max_length=4000)
-    reference_image_ids: list[str] = Field(default_factory=list, max_length=8)
+    reference_image_ids: list[str] = Field(default_factory=list, max_length=1)
     image_data_url: str | None = Field(default=None, max_length=12_000_000)
     source_video_id: str | None = None
     duration_seconds: float = Field(gt=0, le=15)
