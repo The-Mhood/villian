@@ -410,7 +410,7 @@ def render_multi_clip_timeline(
     target_height -= target_height % 2
     target_fps = float(profiles[0].get("fps") or 30.0)
     expected_duration = 0.0
-    for index, (clip, _, profile) in enumerate(clips):
+    for index, ((clip, _, _), profile) in enumerate(zip(clips, profiles)):
         duration = profile.get("duration_seconds")
         if duration is None or clip.end_seconds > float(duration) + 0.05:
             raise ValueError("Timeline clip end exceeds its source duration")
