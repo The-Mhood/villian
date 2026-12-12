@@ -63,6 +63,7 @@ VILLIAN_XAI_VIDEO_MODEL=grok-imagine-video-1.5-lite
 # Choose xAI Imagine or OpenAI Image for generative photo edits.
 VILLIAN_IMAGE_EDIT_PROVIDER=xai
 VILLIAN_XAI_IMAGE_EDIT_MODEL=grok-imagine-image-2.0
+VILLIAN_XAI_IMAGE_GENERATION_MODEL=grok-imagine-image-2.0
 VILLIAN_XAI_IMAGE_RESOLUTION=2k
 VILLIAN_IMAGE_EDIT_MODEL=gpt-image-2.6-sunburst
 VILLIAN_FFMPEG_PATH=/opt/homebrew/bin/ffmpeg
