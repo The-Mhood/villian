@@ -150,3 +150,68 @@ def test_video_asset_profile_uses_current_stable_edit_base(tmp_path, monkeypatch
     assert response.status_code == 200, response.text
     assert response.json()["profile"]["duration_seconds"] == 2.75
     assert probed_paths[0] == base_path
+
+
+def test_multi_clip_timeline_route_resolves_project_assets_and_persists_state(tmp_path, monkeypatch):
+    from app.schemas import ManualEditResponse
+
+    monkeypatch.setenv("VILLIAN_HOME", str(tmp_path / "projects"))
+    captured = {}
+    client = TestClient(app)
+    project = client.post("/api/projects", json={"title": "Timeline render"}).json()
+
+    asset_ids = []
+    for filename in ("first.mp4", "second.mp4"):
+        upload = client.post(
+            f"/api/projects/{project['id']}/assets",
+            data={"media_kind": "video", "category": "media"},
+            files={"file": (filename, b"video fixture bytes", "video/mp4")},
+        )
+        assert upload.status_code == 200
+        asset_ids.append(upload.json()["assets"][-1]["id"])
+
+    run_id = "b" * 32
+    snapshot_id = "c" * 32
+    fake_result = ManualEditResponse(
+        status="ready",
+        run_id=run_id,
+        snapshot_id=snapshot_id,
+        output_url=f"/api/projects/{project['id']}/renders/{run_id}",
+        edit_state={"mode": "timeline", "run_id": run_id, "snapshot_id": snapshot_id, "timeline_clips": []},
+        quality_checks={"output_decodes": True, "source_original_preserved": True},
+        message="mock timeline render succeeded",
+    )
+
+    def fake_render(project_id, project_directory, current_edit_state, clips):
+        captured["project_id"] = project_id
+        captured["paths"] = [path for _, path, _ in clips]
+        captured["clips"] = [clip.model_dump() for clip, _, _ in clips]
+        return fake_result
+
+    monkeypatch.setattr("app.main.render_multi_clip_timeline", fake_render)
+    response = client.post(
+        f"/api/projects/{project['id']}/timeline/render",
+        json={"clips": [
+            {"clip_id": "a" * 32, "asset_id": asset_ids[1], "start_seconds": 1.0, "end_seconds": 3.0},
+            {"clip_id": "d" * 32, "asset_id": asset_ids[0], "start_seconds": 0.25, "end_seconds": 2.25},
+        ]},
+    )
+    assert response.status_code == 200, response.text
+    assert captured["project_id"] == project["id"]
+    assert len(captured["paths"]) == 2
+    assert captured["clips"][0]["asset_id"] == asset_ids[1]
+    assert captured["clips"][1]["asset_id"] == asset_ids[0]
+    saved = client.get(f"/api/projects/{project['id']}").json()
+    assert saved["edit_state"]["mode"] == "timeline"
+    assert saved["edit_state"]["snapshot_id"] == snapshot_id
+
+
+def test_multi_clip_timeline_rejects_non_positive_segment_range(tmp_path, monkeypatch):
+    monkeypatch.setenv("VILLIAN_HOME", str(tmp_path / "projects"))
+    client = TestClient(app)
+    project = client.post("/api/projects", json={"title": "Invalid timeline"}).json()
+    response = client.post(
+        f"/api/projects/{project['id']}/timeline/render",
+        json={"clips": [{"clip_id": "a" * 32, "asset_id": "b" * 32, "start_seconds": 2.0, "end_seconds": 2.0}]},
+    )
+    assert response.status_code == 422
