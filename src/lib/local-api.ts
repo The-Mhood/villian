@@ -38,6 +38,7 @@ export type VideoGenerationJob = {
   is_placeholder: boolean;
   prompt?: string;
   duration_seconds?: number | null;
+  shot_index?: number | null;
   created_at?: number | null;
 };
 export type VideoGenerationRequest = {
@@ -47,6 +48,7 @@ export type VideoGenerationRequest = {
   resolution: '480p' | '720p' | '1080p';
   generate_audio: boolean;
   remote_ai_consent: boolean;
+  shot_index?: number;
   reference_image_ids?: string[];
 };
 
