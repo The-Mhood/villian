@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Sparkles, Video, LoaderCircle } from 'lucide-react';
 import {
   localProjects,
@@ -71,62 +71,146 @@ export default function VideoGenerationPanel({ project, photoAssets, capabilitie
   const [referenceImageId, setReferenceImageId] = useState('');
   const [remoteGenerationConsent, setRemoteGenerationConsent] = useState(false);
   const [job, setJob] = useState<VideoGenerationJob | null>(null);
+  const [recentJobs, setRecentJobs] = useState<VideoGenerationJob[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [generatedAssetUrl, setGeneratedAssetUrl] = useState('');
   const [plannedShotCursor, setPlannedShotCursor] = useState(0);
   const [draftedPlannedShotIndex, setDraftedPlannedShotIndex] = useState<number | null>(null);
+  const [batchProgress, setBatchProgress] = useState({ completed: 0, total: 0 });
   const nextPlannedShot = plannedMissingShots[plannedShotCursor] ?? plannedMissingShots[0] ?? null;
   const estimatedRate = resolution === '480p' ? 0.02 : resolution === '720p' ? 0.03 : 0.14;
   const estimatedCost = duration * estimatedRate;
 
+  useEffect(() => {
+    let active = true;
+    void localProjects.listVideoGenerationJobs(project.id).then((jobs) => {
+      if (active) setRecentJobs(jobs);
+    }).catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, [project.id]);
+
+  const refreshRecentJobs = async () => {
+    const jobs = await localProjects.listVideoGenerationJobs(project.id);
+    setRecentJobs(jobs);
+  };
+
+  const saveGeneratedAsset = async (assetId: string) => {
+    const refreshed = await localProjects.get(project.id);
+    onProjectUpdated(refreshed);
+    setGeneratedAssetUrl(localProjects.assetUrl(project.id, assetId));
+  };
+
+  const submitAndWait = async (shotPrompt: string): Promise<VideoGenerationJob> => {
+    let current = await localProjects.submitVideoGeneration(project.id, {
+      prompt: shotPrompt,
+      duration_seconds: duration,
+      aspect_ratio: aspectRatio,
+      resolution,
+      generate_audio: generateAudio,
+      remote_ai_consent: true,
+      ...(referenceImageId ? { reference_image_ids: [referenceImageId] } : {}),
+    });
+    setJob(current);
+    if (!current.job_id) throw new Error(current.message || 'The provider did not return a generation job ID.');
+    const jobId = current.job_id;
+    await refreshRecentJobs();
+
+    for (let attempt = 0; attempt < 120; attempt += 1) {
+      if (current.status === 'succeeded') return current;
+      if (current.status === 'failed' || current.status === 'not_configured') throw new Error(current.message);
+      await wait(5000);
+      current = await localProjects.pollVideoGeneration(project.id, jobId);
+      setJob(current);
+      await refreshRecentJobs();
+    }
+    throw new Error('Generation is still processing. The job is saved locally; resume status checking from Recent generations.');
+  };
+
   const generate = async () => {
-    if (!capabilities.configured || !prompt.trim() || busy) return;
+    if (!capabilities.configured || !prompt.trim() || busy || !remoteGenerationConsent) return;
     setBusy(true);
     setRemoteGenerationConsent(false);
     setError('');
     setJob(null);
     setGeneratedAssetUrl('');
     try {
-      let current = await localProjects.submitVideoGeneration(project.id, {
-        prompt: prompt.trim(),
-        duration_seconds: duration,
-        aspect_ratio: aspectRatio,
-        resolution,
-        generate_audio: generateAudio,
-        remote_ai_consent: remoteGenerationConsent,
-        ...(referenceImageId ? { reference_image_ids: [referenceImageId] } : {}),
-      });
-      setJob(current);
-      if (!current.job_id) throw new Error(current.message || 'The provider did not return a generation job ID.');
-      const jobId = current.job_id;
-
-      for (let attempt = 0; attempt < 120; attempt += 1) {
-        if (current.status === 'succeeded') {
-          if (current.output_asset_id) {
-            const refreshed = await localProjects.get(project.id);
-            onProjectUpdated(refreshed);
-            setGeneratedAssetUrl(localProjects.assetUrl(project.id, current.output_asset_id));
-            if (draftedPlannedShotIndex !== null) {
-              setPlannedShotCursor((cursor) => Math.min(cursor + 1, plannedMissingShots.length));
-              setDraftedPlannedShotIndex(null);
-            }
-          }
-          break;
-        }
-        if (current.status === 'failed' || current.status === 'not_configured') {
-          setError(current.message);
-          break;
-        }
-        await wait(5000);
-        current = await localProjects.pollVideoGeneration(project.id, jobId);
-        setJob(current);
-      }
-      if (current.status === 'queued' || current.status === 'running') {
-        setError('Generation is still processing. The job remains saved in this project; you can try refreshing its status later.');
+      const completed = await submitAndWait(prompt.trim());
+      if (completed.status !== 'succeeded' || !completed.output_asset_id) throw new Error(completed.message || 'Generation completed without a saved output asset.');
+      await saveGeneratedAsset(completed.output_asset_id);
+      await refreshRecentJobs();
+      if (draftedPlannedShotIndex !== null) {
+        setPlannedShotCursor((cursor) => Math.min(cursor + 1, plannedMissingShots.length));
+        setDraftedPlannedShotIndex(null);
       }
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Video generation failed.');
+      await refreshRecentJobs().catch(() => undefined);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const generateAllPlannedShots = async () => {
+    const remaining = plannedMissingShots.slice(plannedShotCursor);
+    if (!capabilities.configured || busy || !remoteGenerationConsent || !remaining.length) return;
+    setBusy(true);
+    setRemoteGenerationConsent(false);
+    setError('');
+    setGeneratedAssetUrl('');
+    setBatchProgress({ completed: 0, total: remaining.length });
+    try {
+      for (let index = 0; index < remaining.length; index += 1) {
+        const shot = remaining[index];
+        const shotPrompt = buildBlueprintPrompt(referenceBlueprint, shot);
+        if (!shotPrompt) throw new Error('The planner did not provide a usable prompt for planned shot #' + shot.reference_shot_index + '.');
+        setPrompt(shotPrompt);
+        setDraftedPlannedShotIndex(shot.reference_shot_index);
+        setJob(null);
+        const completed = await submitAndWait(shotPrompt);
+        if (completed.status !== 'succeeded' || !completed.output_asset_id) throw new Error(completed.message || 'Planned shot generation completed without a saved output asset.');
+        await saveGeneratedAsset(completed.output_asset_id);
+        setPlannedShotCursor((cursor) => Math.min(cursor + 1, plannedMissingShots.length));
+        setDraftedPlannedShotIndex(null);
+        setBatchProgress({ completed: index + 1, total: remaining.length });
+      }
+      await refreshRecentJobs();
+      setError('Batch complete: generated ' + remaining.length + ' planned missing shot(s) and saved them to this project.');
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Planned-shot generation batch failed.');
+      await refreshRecentJobs().catch(() => undefined);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const resumeJob = async (jobId: string) => {
+    if (busy) return;
+    setBusy(true);
+    setRemoteGenerationConsent(false);
+    setError('');
+    setJob(null);
+    try {
+      let current = await localProjects.pollVideoGeneration(project.id, jobId);
+      setJob(current);
+      for (let attempt = 0; attempt < 120; attempt += 1) {
+        if (current.status === 'succeeded') {
+          if (current.output_asset_id) await saveGeneratedAsset(current.output_asset_id);
+          await refreshRecentJobs();
+          return;
+        }
+        if (current.status === 'failed' || current.status === 'not_configured') throw new Error(current.message);
+        await wait(5000);
+        current = await localProjects.pollVideoGeneration(project.id, jobId);
+        setJob(current);
+        await refreshRecentJobs();
+      }
+      setError('Job is still processing. Its status is saved in Recent generations.');
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Unable to resume video generation status.');
+      await refreshRecentJobs().catch(() => undefined);
     } finally {
       setBusy(false);
     }
