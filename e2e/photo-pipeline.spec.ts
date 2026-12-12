@@ -1,5 +1,15 @@
 import { expect, test } from '@playwright/test';
 
+test.afterEach(async ({ request }) => {
+  // Remove generated media and project manifests from the isolated E2E storage.
+  const response = await request.get('http://127.0.0.1:8000/api/projects');
+  if (!response.ok()) return;
+  const projects = await response.json();
+  await Promise.all(projects.map((project: { id: string }) =>
+    request.delete(`http://127.0.0.1:8000/api/projects/${project.id}`),
+  ));
+});
+
 const fixturePng = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAIAAAAlC+aJAAAAUUlEQVR42u3PMQ0AMAgAMJga5CAH+VPBQdI6aE5XXPbiOAEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAYF9H34HAXBCzAX1AAAAAElFTkSuQmCC',
   'base64',
