@@ -43,3 +43,20 @@ def model_for(role: str, openai_default: str) -> str:
     if provider == "xai":
         return os.getenv(f"VILLIAN_XAI_{normalized_role}_MODEL", "grok-4.7").strip() or "grok-4.7"
     return os.getenv(f"VILLIAN_{normalized_role}_MODEL", openai_default).strip() or openai_default
+
+
+
+def configuration_summary() -> dict[str, object]:
+    """Expose non-secret provider/model configuration for local diagnostics."""
+    provider = selected_provider()
+    return {
+        "provider": provider,
+        "configured": is_configured(),
+        "models": {
+            "vision": model_for("VISION", "gpt-6.2-astra"),
+            "agent": model_for("AGENT", "gpt-6.2-astra"),
+            "quality_control": model_for("QC", "gpt-6.2-astra"),
+        },
+        "endpoint": os.getenv("VILLIAN_XAI_BASE_URL", "https://api.x.ai/v1") if provider == "xai" else "https://api.openai.com/v1",
+        "credentials_exposed": False,
+    }
