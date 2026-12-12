@@ -125,7 +125,7 @@ def capabilities() -> dict[str, object]:
         "viralize_render": True,
         "photo_viralize_render": True,
         "video_viralize_render": True,
-        "note": "Photo and video VIRALIZE render endpoints are available. Video processing requires FFmpeg/ffprobe; optional AI planning/review require explicit consent and the selected provider key configured locally; generative photo editing specifically requires an OpenAI key.",
+        "note": "Photo and video VIRALIZE render endpoints are available. Video processing requires FFmpeg/ffprobe; optional AI planning/review require explicit consent and the selected provider key configured locally; generative photo editing requires the configured image-edit provider key (OpenAI or xAI).",
     }
 
 
