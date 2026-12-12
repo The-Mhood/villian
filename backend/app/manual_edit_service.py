@@ -312,10 +312,7 @@ def render_multi_clip_timeline(
     if not clips:
         raise ValueError("Timeline must contain at least one clip")
     profiles = [probe_video(path) for _, path, _ in clips]
-    audio_modes = {bool(profile.get("audio_present")) for profile in profiles}
-    if len(audio_modes) > 1:
-        raise ValueError("All timeline clips must either contain audio or be silent; mixed audio layouts are not yet supported")
-    audio_present = audio_modes.pop()
+    audio_present = any(bool(profile.get("audio_present")) for profile in profiles)
     target_width = int(profiles[0]["width"])
     target_height = int(profiles[0]["height"])
     target_width -= target_width % 2
@@ -345,25 +342,8 @@ def render_multi_clip_timeline(
     command = [find_media_executable("ffmpeg") or "ffmpeg", "-y", "-v", "error"]
     for _, path, _ in clips:
         command.extend(["-i", str(path)])
-    filter_parts: list[str] = []
-    concat_inputs: list[str] = []
-    for index, (clip, _, profile) in enumerate(zip((item[0] for item in clips), (item[1] for item in clips), profiles)):
-        video_label = f"v{index}"
-        filter_parts.append(
-            f"[{index}:v:0]trim=start={clip.start_seconds:.3f}:end={clip.end_seconds:.3f},"
-            f"setpts=PTS-STARTPTS,scale={target_width}:{target_height}:force_original_aspect_ratio=decrease,"
-            f"pad={target_width}:{target_height}:(ow-iw)/2:(oh-ih)/2,fps={target_fps:.3f},format=yuv420p[{video_label}]"
-        )
-        concat_inputs.append(f"[{video_label}]")
-        if audio_present:
-            audio_label = f"a{index}"
-            filter_parts.append(
-                f"[{index}:a:0]atrim=start={clip.start_seconds:.3f}:end={clip.end_seconds:.3f},"
-                f"asetpts=PTS-STARTPTS,aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo[{audio_label}]"
-            )
-            concat_inputs.append(f"[{audio_label}]")
-    filter_parts.append("".join(concat_inputs) + f"concat=n={len(clips)}:v=1:a={1 if audio_present else 0}[vout]" + ("[aout]" if audio_present else ""))
-    command.extend(["-filter_complex", ";".join(filter_parts), "-map", "[vout]"])
+    filter_graph = _build_multi_clip_filter_graph(clips, profiles, target_width, target_height, target_fps, audio_present)
+    command.extend(["-filter_complex", filter_graph, "-map", "[vout]"])
     if audio_present:
         command.extend(["-map", "[aout]", "-c:a", "aac", "-b:a", "192k"])
     else:
