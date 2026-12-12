@@ -120,6 +120,7 @@ def capabilities() -> dict[str, object]:
         "durable_media_import": True,
         "reference_analysis": True,
         "remote_vision_configured": is_configured(),
+        "remote_ai_provider": selected_provider(),
         "remote_vision_requires_consent": True,
         "viralize_render": True,
         "photo_viralize_render": True,
