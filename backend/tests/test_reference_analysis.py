@@ -107,3 +107,36 @@ def test_video_metadata_normalizes_aspect_and_frame_rate(tmp_path, monkeypatch):
     assert blueprint.aspect_ratio == "16:9"
     assert blueprint.source_frame_rate_fps == pytest.approx(29.97, abs=0.01)
     assert blueprint.target_duration_seconds == 12.5
+    assert blueprint.cut_timestamps_seconds == []
+    assert blueprint.cut_density is None
+
+
+def test_video_analysis_extracts_scene_cut_timestamps_when_ffmpeg_available(tmp_path, monkeypatch):
+    import json
+    from types import SimpleNamespace
+    from app.reference_analysis import analyze_video
+
+    video_path = tmp_path / "reference.mp4"
+    video_path.write_bytes(b"placeholder")
+    monkeypatch.setattr(
+        "app.reference_analysis.shutil.which",
+        lambda name: "/usr/bin/ffprobe" if name == "ffprobe" else "/usr/bin/ffmpeg" if name == "ffmpeg" else None,
+    )
+
+    def fake_run(command, **kwargs):
+        if command[0].endswith("ffprobe"):
+            return SimpleNamespace(stdout=json.dumps({
+                "format": {"duration": "10.0"},
+                "streams": [{"width": 1920, "height": 1080, "avg_frame_rate": "30/1"}],
+            }), stderr="", returncode=0)
+        return SimpleNamespace(
+            stdout="",
+            stderr="[Parsed_showinfo] pts_time:1.200\\n[Parsed_showinfo] pts_time:4.400\\n[Parsed_showinfo] pts_time:10.000",
+            returncode=0,
+        )
+
+    monkeypatch.setattr("app.reference_analysis.subprocess.run", fake_run)
+    blueprint = analyze_video(video_path)
+    assert blueprint.cut_timestamps_seconds == [1.2, 4.4]
+    assert blueprint.cut_density == pytest.approx(0.2)
+
