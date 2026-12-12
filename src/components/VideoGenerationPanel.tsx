@@ -298,15 +298,3 @@ export default function VideoGenerationPanel({ project, photoAssets, capabilitie
     </section>
   );
 }
-
-        <button className="viralize-button" onClick={() => { void generate(); }} disabled={!capabilities.configured || busy || !prompt.trim() || !remoteGenerationConsent}>
-          {busy ? <><LoaderCircle size={15} className="generation-spinner"/> Generating shot…</> : <><Sparkles size={15}/> Generate video shot</>}
-        </button>
-        {job && <span className="tag muted-tag">{job.status.toUpperCase()}</span>}
-      </div>
-      {job && <small className="generation-status">{job.message}</small>}
-      {error && <small className="generation-status generation-error">{error}</small>}
-      {generatedAssetUrl && <div className="media-preview"><video controls preload="metadata" src={generatedAssetUrl}/><small><Video size={13}/> Generated shot · saved as a local project asset</small></div>}
-    </section>
-  );
-}
