@@ -90,11 +90,11 @@ export default function VideoGenerationPanel({ project, photoAssets, capabilitie
       {!capabilities.configured && <small className="generation-status">Video generation is unavailable. Configure XAI_API_KEY in the local backend environment.</small>}
       <label className="generation-field">
         <span>Shot prompt</span>
-        <textarea value={prompt} onChange={(event) => setPrompt(event.target.value)} placeholder="Describe the subject, scene, movement, camera angle, lighting and realism you need…" disabled={busy} rows={4}/>
+        <textarea value={prompt} onChange={(event) => { setPrompt(event.target.value); setRemoteGenerationConsent(false); }} placeholder="Describe the subject, scene, movement, camera angle, lighting and realism you need…" disabled={busy} rows={4}/>
       </label>
       <div className="generation-options">
         <label className="generation-field"><span>Animate a photo (optional)</span>
-          <select value={referenceImageId} onChange={(event) => setReferenceImageId(event.target.value)} disabled={busy}>
+          <select value={referenceImageId} onChange={(event) => { setReferenceImageId(event.target.value); setRemoteGenerationConsent(false); }} disabled={busy}>
             <option value="">Text-to-video</option>
             {photoAssets.map((asset) => <option key={asset.id} value={asset.id}>{asset.original_name}</option>)}
           </select>
@@ -116,7 +116,7 @@ export default function VideoGenerationPanel({ project, photoAssets, capabilitie
         </label>
       </div>
       <label className="reference-saved generation-audio"><input type="checkbox" checked={generateAudio} onChange={(event) => setGenerateAudio(event.target.checked)} disabled={busy}/> Generate synchronized audio with the shot (where supported).</label>
-      <small className="generation-status">Estimated video-generation charge: ~${estimatedCost.toFixed(2)} USD for {duration} seconds at {resolution}. Provider pricing can change; audio/input charges may vary.</small>
+      <small className="generation-status">Estimated video-generation charge: ~${estimatedCost.toFixed(2)} USD for {duration} seconds at {resolution}, based on xAI Imagine Video 1.5 Lite rates. Provider pricing can change; audio/input charges may vary.</small>
       <label className="reference-saved generation-audio"><input type="checkbox" checked={remoteGenerationConsent} onChange={(event) => setRemoteGenerationConsent(event.target.checked)} disabled={busy}/> I consent to sending this prompt{referenceImageId ? ' and the selected source photo' : ''} to xAI for remote video generation, and understand that it may incur API charges.</label>
       <div className="manual-actions">
         <button className="viralize-button" onClick={() => { void generate(); }} disabled={!capabilities.configured || busy || !prompt.trim() || !remoteGenerationConsent}>
