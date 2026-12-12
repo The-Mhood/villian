@@ -182,10 +182,12 @@ def test_multi_clip_timeline_route_resolves_project_assets_and_persists_state(tm
         message="mock timeline render succeeded",
     )
 
-    def fake_render(project_id, project_directory, current_edit_state, clips):
+    def fake_render(project_id, project_directory, current_edit_state, clips, progress_callback=None, cancel_event=None):
         captured["project_id"] = project_id
         captured["paths"] = [path for _, path, _ in clips]
         captured["clips"] = [clip.model_dump() for clip, _, _ in clips]
+        if progress_callback:
+            progress_callback(52.0, "rendering")
         return fake_result
 
     monkeypatch.setattr("app.main.render_multi_clip_timeline", fake_render)
@@ -196,7 +198,20 @@ def test_multi_clip_timeline_route_resolves_project_assets_and_persists_state(tm
             {"clip_id": "d" * 32, "asset_id": asset_ids[0], "start_seconds": 0.25, "end_seconds": 2.25},
         ]},
     )
-    assert response.status_code == 200, response.text
+    assert response.status_code == 202, response.text
+    job_id = response.json()["job_id"]
+    assert response.json()["status"] in {"queued", "running", "completed"}
+    import time
+    final_job = None
+    for _ in range(100):
+        status_response = client.get(f"/api/projects/{project['id']}/timeline/jobs/{job_id}")
+        assert status_response.status_code == 200
+        final_job = status_response.json()
+        if final_job["status"] in {"completed", "failed", "cancelled"}:
+            break
+        time.sleep(0.01)
+    assert final_job is not None and final_job["status"] == "completed", final_job
+    assert final_job["result"]["run_id"] == run_id
     assert captured["project_id"] == project["id"]
     assert len(captured["paths"]) == 2
     assert captured["clips"][0]["asset_id"] == asset_ids[1]
@@ -238,20 +253,34 @@ def test_multi_clip_renderer_builds_ordered_concat_and_checks_output(tmp_path, m
     monkeypatch.setattr(manual_service.shutil, "which", lambda name: "ffmpeg")
     command_capture = {}
 
-    def fake_run(command, **kwargs):
-        if command[-1].endswith(".tmp.mp4"):
-            command_capture["render"] = command
-            Path(command[-1]).write_bytes(b"rendered mp4 fixture")
-        else:
-            command_capture["decode"] = command
-        return type("Completed", (), {"returncode": 0, "stdout": "", "stderr": ""})()
+    import io
+    class FakeProcess:
+        def __init__(self, command, **kwargs):
+            self.command = command
+            self.stdout = io.StringIO("out_time=00:00:03.500000\\nprogress=end\\n")
+            self.stderr = io.StringIO("")
+            self.returncode = 0
+            if command[-1].endswith(".tmp.mp4"):
+                command_capture["render"] = command
+                Path(command[-1]).write_bytes(b"rendered mp4 fixture")
+            else:
+                command_capture["decode"] = command
+        def poll(self):
+            return self.returncode
+        def wait(self, timeout=None):
+            return self.returncode
+        def terminate(self):
+            self.returncode = -15
+        def kill(self):
+            self.returncode = -9
 
-    monkeypatch.setattr(manual_service.subprocess, "run", fake_run)
+    monkeypatch.setattr(manual_service.subprocess, "Popen", FakeProcess)
     clips = [
         (TimelineClip(clip_id="a" * 32, asset_id="1" * 32, start_seconds=0.5, end_seconds=2.0), first_path, "assets/originals/first.mp4"),
         (TimelineClip(clip_id="b" * 32, asset_id="2" * 32, start_seconds=1.0, end_seconds=3.0), second_path, "assets/originals/second.mp4"),
     ]
-    result = render_multi_clip_timeline("project-id", project_dir, {"mode": "manual-video"}, clips)
+    progress = []
+    result = render_multi_clip_timeline("project-id", project_dir, {"mode": "manual-video"}, clips, progress_callback=lambda percent, stage: progress.append((percent, stage)))
     filter_graph = command_capture["render"][command_capture["render"].index("-filter_complex") + 1]
     assert "trim=start=0.500:end=2.000" in filter_graph
     assert "trim=start=1.000:end=3.000" in filter_graph
@@ -259,6 +288,8 @@ def test_multi_clip_renderer_builds_ordered_concat_and_checks_output(tmp_path, m
     assert result.quality_checks["output_decodes"] is True
     assert result.quality_checks["source_original_preserved"] is True
     assert result.quality_checks["output_duration_seconds"] == 3.5
+    assert any(stage == "rendering" and percent > 5 for percent, stage in progress)
+    assert any(stage == "verifying" and percent > 86 for percent, stage in progress)
     assert (project_dir / result.edit_state["output_path"]).read_bytes() == b"rendered mp4 fixture"
     assert first_path.read_bytes() == b"immutable first source"
     assert second_path.read_bytes() == b"immutable second source"
