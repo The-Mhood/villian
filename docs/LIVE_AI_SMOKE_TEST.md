@@ -37,3 +37,25 @@ This batch verifies provider selection, xAI model overrides for vision/agent/QC,
 ```bash
 curl -s http://127.0.0.1:8000/api/capabilities
 ```
+
+
+## Milestone: xAI video-generation adapter contract
+
+The xAI Imagine adapter now has a focused mocked test suite covering:
+- capability reporting and missing credentials
+- text-to-video submission payload and continuity/negative prompt composition
+- image-to-video data URL forwarding and input validation
+- request ID response validation
+- provider job status mapping (queued/running/succeeded/failed/expired/moderation)
+- invalid job IDs and missing output URLs
+- active provider selection and fallback behavior
+
+Run this checkpoint locally without live API calls:
+
+```bash
+cd backend
+source .venv/bin/activate
+pytest -q tests/test_xai_video_generation_adapter.py tests/test_video_generation.py
+```
+
+This tests the adapter contract with mocked HTTP responses; it does not claim that a real xAI generation job has been submitted or completed. The live test is a separate explicit checkpoint after adapter regression results are reviewed.
