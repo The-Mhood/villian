@@ -349,6 +349,8 @@ class TimelineClip(BaseModel):
     audio_fade_in_seconds: float = Field(default=0.0, ge=0, le=5)
     audio_fade_out_seconds: float = Field(default=0.0, ge=0, le=5)
     video_fade_out_seconds: float = Field(default=0.0, ge=0, le=3)
+    transition_out: Literal["cut", "crossfade"] = "cut"
+    transition_duration_seconds: float = Field(default=0.0, ge=0, le=2)
 
     @model_validator(mode="after")
     def validate_clip_range(self) -> "TimelineClip":
@@ -356,9 +358,14 @@ class TimelineClip(BaseModel):
         if duration <= 0:
             raise ValueError("Timeline clip end must be after its start")
         if any(value > duration for value in (
-            self.audio_fade_in_seconds, self.audio_fade_out_seconds, self.video_fade_out_seconds
+            self.audio_fade_in_seconds, self.audio_fade_out_seconds, self.video_fade_out_seconds,
+            self.transition_duration_seconds,
         )):
-            raise ValueError("Clip fade durations cannot exceed the selected segment duration")
+            raise ValueError("Clip fade/transition durations cannot exceed the selected segment duration")
+        if self.transition_out == "crossfade" and self.transition_duration_seconds <= 0:
+            raise ValueError("Crossfade transitions require a positive duration")
+        if self.transition_out == "cut" and self.transition_duration_seconds != 0:
+            raise ValueError("Cut transitions must have zero duration")
         return self
 
 

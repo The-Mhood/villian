@@ -348,11 +348,46 @@ def _build_multi_clip_filter_graph(
             audio_filter += f"[{audio_label}]"
             filter_parts.append(audio_filter)
             concat_inputs.append(f"[{audio_label}]")
-    filter_parts.append(
-        "".join(concat_inputs)
-        + f"concat=n={len(clips)}:v=1:a={1 if audio_present else 0}[vout]"
-        + ("[aout]" if audio_present else "")
-    )
+    if not any(clip.transition_out == "crossfade" for clip, _, _ in clips[:-1]):
+        filter_parts.append(
+            "".join(concat_inputs)
+            + f"concat=n={len(clips)}:v=1:a={1 if audio_present else 0}[vout]"
+            + ("[aout]" if audio_present else "")
+        )
+        return ";".join(filter_parts)
+
+    current_video = "v0"
+    current_audio = "a0"
+    accumulated_duration = clips[0][0].end_seconds - clips[0][0].start_seconds
+    for index in range(1, len(clips)):
+        previous_clip = clips[index - 1][0]
+        next_clip = clips[index][0]
+        next_video = f"v{index}"
+        next_audio = f"a{index}"
+        video_output = f"vx{index}"
+        audio_output = f"ax{index}"
+        if previous_clip.transition_out == "crossfade":
+            transition_duration = previous_clip.transition_duration_seconds
+            transition_offset = max(0.0, accumulated_duration - transition_duration)
+            filter_parts.append(
+                f"[{current_video}][{next_video}]xfade=transition=fade:"
+                f"duration={transition_duration:.3f}:offset={transition_offset:.3f}[{video_output}]"
+            )
+            if audio_present:
+                filter_parts.append(
+                    f"[{current_audio}][{next_audio}]acrossfade=d={transition_duration:.3f}:c1=tri:c2=tri[{audio_output}]"
+                )
+            accumulated_duration += next_clip.end_seconds - next_clip.start_seconds - transition_duration
+        else:
+            filter_parts.append(f"[{current_video}][{next_video}]concat=n=2:v=1:a=0[{video_output}]")
+            if audio_present:
+                filter_parts.append(f"[{current_audio}][{next_audio}]concat=n=2:v=0:a=1[{audio_output}]")
+            accumulated_duration += next_clip.end_seconds - next_clip.start_seconds
+        current_video = video_output
+        current_audio = audio_output
+    filter_parts.append(f"[{current_video}]null[vout]")
+    if audio_present:
+        filter_parts.append(f"[{current_audio}]anull[aout]")
     return ";".join(filter_parts)
 
 
@@ -375,11 +410,21 @@ def render_multi_clip_timeline(
     target_height -= target_height % 2
     target_fps = float(profiles[0].get("fps") or 30.0)
     expected_duration = 0.0
-    for clip, _, profile in zip((item[0] for item in clips), (item[1] for item in clips), profiles):
+    for index, ((clip, _, _), profile) in enumerate(zip(clips, profiles)):
         duration = profile.get("duration_seconds")
         if duration is None or clip.end_seconds > float(duration) + 0.05:
             raise ValueError("Timeline clip end exceeds its source duration")
-        expected_duration += clip.end_seconds - clip.start_seconds
+        segment_duration = clip.end_seconds - clip.start_seconds
+        if index < len(clips) - 1 and clip.transition_out == "crossfade":
+            next_duration = clips[index + 1][0].end_seconds - clips[index + 1][0].start_seconds
+            if clip.transition_duration_seconds > next_duration:
+                raise ValueError("Crossfade duration cannot exceed the next clip's segment duration")
+        expected_duration += segment_duration
+    expected_duration -= sum(
+        clip.transition_duration_seconds
+        for clip, _, _ in clips[:-1]
+        if clip.transition_out == "crossfade"
+    )
 
     run_id, snapshot_id = uuid4().hex, uuid4().hex
     snapshot = {
