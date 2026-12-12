@@ -71,7 +71,7 @@ Video generation is now wired through a provider-neutral adapter contract with a
 
 The workspace now supports inserting source segments, splitting a selected segment at its playhead, moving segments up/down, removing segments, saving the ordered sequence into the local project manifest, and rendering a concatenated MP4 with FFmpeg. The render path validates source-local ranges, normalizes clips to the first clip's output canvas and frame rate, verifies full output decode/duration, checks source-original integrity, and snapshots the previous edit state. Backend tests cover request validation, asset resolution/order, filter graph generation, persistence, and integrity checks.
 
-Current renderer boundary: all clips must share audio-presence layout (all audio-bearing or all silent). Mixed audio layouts, drag-and-drop, transitions, per-clip effects/volume, and a real local FFmpeg smoke test on the target Mac remain follow-up tasks.
+Current renderer normalizes audio-bearing clips to stereo 48 kHz and synthesizes matching silence for silent clips when the sequence contains audio, so mixed audio layouts are supported. All-silent sequences remain audio-free. Drag-and-drop, transitions, per-clip effects/volume, and a real local FFmpeg smoke test on the target Mac remain follow-up tasks.
 
 
 ## Render job progress and cancellation
