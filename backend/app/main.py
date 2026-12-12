@@ -122,6 +122,7 @@ def capabilities() -> dict[str, object]:
         "remote_vision_configured": is_configured(),
         "remote_ai_provider": selected_provider(),
         "image_edit_provider": os.getenv("VILLIAN_IMAGE_EDIT_PROVIDER", os.getenv("VILLIAN_AI_PROVIDER", "openai")).strip().lower(),
+        "xai_image_generation_configured": bool(os.getenv("XAI_API_KEY", "").strip()),
         "remote_vision_requires_consent": True,
         "viralize_render": True,
         "photo_viralize_render": True,
