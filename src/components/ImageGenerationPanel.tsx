@@ -8,9 +8,10 @@ type Props = {
   project: LocalProject;
   configured: boolean;
   onProjectUpdated: (project: LocalProject) => void;
+  onGeneratedAsset: (assetId: string) => void;
 };
 
-export default function ImageGenerationPanel({ project, configured, onProjectUpdated }: Props) {
+export default function ImageGenerationPanel({ project, configured, onProjectUpdated, onGeneratedAsset }: Props) {
   const [prompt, setPrompt] = useState('');
   const [aspectRatio, setAspectRatio] = useState<'9:16' | '16:9' | '1:1' | '4:3' | '3:4' | '3:2' | '2:3'>('1:1');
   const [resolution, setResolution] = useState<'1k' | '2k'>('2k');
@@ -40,6 +41,7 @@ export default function ImageGenerationPanel({ project, configured, onProjectUpd
       setResult(generated);
       const refreshed = await localProjects.get(project.id);
       onProjectUpdated(refreshed);
+      onGeneratedAsset(generated.output_asset_id);
       setImageUrl(localProjects.assetUrl(project.id, generated.output_asset_id));
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Image generation failed.');
