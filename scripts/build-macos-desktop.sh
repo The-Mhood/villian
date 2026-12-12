@@ -53,6 +53,12 @@ pyinstaller \
 
 chmod +x "$ROOT/src-tauri/binaries/villian-api-$TARGET"
 npm run tauri icon src-tauri/icons/icon.svg
+
+if [[ "${VILLIAN_DESKTOP_PREPARE_ONLY:-0}" == "1" ]]; then
+  echo "Villian sidecar and icons prepared for desktop development."
+  exit 0
+fi
+
 npm run tauri build -- --bundles app,dmg
 
 APP_PATH="$ROOT/src-tauri/target/release/bundle/macos/Villian.app"
