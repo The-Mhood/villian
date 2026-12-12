@@ -295,27 +295,27 @@ def test_multi_clip_renderer_builds_ordered_concat_and_checks_output(tmp_path, m
     assert second_path.read_bytes() == b"immutable second source"
 
 
-def test_multi_clip_renderer_rejects_mixed_audio_layouts(tmp_path, monkeypatch):
-    from app.manual_edit_service import render_multi_clip_timeline
+def test_multi_clip_filter_graph_synthesizes_silence_for_mixed_audio_layouts(tmp_path):
+    from app.manual_edit_service import _build_multi_clip_filter_graph
     from app.schemas import TimelineClip
 
-    project_dir = tmp_path / "project"
-    project_dir.mkdir()
-    first = project_dir / "with-audio.mp4"
-    second = project_dir / "silent.mp4"
-    first.write_bytes(b"audio source")
-    second.write_bytes(b"silent source")
-    with_audio = dict(VIDEO_PROFILE, duration_seconds=4.0, audio_present=True)
-    silent = dict(VIDEO_PROFILE, duration_seconds=4.0, audio_present=False)
-    monkeypatch.setattr("app.manual_edit_service.probe_video", lambda path: with_audio if path == first else silent)
+    first = tmp_path / "with-audio.mp4"
+    second = tmp_path / "silent.mp4"
     clips = [
-        (TimelineClip(clip_id="a" * 32, asset_id="1" * 32, start_seconds=0, end_seconds=2), first, "first.mp4"),
-        (TimelineClip(clip_id="b" * 32, asset_id="2" * 32, start_seconds=0, end_seconds=2), second, "second.mp4"),
+        (TimelineClip(clip_id="a" * 32, asset_id="1" * 32, start_seconds=0.5, end_seconds=2.0), first, "first.mp4"),
+        (TimelineClip(clip_id="b" * 32, asset_id="2" * 32, start_seconds=1.0, end_seconds=3.5), second, "second.mp4"),
     ]
-    import pytest
-    with pytest.raises(ValueError, match="mixed audio layouts"):
-        render_multi_clip_timeline("project-id", project_dir, {}, clips)
-    assert not (project_dir / "snapshots").exists()
+    profiles = [
+        dict(VIDEO_PROFILE, duration_seconds=4.0, audio_present=True),
+        dict(VIDEO_PROFILE, duration_seconds=4.0, audio_present=False),
+    ]
+
+    filter_graph = _build_multi_clip_filter_graph(clips, profiles, 1280, 720, 24.0, audio_present=True)
+
+    assert "[0:a:0]atrim=start=0.500:end=2.000" in filter_graph
+    assert "anullsrc=r=48000:cl=stereo:d=2.500" in filter_graph
+    assert "[a1]" in filter_graph
+    assert "concat=n=2:v=1:a=1[vout][aout]" in filter_graph
 
 
 def test_multi_clip_renderer_rejects_segment_end_beyond_source_duration(tmp_path, monkeypatch):
