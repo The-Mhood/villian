@@ -263,7 +263,7 @@ export default function VideoGenerationPanel({ project, photoAssets, capabilitie
         </label>
         <label className="generation-field"><span>Aspect ratio</span>
           <select value={aspectRatio} onChange={(event) => { setAspectRatio(event.target.value as typeof aspectRatio); setRemoteGenerationConsent(false); }} disabled={busy || Boolean(referenceImageId)}>
-            {(['9:16', '16:9', '1:1', '4:3', '3:4', '21:9'] as const).map((ratio) => <option key={ratio} value={ratio}>{ratio}</option>)}
+            {(['9:16', '16:9', '1:1', '4:3', '3:4', '3:2', '2:3'] as const).map((ratio) => <option key={ratio} value={ratio}>{ratio}</option>)}
           </select>
         </label>
         <label className="generation-field"><span>Resolution</span>
