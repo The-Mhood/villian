@@ -102,6 +102,7 @@ export type VideoViralizeResult = {
 export type AssetProfile = { asset_id: string; media_kind: 'photo' | 'video'; profile: Record<string, unknown> };
 export type ManualEditResult = { status: 'ready' | 'failed'; run_id: string; snapshot_id: string; output_url: string; edit_state: Record<string, unknown>; quality_checks: Record<string, boolean | number | string>; message: string };
 export type ManualEditOperation = Record<string, string | number>;
+export type TimelineClip = { clip_id: string; asset_id: string; start_seconds: number; end_seconds: number };
 
 export type AgentChatResult = {
   status: 'ready' | 'failed';
@@ -168,6 +169,7 @@ export const localProjects = {
   assetProfile: (projectId: string, assetId: string) => request<AssetProfile>(`/api/projects/${encodeURIComponent(projectId)}/assets/${encodeURIComponent(assetId)}/profile`),
   applyManualPhoto: (projectId: string, sourceAssetId: string, operations: ManualEditOperation[]) => request<ManualEditResult>(`/api/projects/${encodeURIComponent(projectId)}/manual/photo`, { method: 'POST', body: JSON.stringify({ source_asset_id: sourceAssetId, operations }) }),
   applyManualVideo: (projectId: string, sourceAssetId: string, operations: ManualEditOperation[]) => request<ManualEditResult>(`/api/projects/${encodeURIComponent(projectId)}/manual/video`, { method: 'POST', body: JSON.stringify({ source_asset_id: sourceAssetId, operations }) }),
+  renderTimeline: (projectId: string, clips: TimelineClip[]) => request<ManualEditResult>(`/api/projects/${encodeURIComponent(projectId)}/timeline/render`, { method: 'POST', body: JSON.stringify({ clips }) }),
   agentChatPhoto: (projectId: string, sourceAssetId: string, message: string, remoteAiConsent: boolean) => request<AgentChatResult>(`/api/projects/${encodeURIComponent(projectId)}/agent-chat/photo`, { method: 'POST', body: JSON.stringify({ source_asset_id: sourceAssetId, message, remote_ai_consent: remoteAiConsent }) }),
   agentChatVideo: (projectId: string, sourceAssetId: string, message: string, remoteAiConsent: boolean) => request<AgentChatResult>(`/api/projects/${encodeURIComponent(projectId)}/agent-chat/video`, { method: 'POST', body: JSON.stringify({ source_asset_id: sourceAssetId, message, remote_ai_consent: remoteAiConsent }) }),
   assetUrl: (projectId: string, assetId: string) => `${API_BASE}/api/projects/${encodeURIComponent(projectId)}/assets/${encodeURIComponent(assetId)}`,
