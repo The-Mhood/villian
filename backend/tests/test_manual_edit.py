@@ -167,7 +167,7 @@ def test_multi_clip_timeline_route_resolves_project_assets_and_persists_state(tm
             data={"media_kind": "video", "category": "media"},
             files={"file": (filename, b"video fixture bytes", "video/mp4")},
         )
-        assert upload.status_code == 200
+        assert upload.status_code == 201
         asset_ids.append(upload.json()["assets"][-1]["id"])
 
     run_id = "b" * 32
