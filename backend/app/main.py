@@ -20,7 +20,7 @@ from dotenv import load_dotenv
 from app.ai_reference import analyze_photo_with_vision, analyze_video_with_vision, compare_video_blueprints_with_vision, is_configured
 from app.ai_provider import selected_provider
 from app.reference_analysis import analyze_reference
-from app.schemas import AnalyzeReferenceRequest, BlueprintResponse, MediaKind, PhotoBlueprint, ViralizePhotoRequest, ViralizePhotoResponse, VideoBlueprint, ViralizeVideoRequest, ViralizeVideoResponse, SourceReferenceCompatibility, ManualPhotoEditRequest, ManualVideoEditRequest, TimelineRenderRequest, TimelineClip, TimelineRenderJobResponse, ManualEditResponse, AssetProfileResponse, AgentChatRequest, AgentChatPhotoResponse, AgentChatVideoResponse
+from app.schemas import AnalyzeReferenceRequest, BlueprintResponse, MediaKind, PhotoBlueprint, ViralizePhotoRequest, ViralizePhotoResponse, VideoBlueprint, ViralizeVideoRequest, ViralizeVideoResponse, SourceReferenceCompatibility, ManualPhotoEditRequest, ManualVideoEditRequest, TimelineRenderRequest, TimelineClip, TimelineRenderJobResponse, ManualEditResponse, AssetProfileResponse, AgentChatRequest, AgentChatPhotoResponse, AgentChatVideoResponse, GenerateImageRequest
 from app.viralize_service import run_photo_viralize
 from app.video_viralize_service import run_video_viralize
 from app.video_generation import get_video_generation_provider, VideoGenerationRequest, VideoGenerationJob, GenerationJobStatus
@@ -181,6 +181,8 @@ def projects_submit_video_generation(project_id: str, payload: VideoGenerationRe
     except FileNotFoundError as exc:
         raise HTTPException(status_code=404, detail="Project not found") from exc
 
+    if not payload.remote_ai_consent:
+        raise HTTPException(status_code=400, detail="Explicit remote video generation consent is required")
     provider = get_video_generation_provider()
     if not provider.capabilities.configured:
         raise HTTPException(status_code=503, detail="Video generation requires a locally configured XAI_API_KEY")
@@ -323,6 +325,87 @@ def projects_poll_video_generation(project_id: str, job_id: str) -> dict[str, ob
             "message": record.get("message", ""),
             "is_placeholder": False,
         }
+
+
+
+@app.post("/api/projects/{project_id}/image-generation")
+def projects_generate_image(project_id: str, payload: GenerateImageRequest) -> dict[str, object]:
+    try:
+        project = get_project(project_id)
+        directory = project_directory(project_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail="Invalid project id") from exc
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail="Project not found") from exc
+    if not payload.remote_ai_consent:
+        raise HTTPException(status_code=400, detail="Explicit remote image generation consent is required")
+    api_key = os.getenv("XAI_API_KEY", "").strip()
+    if not api_key:
+        raise HTTPException(status_code=503, detail="Image generation requires a locally configured XAI_API_KEY")
+
+    model = os.getenv("VILLIAN_XAI_IMAGE_GENERATION_MODEL", "grok-imagine-image-2.0")
+    try:
+        response = httpx.post(
+            os.getenv("VILLIAN_XAI_BASE_URL", "https://api.x.ai/v1").rstrip("/") + "/images/generations",
+            headers={"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"},
+            json={
+                "model": model,
+                "prompt": payload.prompt,
+                "aspect_ratio": payload.aspect_ratio,
+                "resolution": payload.resolution,
+                "quality": payload.quality,
+                "response_format": "b64_json",
+                "n": 1,
+            },
+            timeout=120,
+        )
+        response.raise_for_status()
+        results = response.json().get("data") or []
+    except (httpx.HTTPError, RuntimeError, ValueError) as exc:
+        raise HTTPException(status_code=502, detail=f"xAI image generation request failed: {exc}") from exc
+    encoded = results[0].get("b64_json") if results and isinstance(results[0], dict) else None
+    if not isinstance(encoded, str) or not encoded:
+        raise HTTPException(status_code=502, detail="xAI image generation returned no base64 image data")
+    try:
+        image_bytes = base64.b64decode(encoded, validate=True)
+        if len(image_bytes) > 50 * 1024 * 1024:
+            raise ValueError("Generated image exceeds the 50 MB local limit")
+        with Image.open(BytesIO(image_bytes)) as generated:
+            generated.load()
+            mime = str(results[0].get("mime_type", "image/jpeg")).lower()
+            output_format = {"image/jpeg": ("jpg", "JPEG"), "image/png": ("png", "PNG"), "image/webp": ("webp", "WEBP")}.get(mime)
+            if output_format is None:
+                raise ValueError("Provider returned an unsupported image format")
+            extension, image_format = output_format
+            if image_format == "JPEG":
+                generated = generated.convert("RGB")
+            asset_id = uuid4().hex
+            destination = directory / "assets" / "originals" / f"{asset_id}.{extension}"
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            generated.save(destination, format=image_format)
+    except (OSError, ValueError) as exc:
+        raise HTTPException(status_code=502, detail="Unable to validate or save the generated image locally") from exc
+
+    asset = {
+        "id": asset_id,
+        "original_name": f"Villian generated image {asset_id[:8]}.{extension}",
+        "media_kind": "photo",
+        "category": "media",
+        "storage_path": destination.relative_to(directory).as_posix(),
+        "size_bytes": destination.stat().st_size,
+    }
+    try:
+        update_project(project_id, ProjectUpdate(assets=[*project.assets, asset]))
+    except (OSError, ValueError) as exc:
+        destination.unlink(missing_ok=True)
+        raise HTTPException(status_code=500, detail="Generated image could not be added to the local project") from exc
+    return {
+        "status": "ready",
+        "provider_id": "xai-imagine-image",
+        "model": model,
+        "output_asset_id": asset_id,
+        "message": "Generated image saved as a local project asset.",
+    }
 
 
 @app.get("/api/projects", response_model=list[LocalProject])
