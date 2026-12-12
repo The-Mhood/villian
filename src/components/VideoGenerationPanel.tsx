@@ -161,7 +161,7 @@ export default function VideoGenerationPanel({ project, photoAssets, capabilitie
         }
       }} disabled={!referenceBlueprint || busy}>{nextPlannedShot ? `Draft prompt for planned gap · shot ${nextPlannedShot.reference_shot_index}` : 'Draft prompt from analyzed blueprint'}</button>
       <div className="generation-options">
-        {referenceImageId && <small className="generation-status">For image-to-video, xAI keeps the starting image's aspect ratio; the ratio selector is disabled for this mode.</small>}
+        {referenceImageId && <small className="generation-status">For image-to-video, xAI keeps the starting image aspect ratio; the ratio selector is disabled for this mode.</small>}
         <label className="generation-field"><span>Animate a photo (optional)</span>
           <select value={referenceImageId} onChange={(event) => { setReferenceImageId(event.target.value); setRemoteGenerationConsent(false); }} disabled={busy}>
             <option value="">Text-to-video</option>
