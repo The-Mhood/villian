@@ -80,7 +80,7 @@ export default function MultiClipTimeline({ project, videoAssets, setProject }: 
       }
       const clip: TimelineClip = { clip_id: newId(), asset_id: activeAssetId, start_seconds: 0, end_seconds: duration };
       const next = [...clips, clip];
-      await persist(next);
+      if (!await persist(next)) return;
       setSelectedClipId(clip.clip_id);
       setClipPlayhead(Math.min(duration, 0.5));
     } catch (cause) {
@@ -99,7 +99,7 @@ export default function MultiClipTimeline({ project, videoAssets, setProject }: 
     const first = { ...selectedClip, end_seconds: Number(clipPlayhead.toFixed(3)) };
     const second: TimelineClip = { ...selectedClip, clip_id: newId(), start_seconds: Number(clipPlayhead.toFixed(3)) };
     const next = [...clips.slice(0, index), first, second, ...clips.slice(index + 1)];
-    await persist(next);
+    if (!await persist(next)) return;
     setSelectedClipId(second.clip_id);
     setClipPlayhead(second.start_seconds + (second.end_seconds - second.start_seconds) / 2);
   };
@@ -117,7 +117,7 @@ export default function MultiClipTimeline({ project, videoAssets, setProject }: 
   const removeClip = async () => {
     if (!selectedClip) return;
     const next = clips.filter((clip) => clip.clip_id !== selectedClip.clip_id);
-    await persist(next);
+    if (!await persist(next)) return;
     setSelectedClipId(next[0]?.clip_id ?? null);
     setClipPlayhead(next[0]?.start_seconds ?? 0);
   };
