@@ -137,3 +137,45 @@ def test_generation_submit_rejects_when_provider_is_not_configured(tmp_path, mon
     )
     assert response.status_code == 503
     assert "XAI_API_KEY" in response.json()["detail"]
+
+def test_image_to_video_resolves_local_photo_into_provider_input(tmp_path, monkeypatch):
+    from io import BytesIO
+    from PIL import Image
+
+    monkeypatch.setenv("VILLIAN_HOME", str(tmp_path / "projects"))
+    captured = {}
+
+    class ImageInputProvider(FakeVideoProvider):
+        def submit(self, request):
+            captured["image_data_url"] = request.image_data_url
+            return VideoGenerationJob(
+                provider_id="xai-imagine",
+                status=GenerationJobStatus.QUEUED,
+                job_id="image-job-001",
+                message="queued",
+                is_placeholder=False,
+            )
+
+    monkeypatch.setattr("app.main.get_video_generation_provider", lambda: ImageInputProvider())
+    client = TestClient(app)
+    project = client.post("/api/projects", json={"title": "Image to video"}).json()
+    image_buffer = BytesIO()
+    Image.new("RGB", (320, 240), (80, 110, 140)).save(image_buffer, format="PNG")
+    upload = client.post(
+        f"/api/projects/{project['id']}/assets",
+        data={"media_kind": "photo", "category": "media"},
+        files={"file": ("starting-frame.png", image_buffer.getvalue(), "image/png")},
+    )
+    assert upload.status_code == 201
+    image_asset_id = upload.json()["assets"][0]["id"]
+
+    submitted = client.post(
+        f"/api/projects/{project['id']}/video-generation/jobs",
+        json={
+            "prompt": "Animate the still with subtle movement.",
+            "duration_seconds": 5,
+            "reference_image_ids": [image_asset_id],
+        },
+    )
+    assert submitted.status_code == 200, submitted.text
+    assert captured["image_data_url"].startswith("data:image/jpeg;base64,")
