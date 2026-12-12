@@ -33,3 +33,38 @@ def test_selected_provider_returns_structured_photo_blueprint(tmp_path):
     assert blueprint.composition.strip()
     assert blueprint.confidence in {"low", "medium", "high"}
     assert isinstance(blueprint.limitations, list)
+
+
+def test_selected_provider_returns_structured_video_blueprint_and_edit_plan(tmp_path):
+    """Live multimodal check on a generated synthetic clip; opt-in to API spend."""
+    import subprocess
+
+    from app.ai_provider import is_configured, selected_provider
+    from app.ai_reference import analyze_video_with_vision
+    from app.schemas import VideoBlueprint, VideoEditPlan
+    from app.video_agent import plan_video_edit
+
+    assert is_configured(), f"Configure the selected {selected_provider()} provider key locally."
+    clip = tmp_path / "synthetic-reference.mp4"
+    # A generated test clip avoids sending any user-owned footage to the provider.
+    subprocess.run(
+        [
+            "ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
+            "-f", "lavfi", "-i", "color=c=navy:s=320x480:r=12:d=2",
+            "-vf", "drawbox=x=100:y=120:w=120:h=180:color=lime:t=fill",
+            "-pix_fmt", "yuv420p", "-c:v", "libx264", str(clip),
+        ],
+        check=True,
+        timeout=30,
+    )
+
+    blueprint = analyze_video_with_vision(clip)
+    assert isinstance(blueprint, VideoBlueprint)
+    assert blueprint.creative_objective.strip()
+    assert isinstance(blueprint.limitations, list)
+
+    plan = plan_video_edit(clip, blueprint, remote_ai_consent=True)
+    assert isinstance(plan, VideoEditPlan)
+    assert plan.summary.strip()
+    assert isinstance(plan.operations, list)
+    assert isinstance(plan.shot_coverage, list)
