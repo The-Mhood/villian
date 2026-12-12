@@ -6,7 +6,9 @@ import shutil
 import subprocess
 import tempfile
 import time
-from threading import Event
+from collections import deque
+from queue import Empty, Queue
+from threading import Event, Thread
 from typing import Callable
 from datetime import datetime, timezone
 from pathlib import Path
@@ -216,6 +218,29 @@ def _run_ffmpeg_with_progress(
         bufsize=1,
     )
     started_at = time.monotonic()
+    progress_lines: Queue[str | None] = Queue()
+    stderr_tail: deque[str] = deque(maxlen=100)
+
+    def drain_progress() -> None:
+        if process.stdout is None:
+            progress_lines.put(None)
+            return
+        try:
+            for line in iter(process.stdout.readline, ""):
+                progress_lines.put(line)
+        finally:
+            progress_lines.put(None)
+
+    def drain_stderr() -> None:
+        if process.stderr is None:
+            return
+        for line in iter(process.stderr.readline, ""):
+            stderr_tail.append(line)
+
+    progress_reader = Thread(target=drain_progress, daemon=True, name="villian-ffmpeg-progress")
+    stderr_reader = Thread(target=drain_stderr, daemon=True, name="villian-ffmpeg-stderr")
+    progress_reader.start()
+    stderr_reader.start()
 
     def stop_process() -> None:
         if process.poll() is None:
@@ -226,6 +251,7 @@ def _run_ffmpeg_with_progress(
                 process.kill()
                 process.wait()
 
+    stdout_done = False
     try:
         while True:
             if cancel_event is not None and cancel_event.is_set():
@@ -234,21 +260,30 @@ def _run_ffmpeg_with_progress(
             if time.monotonic() - started_at > timeout_seconds:
                 stop_process()
                 raise subprocess.TimeoutExpired(command, timeout_seconds)
-            line = process.stdout.readline() if process.stdout is not None else ""
-            if line:
-                key, separator, value = line.strip().partition("=")
-                if separator and key == "out_time" and progress_callback is not None:
-                    try:
-                        hours, minutes, seconds = value.split(":")
-                        elapsed = int(hours) * 3600 + int(minutes) * 60 + float(seconds)
-                        ratio = min(1.0, max(0.0, elapsed / max(expected_duration, 0.001)))
-                        progress_callback(min(99.0, progress_start + ratio * progress_span), stage)
-                    except (ValueError, TypeError):
-                        pass
-            elif process.poll() is not None:
-                break
+            try:
+                line = progress_lines.get(timeout=0.2)
+            except Empty:
+                if stdout_done and process.poll() is not None:
+                    break
+                continue
+            if line is None:
+                stdout_done = True
+                if process.poll() is not None:
+                    break
+                continue
+            key, separator, value = line.strip().partition("=")
+            if separator and key == "out_time" and progress_callback is not None:
+                try:
+                    hours, minutes, seconds = value.split(":")
+                    elapsed = int(hours) * 3600 + int(minutes) * 60 + float(seconds)
+                    ratio = min(1.0, max(0.0, elapsed / max(expected_duration, 0.001)))
+                    progress_callback(min(99.0, progress_start + ratio * progress_span), stage)
+                except (ValueError, TypeError):
+                    pass
         return_code = process.wait()
-        stderr_text = process.stderr.read() if process.stderr is not None else ""
+        progress_reader.join(timeout=1)
+        stderr_reader.join(timeout=1)
+        stderr_text = "".join(stderr_tail)
         if return_code != 0:
             raise subprocess.CalledProcessError(return_code, command, stderr=stderr_text)
         if cancel_event is not None and cancel_event.is_set():
@@ -257,6 +292,8 @@ def _run_ffmpeg_with_progress(
         stop_process()
         raise
     finally:
+        progress_reader.join(timeout=1)
+        stderr_reader.join(timeout=1)
         if process.stdout is not None:
             process.stdout.close()
         if process.stderr is not None:
