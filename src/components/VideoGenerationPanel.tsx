@@ -83,6 +83,7 @@ export default function VideoGenerationPanel({ project, photoAssets, capabilitie
   const generate = async () => {
     if (!capabilities.configured || !prompt.trim() || busy) return;
     setBusy(true);
+    setRemoteGenerationConsent(false);
     setError('');
     setJob(null);
     setGeneratedAssetUrl('');
@@ -167,22 +168,22 @@ export default function VideoGenerationPanel({ project, photoAssets, capabilitie
           </select>
         </label>
         <label className="generation-field"><span>Duration</span>
-          <select value={duration} onChange={(event) => setDuration(Number(event.target.value))} disabled={busy}>
+          <select value={duration} onChange={(event) => { setDuration(Number(event.target.value)); setRemoteGenerationConsent(false); }} disabled={busy}>
             {[3, 5, 6, 8, 10, 12, 15].map((seconds) => <option key={seconds} value={seconds}>{seconds} seconds</option>)}
           </select>
         </label>
         <label className="generation-field"><span>Aspect ratio</span>
-          <select value={aspectRatio} onChange={(event) => setAspectRatio(event.target.value as typeof aspectRatio)} disabled={busy}>
+          <select value={aspectRatio} onChange={(event) => { setAspectRatio(event.target.value as typeof aspectRatio); setRemoteGenerationConsent(false); }} disabled={busy}>
             {(['9:16', '16:9', '1:1', '4:3', '3:4', '3:2', '2:3'] as const).map((ratio) => <option key={ratio} value={ratio}>{ratio}</option>)}
           </select>
         </label>
         <label className="generation-field"><span>Resolution</span>
-          <select value={resolution} onChange={(event) => setResolution(event.target.value as typeof resolution)} disabled={busy}>
+          <select value={resolution} onChange={(event) => { setResolution(event.target.value as typeof resolution); setRemoteGenerationConsent(false); }} disabled={busy}>
             <option value="480p">480p · economical</option><option value="720p">720p</option><option value="1080p">1080p</option>
           </select>
         </label>
       </div>
-      <label className="reference-saved generation-audio"><input type="checkbox" checked={generateAudio} onChange={(event) => setGenerateAudio(event.target.checked)} disabled={busy}/> Generate synchronized audio with the shot (where supported).</label>
+      <label className="reference-saved generation-audio"><input type="checkbox" checked={generateAudio} onChange={(event) => { setGenerateAudio(event.target.checked); setRemoteGenerationConsent(false); }} disabled={busy}/> Generate synchronized audio with the shot (where supported).</label>
       <small className="generation-status">Estimated video-generation charge: ~${estimatedCost.toFixed(2)} USD for {duration} seconds at {resolution}, based on xAI Imagine Video 1.5 Lite rates. Provider pricing can change; audio/input charges may vary.</small>
       <label className="reference-saved generation-audio"><input type="checkbox" checked={remoteGenerationConsent} onChange={(event) => setRemoteGenerationConsent(event.target.checked)} disabled={busy}/> I consent to sending this prompt{referenceImageId ? ' and the selected source photo' : ''} to xAI for remote video generation, and understand that it may incur API charges.</label>
       <div className="manual-actions">
