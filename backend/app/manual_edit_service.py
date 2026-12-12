@@ -14,7 +14,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from uuid import uuid4
 
-from app.media_utils import file_sha256
+from app.media_utils import file_sha256, find_media_executable
 from app.photo_editing import apply_photo_plan, validate_operation
 from app.schemas import Confidence, ManualEditResponse, PhotoEditPlan, PlannedPhotoOperation, PlannedVideoOperation, TimelineClip, VideoEditPlan
 from app.video_editing import apply_video_plan, probe_video, validate_video_operation
@@ -342,7 +342,7 @@ def render_multi_clip_timeline(
     output_relative = Path("renders") / f"{run_id}.mp4"
     output_path = project_directory / output_relative
     temporary_output = renders / f".{run_id}.tmp.mp4"
-    command = [shutil.which("ffmpeg") or "ffmpeg", "-y", "-v", "error"]
+    command = [find_media_executable("ffmpeg") or "ffmpeg", "-y", "-v", "error"]
     for _, path, _ in clips:
         command.extend(["-i", str(path)])
     filter_parts: list[str] = []
@@ -389,7 +389,7 @@ def render_multi_clip_timeline(
         if progress_callback is not None:
             progress_callback(86.0, "verifying")
         rendered_profile = probe_video(temporary_output)
-        ffmpeg = shutil.which("ffmpeg") or "ffmpeg"
+        ffmpeg = find_media_executable("ffmpeg") or "ffmpeg"
         decode_command = [ffmpeg, "-v", "error", "-i", str(temporary_output), "-stats_period", "0.25", "-progress", "pipe:1", "-nostats", "-f", "null", "-"]
         _run_ffmpeg_with_progress(
             decode_command,
