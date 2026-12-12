@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ArrowDown, ArrowUp, Film, Plus, Split, Trash2 } from 'lucide-react';
 import { localProjects, type LocalProject, type LocalAsset, type TimelineClip, type ManualEditResult } from '@/lib/local-api';
 
@@ -30,6 +30,7 @@ export default function MultiClipTimeline({ project, videoAssets, setProject }: 
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [result, setResult] = useState<ManualEditResult | null>(null);
+  const clipPreviewRef = useRef<HTMLVideoElement | null>(null);
 
   const activeAssetId = videoAssets.some((asset) => asset.id === selectedAssetId)
     ? selectedAssetId
@@ -38,6 +39,13 @@ export default function MultiClipTimeline({ project, videoAssets, setProject }: 
   const selectedClip = clips.find((clip) => clip.clip_id === selectedClipId) ?? clips[0] ?? null;
   const totalDuration = clips.reduce((sum, clip) => sum + clip.end_seconds - clip.start_seconds, 0);
   const clipAssetName = (assetId: string) => videoAssets.find((asset) => asset.id === assetId)?.original_name ?? 'Missing source asset';
+
+  useEffect(() => {
+    const preview = clipPreviewRef.current;
+    if (!preview || !selectedClip) return;
+    const boundedTime = Math.min(selectedClip.end_seconds, Math.max(selectedClip.start_seconds, clipPlayhead));
+    if (Math.abs(preview.currentTime - boundedTime) > 0.05) preview.currentTime = boundedTime;
+  }, [clipPlayhead, selectedClip?.clip_id, selectedClip?.start_seconds, selectedClip?.end_seconds]);
 
   const persist = async (next: TimelineClip[]) => {
     setClips(next);
@@ -164,6 +172,10 @@ export default function MultiClipTimeline({ project, videoAssets, setProject }: 
           <span className="multi-clip-name"><Film size={14}/>{clipAssetName(clip.asset_id)}<small>{clip.start_seconds.toFixed(2)}s – {clip.end_seconds.toFixed(2)}s · {(clip.end_seconds - clip.start_seconds).toFixed(2)}s</small></span>
         </button>)}
       </div>
+      {selectedClip && <div className="media-preview multi-clip-preview">
+        <video ref={clipPreviewRef} controls preload="metadata" src={localProjects.assetUrl(project.id, selectedClip.asset_id)} onLoadedMetadata={(event) => { event.currentTarget.currentTime = Math.min(selectedClip.end_seconds, Math.max(selectedClip.start_seconds, clipPlayhead)); }} onTimeUpdate={(event) => { const time = event.currentTarget.currentTime; if (time >= selectedClip.end_seconds) { event.currentTarget.pause(); event.currentTarget.currentTime = selectedClip.end_seconds; } setClipPlayhead(Math.min(selectedClip.end_seconds, Math.max(selectedClip.start_seconds, time))); }} />
+        <small>Preview of selected segment · source range {selectedClip.start_seconds.toFixed(2)}–{selectedClip.end_seconds.toFixed(2)}s</small>
+      </div>}
       {selectedClip && <div className="multi-clip-controls">
         <label className="manual-slider"><span>Segment playhead <b>{clipPlayhead.toFixed(2)}s</b></span><input aria-label="Selected clip segment playhead" type="range" min={selectedClip.start_seconds} max={selectedClip.end_seconds} step="0.01" value={Math.min(selectedClip.end_seconds, Math.max(selectedClip.start_seconds, clipPlayhead))} onChange={(event) => setClipPlayhead(Number(event.target.value))} disabled={busy || selectedClip.end_seconds - selectedClip.start_seconds <= 0.1}/></label>
         <div className="manual-actions">
