@@ -402,7 +402,7 @@ def test_multi_clip_ffmpeg_progress_runner_cancels_and_removes_partial_output(tm
 
     class FakeProcess:
         def __init__(self, command, **kwargs):
-            self.stdout = io.StringIO("out_time=00:00:00.500000\\n")
+            self.stdout = io.StringIO("out_time=00:00:00.500000\n")
             self.stderr = io.StringIO("")
             self.returncode = None
             if command[-1].endswith(".tmp.mp4"):
