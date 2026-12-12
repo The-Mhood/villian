@@ -67,6 +67,11 @@ def test_submit_and_poll_generation_job_is_project_scoped_and_persisted(tmp_path
     assert "test-job-001" in history
     assert "A product shot with a slow camera push-in." in history
 
+    listed = client.get(f"/api/projects/{project['id']}/video-generation/jobs")
+    assert listed.status_code == 200
+    assert listed.json()[0]["job_id"] == "test-job-001"
+    assert listed.json()[0]["prompt"] == "A product shot with a slow camera push-in."
+
 
 def test_completed_generation_downloads_into_project_as_local_asset(tmp_path, monkeypatch):
     monkeypatch.setenv("VILLIAN_HOME", str(tmp_path / "projects"))
