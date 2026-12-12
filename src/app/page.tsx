@@ -386,6 +386,18 @@ export default function Home() {
     finally { setBusy(false); }
   };
 
+  const restoreAgentChatSnapshot = async () => {
+    if (!project || !agentChatResult) return;
+    setBusy(true); setError('');
+    try {
+      const restored = await localProjects.restoreSnapshot(project.id, agentChatResult.snapshot_id);
+      setProject(restored);
+      setProjects((rows) => rows.map((row) => row.id === restored.id ? restored : row));
+      setAgentChatResult(null);
+    } catch (cause) { setError(cause instanceof Error ? cause.message : 'Agent edit snapshot restore failed'); }
+    finally { setBusy(false); }
+  };
+
   const renameProject = async () => {
     if (!project) return;
     const name = prompt('Project name', project.title);
@@ -536,6 +548,22 @@ export default function Home() {
             {mode === 'video' && viralizeVideoResult && <div className="asset-list"><strong>{viralizeVideoResult.plan.summary}</strong><small>Planner: {viralizeVideoResult.plan.provider} · Recovery snapshot saved ({viralizeVideoResult.snapshot_id.slice(0,8)}…)</small>{viralizeVideoResult.plan.shot_coverage.length > 0 && <div className="asset-list"><strong>Reference shot coverage</strong><small>Coverage summary · {viralizeVideoResult.plan.shot_coverage.filter((shot)=>shot.coverage === 'source_match_possible').length} source matches possible · {viralizeVideoResult.plan.shot_coverage.filter((shot)=>shot.coverage === 'adaptation_needed').length} adaptation needed · {viralizeVideoResult.plan.shot_coverage.filter((shot)=>shot.coverage === 'generation_needed').length} generation needed · {viralizeVideoResult.plan.shot_coverage.filter((shot)=>shot.coverage === 'uncertain').length} uncertain</small><small>Planner estimates only; coverage labels do not confirm footage availability or indicate that new footage was generated.</small>{viralizeVideoResult.plan.shot_coverage.map((shot)=><div className="asset-row" key={shot.reference_shot_index}><span className="asset-name">Shot {shot.reference_shot_index} · {shot.coverage.replaceAll("_", " ")}<small>Reference {shot.reference_time_seconds.toFixed(2)}s{shot.suggested_source_time_seconds !== null && shot.suggested_source_time_seconds !== undefined ? ` · Suggested source ${shot.suggested_source_time_seconds.toFixed(2)}s` : ""}</small><small>{shot.rationale}</small></span></div>)}</div>}{viralizeVideoResult.plan.operations.map((operation,index)=><div className="asset-row" key={index}><span className="asset-name">{operation.operation}<small>{operation.rationale}</small></span></div>)}<small>{viralizeVideoResult.message}</small>{viralizeVideoResult.quality_review && <div className="asset-list"><strong>AI video quality review: {viralizeVideoResult.quality_review.passed ? 'Passed' : 'Rejected candidate'}</strong><small>{viralizeVideoResult.quality_review.summary}</small><small>Visual consistency: {viralizeVideoResult.quality_review.visual_consistency_score.toFixed(2)} · Plan adherence: {viralizeVideoResult.quality_review.plan_adherence_score.toFixed(2)} · Motion consistency: {viralizeVideoResult.quality_review.motion_consistency === null ? 'Not assessed' : viralizeVideoResult.quality_review.motion_consistency ? 'Yes' : 'No'} · Audio stream retained: {viralizeVideoResult.quality_review.audio_stream_retained === null ? 'Not assessed' : viralizeVideoResult.quality_review.audio_stream_retained ? 'Yes' : 'No'}</small>{viralizeVideoResult.quality_review.artifact_flags.map((flag,index)=><small key={index}>QC flag: {flag}</small>)}</div>}<small>Output: {String(viralizeVideoResult.quality_checks.output_resolution ?? 'rendered video')} · {String(viralizeVideoResult.quality_checks.output_duration_seconds ?? 'duration unavailable')} seconds</small><div className="media-preview"><video controls preload="metadata" src={localProjects.renderUrl(project!.id,viralizeVideoResult.run_id)} /><small>Rendered edit preview</small></div><a className="asset-open" href={localProjects.renderUrl(project!.id,viralizeVideoResult.run_id)} target="_blank" rel="noreferrer">Open rendered video</a><button className="asset-open" onClick={()=>{void restoreVideoViralizeSnapshot();}} disabled={busy}>Restore pre-VIRALIZE edit state</button>{viralizeVideoResult.plan.limitations.map((item,index)=><small key={index}>{item}</small>)}</div>}
           </section>
         </div>
+        <section className="panel agent-panel">
+          <div className="panel-heading"><div><span className="step">06</span><h2>Editing agent</h2></div><span className="tag muted-tag">TARGETED REFINEMENT</span></div>
+          <p className="panel-desc">Describe one specific change to the selected {mode} source. The agent returns a bounded replacement edit plan; it does not generate new video footage. Your source stays unchanged and a recovery snapshot is created.</p>
+          <textarea className="agent-input" value={agentChatMessage} onChange={(e)=>setAgentChatMessage(e.target.value)} placeholder={mode === 'video' ? "Example: Slightly increase contrast and keep the original framing." : "Example: Warm the white balance slightly and preserve the subject."} rows={3} disabled={busy}/>
+          <label className="reference-saved agent-consent"><input type="checkbox" checked={agentChatRemoteConsent} onChange={(e)=>setAgentChatRemoteConsent(e.target.checked)} disabled={busy}/> I explicitly consent to sending the selected source media and candidate frames to OpenAI for this edit request and its quality review.</label>
+          <button className="viralize-button" onClick={()=>{void sendAgentChat();}} disabled={busy || !agentChatMessage.trim() || !(mode === 'photo' ? selectedPhotoSource : selectedVideoSource) || !agentChatRemoteConsent}><WandSparkles size={16}/> {busy ? 'AGENT WORKING…' : 'SEND EDIT REQUEST'} <span>→</span></button>
+          {agentChatResult && <div className="asset-list agent-result">
+            <strong>{agentChatResult.agent_reply}</strong>
+            <small>{agentChatResult.plan.summary} · Planner: {agentChatResult.plan.provider} · Recovery snapshot: {agentChatResult.snapshot_id.slice(0,8)}…</small>
+            {agentChatResult.plan.operations.map((operation,index)=><div className="asset-row" key={index}><span className="asset-name">{String(operation.operation ?? 'Edit operation')}<small>{String(operation.rationale ?? '')}</small></span></div>)}
+            <div className="media-preview">{mode === 'photo' ? <img src={localProjects.renderUrl(project!.id,agentChatResult.run_id)} alt="Editing agent photo result"/> : <video controls preload="metadata" src={localProjects.renderUrl(project!.id,agentChatResult.run_id)}/>}<small>Agent edit result preview</small></div>
+            <a className="asset-open" href={localProjects.renderUrl(project!.id,agentChatResult.run_id)} target="_blank" rel="noreferrer">Open agent result</a>
+            <button className="asset-open" onClick={()=>{void restoreAgentChatSnapshot();}} disabled={busy}>Restore pre-agent edit state</button>
+            {agentChatResult.plan.limitations.map((item,index)=><small key={index}>{item}</small>)}
+          </div>}
+        </section>
         <footer className="workspace-footer"><span><AudioLines size={14}/> {mode==='video'?'Timeline, audio & visual controls':'Image, lens & portrait controls'} will live in the unified editor</span><span>Villian · Local-first creative tools</span></footer>
       </div>
     </section>
