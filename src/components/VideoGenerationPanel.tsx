@@ -26,10 +26,13 @@ export default function VideoGenerationPanel({ project, photoAssets, capabilitie
   const [resolution, setResolution] = useState<'480p' | '720p' | '1080p'>('480p');
   const [generateAudio, setGenerateAudio] = useState(true);
   const [referenceImageId, setReferenceImageId] = useState('');
+  const [remoteGenerationConsent, setRemoteGenerationConsent] = useState(false);
   const [job, setJob] = useState<VideoGenerationJob | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [generatedAssetUrl, setGeneratedAssetUrl] = useState('');
+  const estimatedRate = resolution === '480p' ? 0.02 : resolution === '720p' ? 0.03 : 0.14;
+  const estimatedCost = duration * estimatedRate;
 
   const generate = async () => {
     if (!capabilities.configured || !prompt.trim() || busy) return;
@@ -113,8 +116,10 @@ export default function VideoGenerationPanel({ project, photoAssets, capabilitie
         </label>
       </div>
       <label className="reference-saved generation-audio"><input type="checkbox" checked={generateAudio} onChange={(event) => setGenerateAudio(event.target.checked)} disabled={busy}/> Generate synchronized audio with the shot (where supported).</label>
+      <small className="generation-status">Estimated video-generation charge: ~${estimatedCost.toFixed(2)} USD for {duration} seconds at {resolution}. Provider pricing can change; audio/input charges may vary.</small>
+      <label className="reference-saved generation-audio"><input type="checkbox" checked={remoteGenerationConsent} onChange={(event) => setRemoteGenerationConsent(event.target.checked)} disabled={busy}/> I consent to sending this prompt{referenceImageId ? ' and the selected source photo' : ''} to xAI for remote video generation, and understand that it may incur API charges.</label>
       <div className="manual-actions">
-        <button className="viralize-button" onClick={() => { void generate(); }} disabled={!capabilities.configured || busy || !prompt.trim()}>
+        <button className="viralize-button" onClick={() => { void generate(); }} disabled={!capabilities.configured || busy || !prompt.trim() || !remoteGenerationConsent}>
           {busy ? <><LoaderCircle size={15} className="generation-spinner"/> Generating shot…</> : <><Sparkles size={15}/> Generate video shot</>}
         </button>
         {job && <span className="tag muted-tag">{job.status.toUpperCase()}</span>}
