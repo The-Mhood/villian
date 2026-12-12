@@ -28,6 +28,7 @@ export type VideoGenerationRequest = {
   aspect_ratio: '9:16' | '16:9' | '1:1' | '4:3' | '3:4' | '3:2' | '2:3';
   resolution: '480p' | '720p' | '1080p';
   generate_audio: boolean;
+  remote_ai_consent: boolean;
   reference_image_ids?: string[];
 };
 
