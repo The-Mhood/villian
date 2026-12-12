@@ -13,6 +13,7 @@ jobs:
         with:
           node-version: 24
       - run: npm install
+      - run: bash -n scripts/build-macos-desktop.sh scripts/dev-macos-desktop.sh
       - run: npm run typecheck
       - run: npm run lint
       - run: npm run build
@@ -25,3 +26,5 @@ jobs:
           python-version: '3.12'
       - run: pip install -r backend/requirements.txt pytest
       - run: cd backend && pytest
+      - name: Validate desktop Python entrypoint and smoke-test script syntax
+        run: python -c "import ast; from pathlib import Path; [ast.parse(Path(path).read_text()) for path in ('backend/desktop_server.py', 'scripts/smoke-macos-sidecar.py')]"
