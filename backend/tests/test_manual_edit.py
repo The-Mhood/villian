@@ -234,7 +234,8 @@ def test_multi_clip_renderer_builds_ordered_concat_and_checks_output(tmp_path, m
         "app.manual_edit_service.probe_video",
         lambda path: (probe_calls.append(path) or rendered_profile if path.name.endswith(".tmp.mp4") else profile),
     )
-    monkeypatch.setattr("app.manual_edit_service.shutil.which", lambda name: "ffmpeg")
+    import app.manual_edit_service as manual_service
+    monkeypatch.setattr(manual_service.shutil, "which", lambda name: "ffmpeg")
     command_capture = {}
 
     def fake_run(command, **kwargs):
@@ -245,7 +246,7 @@ def test_multi_clip_renderer_builds_ordered_concat_and_checks_output(tmp_path, m
             command_capture["decode"] = command
         return type("Completed", (), {"returncode": 0, "stdout": "", "stderr": ""})()
 
-    monkeypatch.setattr("app.manual_edit_service.subprocess.run", fake_run)
+    monkeypatch.setattr(manual_service.subprocess, "run", fake_run)
     clips = [
         (TimelineClip(clip_id="a" * 32, asset_id="1" * 32, start_seconds=0.5, end_seconds=2.0), first_path, "assets/originals/first.mp4"),
         (TimelineClip(clip_id="b" * 32, asset_id="2" * 32, start_seconds=1.0, end_seconds=3.0), second_path, "assets/originals/second.mp4"),
