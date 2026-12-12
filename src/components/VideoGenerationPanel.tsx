@@ -14,12 +14,51 @@ type Props = {
   project: LocalProject;
   photoAssets: LocalAsset[];
   capabilities: VideoGenerationCapabilities;
+  referenceBlueprint: BlueprintData | null;
   onProjectUpdated: (project: LocalProject) => void;
 };
+type BlueprintData = Record<string, unknown>;
+
+function buildBlueprintPrompt(blueprint: BlueprintData | null): string {
+  if (!blueprint) return '';
+  const details: string[] = [];
+  const fields: [string, string][] = [
+    ['creative_objective', 'Creative objective'],
+    ['scene_setting', 'Scene setting'],
+    ['framing', 'Framing'],
+    ['lens_look', 'Lens look'],
+    ['focus_style', 'Focus style'],
+    ['depth_of_field', 'Depth of field'],
+    ['lighting', 'Lighting'],
+    ['color_grade', 'Color grade'],
+    ['audio_profile', 'Audio profile'],
+    ['transition_style', 'Transition style'],
+  ];
+  for (const [key, label] of fields) {
+    const value = blueprint[key];
+    if (typeof value === 'string' && value.trim()) details.push(`${label}: ${value.trim()}`);
+  }
+  for (const [key, label] of [['subject_actions', 'Subject actions'], ['camera_angles', 'Camera angles'], ['camera_movements', 'Camera movements'], ['content_beats', 'Content beats'], ['visual_realism_notes', 'Realism notes']] as const) {
+    const value = blueprint[key];
+    if (Array.isArray(value) && value.some((item) => typeof item === 'string' && item.trim())) {
+      details.push(`${label}: ${value.filter((item): item is string => typeof item === 'string' && Boolean(item.trim())).join('; ')}`);
+    }
+  }
+  const shots = blueprint.shot_sequence;
+  if (Array.isArray(shots) && shots.length && shots[0] && typeof shots[0] === 'object') {
+    const shot = shots[0] as Record<string, unknown>;
+    for (const [key, label] of [['shot_scale', 'Shot scale'], ['camera_angle', 'Shot camera angle'], ['camera_movement', 'Shot camera movement'], ['subject_action', 'Shot action'], ['scene_setting', 'Shot setting'], ['lighting_character', 'Shot lighting'], ['composition_notes', 'Shot composition'], ['continuity_notes', 'Continuity']] as const) {
+      const value = shot[key];
+      if (typeof value === 'string' && value.trim()) details.push(`${label}: ${value.trim()}`);
+    }
+  }
+  if (!details.length) return '';
+  return ('Create an original, photorealistic video shot guided by this analyzed creative blueprint. Translate its visual grammar into new footage rather than copying exact source frames. Favor natural motion, believable camera behavior, and coherent continuity.\n\n' + details.join('\n')).slice(0, 10000);
+}
 
 const wait = (milliseconds: number) => new Promise((resolve) => setTimeout(resolve, milliseconds));
 
-export default function VideoGenerationPanel({ project, photoAssets, capabilities, onProjectUpdated }: Props) {
+export default function VideoGenerationPanel({ project, photoAssets, capabilities, referenceBlueprint, onProjectUpdated }: Props) {
   const [prompt, setPrompt] = useState('');
   const [duration, setDuration] = useState(5);
   const [aspectRatio, setAspectRatio] = useState<'9:16' | '16:9' | '1:1' | '4:3' | '3:4' | '3:2' | '2:3'>('9:16');
@@ -92,6 +131,21 @@ export default function VideoGenerationPanel({ project, photoAssets, capabilitie
         <span>Shot prompt</span>
         <textarea value={prompt} onChange={(event) => { setPrompt(event.target.value); setRemoteGenerationConsent(false); }} placeholder="Describe the subject, scene, movement, camera angle, lighting and realism you need…" disabled={busy} rows={4}/>
       </label>
+      <button type="button" className="outline-button" onClick={() => {
+        const drafted = buildBlueprintPrompt(referenceBlueprint);
+        if (!drafted) return;
+        setPrompt(drafted);
+        setRemoteGenerationConsent(false);
+        const availableDurations = [3, 5, 6, 8, 10, 12, 15];
+        if (typeof referenceBlueprint?.target_duration_seconds === 'number') {
+          const requestedDuration = referenceBlueprint.target_duration_seconds;
+          setDuration(availableDurations.reduce((nearest, value) => Math.abs(value - requestedDuration) < Math.abs(nearest - requestedDuration) ? value : nearest, availableDurations[0]));
+        }
+        const requestedRatio = referenceBlueprint?.aspect_ratio;
+        if (typeof requestedRatio === 'string' && ['9:16', '16:9', '1:1', '4:3', '3:4', '3:2', '2:3'].includes(requestedRatio)) {
+          setAspectRatio(requestedRatio as typeof aspectRatio);
+        }
+      }} disabled={!referenceBlueprint || busy}>Draft prompt from analyzed blueprint</button>
       <div className="generation-options">
         <label className="generation-field"><span>Animate a photo (optional)</span>
           <select value={referenceImageId} onChange={(event) => { setReferenceImageId(event.target.value); setRemoteGenerationConsent(false); }} disabled={busy}>
