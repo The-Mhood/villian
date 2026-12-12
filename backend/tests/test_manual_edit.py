@@ -382,3 +382,60 @@ def test_timeline_render_job_cancellation_preserves_project_state(tmp_path, monk
         time.sleep(0.01)
     assert final_job is not None and final_job["status"] == "cancelled", final_job
     assert client.get(f"/api/projects/{project['id']}").json()["edit_state"] == original_state
+
+
+def test_multi_clip_ffmpeg_progress_runner_cancels_and_removes_partial_output(tmp_path, monkeypatch):
+    import io
+    import threading
+    import pytest
+    import app.manual_edit_service as manual_service
+    from app.manual_edit_service import TimelineRenderCancelled, render_multi_clip_timeline
+    from app.schemas import TimelineClip
+
+    project_dir = tmp_path / "project"
+    project_dir.mkdir()
+    source = project_dir / "source.mp4"
+    source.write_bytes(b"immutable source")
+    monkeypatch.setattr(manual_service, "probe_video", lambda path: dict(VIDEO_PROFILE, duration_seconds=4.0))
+    monkeypatch.setattr(manual_service.shutil, "which", lambda name: "ffmpeg")
+    cancel_event = threading.Event()
+
+    class FakeProcess:
+        def __init__(self, command, **kwargs):
+            self.stdout = io.StringIO("out_time=00:00:00.500000\\n")
+            self.stderr = io.StringIO("")
+            self.returncode = None
+            if command[-1].endswith(".tmp.mp4"):
+                Path(command[-1]).write_bytes(b"partial output")
+        def poll(self):
+            return self.returncode
+        def wait(self, timeout=None):
+            return self.returncode
+        def terminate(self):
+            self.returncode = -15
+        def kill(self):
+            self.returncode = -9
+
+    monkeypatch.setattr(manual_service.subprocess, "Popen", FakeProcess)
+    clip = TimelineClip(clip_id="a" * 32, asset_id="1" * 32, start_seconds=0.5, end_seconds=2.0)
+    progress = []
+
+    def on_progress(percent, stage):
+        progress.append((percent, stage))
+        if stage == "rendering" and percent > 5:
+            cancel_event.set()
+
+    with pytest.raises(TimelineRenderCancelled):
+        render_multi_clip_timeline(
+            "project-id",
+            project_dir,
+            {},
+            [(clip, source, "source.mp4")],
+            progress_callback=on_progress,
+            cancel_event=cancel_event,
+        )
+    assert cancel_event.is_set()
+    assert any(percent > 5 for percent, stage in progress if stage == "rendering")
+    assert list((project_dir / "renders").glob("*.mp4")) == []
+    assert list((project_dir / "renders").glob("*.tmp.mp4")) == []
+    assert source.read_bytes() == b"immutable source"
