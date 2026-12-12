@@ -470,7 +470,7 @@ def test_timeline_clip_rejects_fade_longer_than_segment():
     from pydantic import ValidationError
     from app.schemas import TimelineClip
 
-    with pytest.raises(ValidationError, match="fade durations cannot exceed"):
+    with pytest.raises(ValidationError, match="durations cannot exceed"):
         TimelineClip(
             clip_id="a" * 32,
             asset_id="1" * 32,
@@ -511,3 +511,25 @@ def test_timeline_clip_crossfade_requires_positive_duration():
             end_seconds=2,
             transition_out="crossfade",
         )
+
+
+def test_timeline_renderer_rejects_crossfade_longer_than_next_clip(tmp_path, monkeypatch):
+    import pytest
+    from app.manual_edit_service import render_multi_clip_timeline
+    from app.schemas import TimelineClip
+
+    project_dir = tmp_path / "project"
+    project_dir.mkdir()
+    first = project_dir / "first.mp4"
+    second = project_dir / "second.mp4"
+    first.write_bytes(b"first fixture")
+    second.write_bytes(b"second fixture")
+    monkeypatch.setattr("app.manual_edit_service.probe_video", lambda path: dict(VIDEO_PROFILE, duration_seconds=4.0))
+    clips = [
+        (TimelineClip(clip_id="a" * 32, asset_id="1" * 32, start_seconds=0, end_seconds=3, transition_out="crossfade", transition_duration_seconds=0.75), first, "first.mp4"),
+        (TimelineClip(clip_id="b" * 32, asset_id="2" * 32, start_seconds=0, end_seconds=0.5), second, "second.mp4"),
+    ]
+
+    with pytest.raises(ValueError, match="next clip's segment duration"):
+        render_multi_clip_timeline("project-id", project_dir, {}, clips)
+    assert not (project_dir / "snapshots").exists()
