@@ -114,7 +114,7 @@ def analyze_video_with_vision(path: Path) -> VideoBlueprint:
         content.append({"type": "input_text", "text": f"Ordered sampled frame {index}; sample timestamp {timestamp:.3f} seconds."})
         content.append({"type": "input_image", "image_url": frame, "detail": "high"})
     response = _client().responses.parse(
-        model=os.getenv("VILLIAN_VISION_MODEL", "gpt-6.2-astra"),
+        model=model_for("VISION", "gpt-6.2-astra"),
         input=[{"role": "user", "content": content}],
         text_format=VideoBlueprint,
     )
@@ -145,7 +145,7 @@ def compare_video_blueprints_with_vision(
         "give concrete remedies. Return the requested structured review."
     )
     response = _client().responses.parse(
-        model=os.getenv("VILLIAN_VISION_MODEL", "gpt-6.2-astra"),
+        model=model_for("VISION", "gpt-6.2-astra"),
         input=[{"role": "user", "content": [
             {"type": "input_text", "text": prompt},
             {"type": "input_text", "text": "REFERENCE BLUEPRINT:\\n" + reference.model_dump_json()},
