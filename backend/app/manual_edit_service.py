@@ -313,25 +313,39 @@ def _build_multi_clip_filter_graph(
     concat_inputs: list[str] = []
     for index, ((clip, _, _), profile) in enumerate(zip(clips, profiles)):
         video_label = f"v{index}"
-        filter_parts.append(
+        video_filters = (
             f"[{index}:v:0]trim=start={clip.start_seconds:.3f}:end={clip.end_seconds:.3f},"
             f"setpts=PTS-STARTPTS,scale={target_width}:{target_height}:force_original_aspect_ratio=decrease,"
-            f"pad={target_width}:{target_height}:(ow-iw)/2:(oh-ih)/2,fps={target_fps:.3f},format=yuv420p[{video_label}]"
+            f"pad={target_width}:{target_height}:(ow-iw)/2:(oh-ih)/2,fps={target_fps:.3f},format=yuv420p"
         )
+        segment_duration = clip.end_seconds - clip.start_seconds
+        if clip.video_fade_out_seconds > 0:
+            fade_start = max(0.0, segment_duration - clip.video_fade_out_seconds)
+            video_filters += f",fade=t=out:st={fade_start:.3f}:d={clip.video_fade_out_seconds:.3f}:color=black"
+        video_filters += f"[{video_label}]"
+        filter_parts.append(video_filters)
         concat_inputs.append(f"[{video_label}]")
         if audio_present:
             audio_label = f"a{index}"
+            segment_duration = clip.end_seconds - clip.start_seconds
             if profile.get("audio_present"):
                 audio_filter = (
                     f"[{index}:a:0]atrim=start={clip.start_seconds:.3f}:end={clip.end_seconds:.3f},"
-                    f"asetpts=PTS-STARTPTS,aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo[{audio_label}]"
+                    f"asetpts=PTS-STARTPTS,aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo"
                 )
             else:
-                segment_duration = clip.end_seconds - clip.start_seconds
                 audio_filter = (
                     f"anullsrc=r=48000:cl=stereo:d={segment_duration:.3f},"
-                    f"aformat=sample_fmts=fltp:channel_layouts=stereo,asetpts=PTS-STARTPTS[{audio_label}]"
+                    f"aformat=sample_fmts=fltp:channel_layouts=stereo,asetpts=PTS-STARTPTS"
                 )
+            if clip.audio_volume_factor != 1.0:
+                audio_filter += f",volume={clip.audio_volume_factor:.3f}"
+            if clip.audio_fade_in_seconds > 0:
+                audio_filter += f",afade=t=in:st=0:d={clip.audio_fade_in_seconds:.3f}"
+            if clip.audio_fade_out_seconds > 0:
+                fade_start = max(0.0, segment_duration - clip.audio_fade_out_seconds)
+                audio_filter += f",afade=t=out:st={fade_start:.3f}:d={clip.audio_fade_out_seconds:.3f}"
+            audio_filter += f"[{audio_label}]"
             filter_parts.append(audio_filter)
             concat_inputs.append(f"[{audio_label}]")
     filter_parts.append(

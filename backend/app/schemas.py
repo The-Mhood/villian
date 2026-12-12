@@ -345,11 +345,20 @@ class TimelineClip(BaseModel):
     asset_id: str = Field(pattern=r"^[0-9a-f]{32}$")
     start_seconds: float = Field(ge=0)
     end_seconds: float = Field(gt=0)
+    audio_volume_factor: float = Field(default=1.0, ge=0, le=2)
+    audio_fade_in_seconds: float = Field(default=0.0, ge=0, le=5)
+    audio_fade_out_seconds: float = Field(default=0.0, ge=0, le=5)
+    video_fade_out_seconds: float = Field(default=0.0, ge=0, le=3)
 
     @model_validator(mode="after")
     def validate_clip_range(self) -> "TimelineClip":
-        if self.end_seconds <= self.start_seconds:
+        duration = self.end_seconds - self.start_seconds
+        if duration <= 0:
             raise ValueError("Timeline clip end must be after its start")
+        if any(value > duration for value in (
+            self.audio_fade_in_seconds, self.audio_fade_out_seconds, self.video_fade_out_seconds
+        )):
+            raise ValueError("Clip fade durations cannot exceed the selected segment duration")
         return self
 
 

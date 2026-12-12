@@ -439,3 +439,42 @@ def test_multi_clip_ffmpeg_progress_runner_cancels_and_removes_partial_output(tm
     assert list((project_dir / "renders").glob("*.mp4")) == []
     assert list((project_dir / "renders").glob("*.tmp.mp4")) == []
     assert source.read_bytes() == b"immutable source"
+
+
+def test_multi_clip_filter_graph_applies_clip_audio_volume_fades_and_video_fade(tmp_path):
+    from app.manual_edit_service import _build_multi_clip_filter_graph
+    from app.schemas import TimelineClip
+
+    clip = TimelineClip(
+        clip_id="a" * 32,
+        asset_id="1" * 32,
+        start_seconds=0.5,
+        end_seconds=3.5,
+        audio_volume_factor=0.65,
+        audio_fade_in_seconds=0.4,
+        audio_fade_out_seconds=0.6,
+        video_fade_out_seconds=0.75,
+    )
+    profile = dict(VIDEO_PROFILE, duration_seconds=4.0, audio_present=True)
+    graph = _build_multi_clip_filter_graph([(clip, tmp_path / "clip.mp4", "clip.mp4")], [profile], 1280, 720, 30.0, True)
+
+    assert "volume=0.650" in graph
+    assert "afade=t=in:st=0:d=0.400" in graph
+    assert "afade=t=out:st=2.400:d=0.600" in graph
+    assert "fade=t=out:st=2.250:d=0.750:color=black" in graph
+    assert "concat=n=1:v=1:a=1" in graph
+
+
+def test_timeline_clip_rejects_fade_longer_than_segment():
+    import pytest
+    from pydantic import ValidationError
+    from app.schemas import TimelineClip
+
+    with pytest.raises(ValidationError, match="fade durations cannot exceed"):
+        TimelineClip(
+            clip_id="a" * 32,
+            asset_id="1" * 32,
+            start_seconds=0,
+            end_seconds=1,
+            audio_fade_in_seconds=1.5,
+        )

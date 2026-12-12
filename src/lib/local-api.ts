@@ -142,7 +142,7 @@ export type VideoViralizeResult = {
 export type AssetProfile = { asset_id: string; media_kind: 'photo' | 'video'; profile: Record<string, unknown> };
 export type ManualEditResult = { status: 'ready' | 'failed'; run_id: string; snapshot_id: string; output_url: string; edit_state: Record<string, unknown>; quality_checks: Record<string, boolean | number | string>; message: string };
 export type ManualEditOperation = Record<string, string | number>;
-export type TimelineClip = { clip_id: string; asset_id: string; start_seconds: number; end_seconds: number };
+export type TimelineClip = { clip_id: string; asset_id: string; start_seconds: number; end_seconds: number; audio_volume_factor?: number; audio_fade_in_seconds?: number; audio_fade_out_seconds?: number; video_fade_out_seconds?: number };
 export type TimelineRenderJob = {
   job_id: string;
   status: 'queued' | 'running' | 'cancelling' | 'completed' | 'failed' | 'cancelled';

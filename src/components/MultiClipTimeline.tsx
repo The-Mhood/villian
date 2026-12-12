@@ -100,8 +100,17 @@ export default function MultiClipTimeline({ project, videoAssets, setProject }: 
       return;
     }
     const index = clips.findIndex((clip) => clip.clip_id === selectedClip.clip_id);
-    const first = { ...selectedClip, end_seconds: Number(clipPlayhead.toFixed(3)) };
-    const second: TimelineClip = { ...selectedClip, clip_id: newId(), start_seconds: Number(clipPlayhead.toFixed(3)) };
+    const splitTime = Number(clipPlayhead.toFixed(3));
+    const firstDuration = splitTime - selectedClip.start_seconds;
+    const secondDuration = selectedClip.end_seconds - splitTime;
+    const boundFadeSettings = (clip: TimelineClip, duration: number): TimelineClip => ({
+      ...clip,
+      audio_fade_in_seconds: Math.min(clip.audio_fade_in_seconds ?? 0, duration),
+      audio_fade_out_seconds: Math.min(clip.audio_fade_out_seconds ?? 0, duration),
+      video_fade_out_seconds: Math.min(clip.video_fade_out_seconds ?? 0, duration),
+    });
+    const first = boundFadeSettings({ ...selectedClip, end_seconds: splitTime }, firstDuration);
+    const second: TimelineClip = boundFadeSettings({ ...selectedClip, clip_id: newId(), start_seconds: splitTime }, secondDuration);
     const next = [...clips.slice(0, index), first, second, ...clips.slice(index + 1)];
     if (!await persist(next)) return;
     setSelectedClipId(second.clip_id);
@@ -127,6 +136,12 @@ export default function MultiClipTimeline({ project, videoAssets, setProject }: 
     const [moving] = next.splice(sourceIndex, 1);
     next.splice(targetIndex, 0, moving);
     if (await persist(next)) setSelectedClipId(sourceClipId);
+  };
+
+  const updateSelectedClipSettings = async (patch: Partial<Pick<TimelineClip, 'audio_volume_factor' | 'audio_fade_in_seconds' | 'audio_fade_out_seconds' | 'video_fade_out_seconds'>>) => {
+    if (!selectedClip || busy) return;
+    const next = clips.map((clip) => clip.clip_id === selectedClip.clip_id ? { ...clip, ...patch } : clip);
+    await persist(next);
   };
 
   const removeClip = async () => {
@@ -251,6 +266,12 @@ export default function MultiClipTimeline({ project, videoAssets, setProject }: 
       </div>}
       {selectedClip && <div className="multi-clip-controls">
         <label className="manual-slider"><span>Segment playhead <b>{clipPlayhead.toFixed(2)}s</b></span><input aria-label="Selected clip segment playhead" type="range" min={selectedClip.start_seconds} max={selectedClip.end_seconds} step="0.01" value={Math.min(selectedClip.end_seconds, Math.max(selectedClip.start_seconds, clipPlayhead))} onChange={(event) => setClipPlayhead(Number(event.target.value))} disabled={busy || selectedClip.end_seconds - selectedClip.start_seconds <= 0.1}/></label>
+        <div className="multi-clip-controls">
+          <label className="manual-slider"><span>Clip audio volume <b>{(selectedClip.audio_volume_factor ?? 1).toFixed(2)}×</b></span><input aria-label="Selected clip audio volume" type="range" min="0" max="2" step="0.05" value={selectedClip.audio_volume_factor ?? 1} onChange={(event) => void updateSelectedClipSettings({ audio_volume_factor: Number(event.target.value) })} disabled={busy}/></label>
+          <label className="manual-slider"><span>Audio fade in <b>{(selectedClip.audio_fade_in_seconds ?? 0).toFixed(2)}s</b></span><input aria-label="Selected clip audio fade in duration" type="range" min="0" max={Math.min(5, selectedClip.end_seconds - selectedClip.start_seconds)} step="0.05" value={selectedClip.audio_fade_in_seconds ?? 0} onChange={(event) => void updateSelectedClipSettings({ audio_fade_in_seconds: Number(event.target.value) })} disabled={busy}/></label>
+          <label className="manual-slider"><span>Audio fade out <b>{(selectedClip.audio_fade_out_seconds ?? 0).toFixed(2)}s</b></span><input aria-label="Selected clip audio fade out duration" type="range" min="0" max={Math.min(5, selectedClip.end_seconds - selectedClip.start_seconds)} step="0.05" value={selectedClip.audio_fade_out_seconds ?? 0} onChange={(event) => void updateSelectedClipSettings({ audio_fade_out_seconds: Number(event.target.value) })} disabled={busy}/></label>
+          <label className="manual-slider"><span>Video fade to black <b>{(selectedClip.video_fade_out_seconds ?? 0).toFixed(2)}s</b></span><input aria-label="Selected clip video fade out duration" type="range" min="0" max={Math.min(3, selectedClip.end_seconds - selectedClip.start_seconds)} step="0.05" value={selectedClip.video_fade_out_seconds ?? 0} onChange={(event) => void updateSelectedClipSettings({ video_fade_out_seconds: Number(event.target.value) })} disabled={busy}/></label>
+        </div>
         <div className="manual-actions">
           <button className="outline-button" onClick={() => void splitClip()} disabled={busy || clips.length >= 30}><Split size={14}/> Split at playhead</button>
           <button className="outline-button" onClick={() => void moveClip(-1)} disabled={busy || clips.findIndex((clip) => clip.clip_id === selectedClip.clip_id) === 0}><ArrowUp size={14}/> Move up</button>
