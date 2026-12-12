@@ -24,6 +24,7 @@ export default defineConfig({
     },
     {
       command: 'npm run dev -- --hostname 127.0.0.1 --port 3000',
+      env: { NEXT_PUBLIC_VILLIAN_API: 'http://127.0.0.1:8000' },
       url: `http://127.0.0.1:${appPort}`,
       reuseExistingServer: !process.env.CI,
       timeout: 60_000,
