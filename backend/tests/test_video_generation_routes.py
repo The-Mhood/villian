@@ -181,3 +181,15 @@ def test_image_to_video_resolves_local_photo_into_provider_input(tmp_path, monke
     )
     assert submitted.status_code == 200, submitted.text
     assert captured["image_data_url"].startswith("data:image/jpeg;base64,")
+
+def test_video_generation_requires_explicit_remote_consent(tmp_path, monkeypatch):
+    monkeypatch.setenv("VILLIAN_HOME", str(tmp_path / "projects"))
+    monkeypatch.setattr("app.main.get_video_generation_provider", lambda: FakeVideoProvider())
+    client = TestClient(app)
+    project = client.post("/api/projects", json={"title": "Consent required"}).json()
+    response = client.post(
+        f"/api/projects/{project['id']}/video-generation/jobs",
+        json={"prompt": "A product shot with a slow camera push-in.", "duration_seconds": 5},
+    )
+    assert response.status_code == 400
+    assert "consent" in response.json()["detail"].lower()
