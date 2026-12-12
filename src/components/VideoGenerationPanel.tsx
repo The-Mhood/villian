@@ -106,7 +106,7 @@ export default function VideoGenerationPanel({ project, photoAssets, capabilitie
     setGeneratedAssetUrl(localProjects.assetUrl(project.id, assetId));
   };
 
-  const submitAndWait = async (shotPrompt: string): Promise<VideoGenerationJob> => {
+  const submitAndWait = async (shotPrompt: string, shotIndex?: number): Promise<VideoGenerationJob> => {
     let current = await localProjects.submitVideoGeneration(project.id, {
       prompt: shotPrompt,
       duration_seconds: duration,
@@ -114,6 +114,7 @@ export default function VideoGenerationPanel({ project, photoAssets, capabilitie
       resolution,
       generate_audio: generateAudio,
       remote_ai_consent: true,
+      shot_index: shotIndex,
       ...(referenceImageId ? { reference_image_ids: [referenceImageId] } : {}),
     });
     setJob(current);
@@ -140,7 +141,7 @@ export default function VideoGenerationPanel({ project, photoAssets, capabilitie
     setJob(null);
     setGeneratedAssetUrl('');
     try {
-      const completed = await submitAndWait(prompt.trim());
+      const completed = await submitAndWait(prompt.trim(), draftedPlannedShotIndex ?? undefined);
       if (completed.status !== 'succeeded' || !completed.output_asset_id) throw new Error(completed.message || 'Generation completed without a saved output asset.');
       await saveGeneratedAsset(completed.output_asset_id);
       await refreshRecentJobs();
@@ -172,7 +173,7 @@ export default function VideoGenerationPanel({ project, photoAssets, capabilitie
         setPrompt(shotPrompt);
         setDraftedPlannedShotIndex(shot.reference_shot_index);
         setJob(null);
-        const completed = await submitAndWait(shotPrompt);
+        const completed = await submitAndWait(shotPrompt, shot.reference_shot_index);
         if (completed.status !== 'succeeded' || !completed.output_asset_id) throw new Error(completed.message || 'Planned shot generation completed without a saved output asset.');
         await saveGeneratedAsset(completed.output_asset_id);
         setPlannedShotCursor((cursor) => Math.min(cursor + 1, plannedMissingShots.length));
@@ -289,7 +290,7 @@ export default function VideoGenerationPanel({ project, photoAssets, capabilitie
       {recentJobs.length > 0 && <div className="generation-history">
         <div className="panel-heading"><div><span className="step">JOBS</span><h2>Recent generations</h2></div></div>
         {recentJobs.slice(0, 5).map((recent) => <div className="generation-history-item" key={recent.job_id}>
-          <div><span className="tag muted-tag">{recent.status.toUpperCase()}</span><small>{(recent.prompt ?? '').slice(0, 150)}{(recent.prompt ?? '').length > 150 ? '…' : ''}</small><small>{recent.message}</small></div>
+          <div><span className="tag muted-tag">{recent.status.toUpperCase()}</span>{recent.shot_index && <span className="tag muted-tag">SHOT {recent.shot_index}</span>}<small>{(recent.prompt ?? '').slice(0, 150)}{(recent.prompt ?? '').length > 150 ? '…' : ''}</small><small>{recent.message}</small></div>
           {recent.job_id && (recent.status === 'queued' || recent.status === 'running') && <button type="button" className="outline-button" onClick={() => { void resumeJob(recent.job_id as string); }} disabled={busy}>Resume status</button>}
           {recent.output_asset_id && recent.status === 'succeeded' && <button type="button" className="outline-button" onClick={() => setGeneratedAssetUrl(localProjects.assetUrl(project.id, recent.output_asset_id as string))} disabled={busy}>Preview</button>}
         </div>)}
