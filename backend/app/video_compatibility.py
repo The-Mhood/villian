@@ -92,15 +92,44 @@ def evaluate_video_compatibility(
         ("camera_movements", blueprint.camera_movements, "Compare observed source movement with the reference movement."),
         ("visual_realism_notes", blueprint.visual_realism_notes, "Use these reference traits for shot-level quality review."),
     ]
-    unknowns = [
-        {
-            "key": key,
-            "status": "reference_observed_source_unassessed" if value else "unknown",
-            "detail": f"Reference observation: {', '.join(value) if isinstance(value, list) else value}. {explanation}" if value else f"Reference observation for {key.replace('_', ' ')} is unavailable. {explanation}",
-        }
-        for key, value, explanation in semantic_dimensions
-    ]
+    assessed_status: dict[str, tuple[str, str]] = {}
+    if semantic_review is not None:
+        if semantic_review.creative_objective_match is not None:
+            assessed_status["creative_objective"] = (
+                "assessed_match" if semantic_review.creative_objective_match else "assessed_mismatch",
+                "AI semantic comparison assessed the creative objective.",
+            )
+        if semantic_review.scene_setting_is_essential and semantic_review.scene_setting_match is not None:
+            assessed_status["scene_setting"] = (
+                "assessed_match" if semantic_review.scene_setting_match else "assessed_mismatch",
+                "AI semantic comparison assessed an essential scene setting.",
+            )
+        if semantic_review.content_beat_coverage is not None:
+            assessed_status["content_beats"] = (
+                "assessed_partial_coverage",
+                f"AI estimated reference beat coverage at {semantic_review.content_beat_coverage:.0%}.",
+            )
+        if semantic_review.essential_action_match is not None:
+            assessed_status["subject_actions"] = (
+                "assessed_match" if semantic_review.essential_action_match else "assessed_mismatch",
+                "AI semantic comparison assessed essential subject/action coverage.",
+            )
 
+    unknowns = []
+    for key, value, explanation in semantic_dimensions:
+        status = "reference_observed_source_unassessed" if value else "unknown"
+        details = f"Reference observation: {', '.join(value) if isinstance(value, list) else value}. {explanation}" if value else f"Reference observation for {key.replace('_', ' ')} is unavailable. {explanation}"
+        if key in assessed_status:
+            status, assessment = assessed_status[key]
+            details += " " + assessment
+        unknowns.append({"key": key, "status": status, "detail": details})
+
+    notice = (
+        "This is a conservative preflight, not a verdict on creative quality. Ordinary capture weaknesses are enhancement targets. "
+        "Consent-based AI semantic comparison assessed only the dimensions explicitly reported in its review; all other source-match dimensions remain unknown."
+        if semantic_review is not None
+        else "This is a conservative preflight, not a verdict on creative quality. Ordinary capture weaknesses are enhancement targets. Semantic scene and action matching remain unassessed without consent-based source-reference analysis."
+    )
     return {
         "decision": decision,
         "confidence": confidence,
@@ -109,5 +138,5 @@ def evaluate_video_compatibility(
         "adaptation_actions": actions,
         "unknown_dimensions": unknowns,
         "semantic_review": semantic_review.model_dump(mode="json") if semantic_review is not None else None,
-        "notice": "This is a conservative preflight, not a verdict on creative quality. Ordinary capture weaknesses are enhancement targets. Semantic scene and action matching are not assessed until shot-level analysis is implemented.",
+        "notice": notice,
     }
