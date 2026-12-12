@@ -1,5 +1,15 @@
 import { expect, test } from '@playwright/test';
 
+test.afterEach(async ({ request }) => {
+  // This API instance uses the dedicated VILLIAN_E2E_HOME test directory.
+  const response = await request.get('http://127.0.0.1:8000/api/projects');
+  if (!response.ok()) return;
+  const projects = await response.json();
+  await Promise.all(projects.map((project: { id: string }) =>
+    request.delete(`http://127.0.0.1:8000/api/projects/${project.id}`),
+  ));
+});
+
 test('workspace boots and UI-created project persists through the FastAPI API', async ({ page, request }) => {
   const health = await request.get('http://127.0.0.1:8000/api/health');
   expect(health.ok()).toBeTruthy();
