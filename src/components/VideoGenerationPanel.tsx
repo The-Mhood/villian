@@ -81,6 +81,9 @@ export default function VideoGenerationPanel({ project, photoAssets, capabilitie
   const nextPlannedShot = plannedMissingShots[plannedShotCursor] ?? plannedMissingShots[0] ?? null;
   const estimatedRate = resolution === '480p' ? 0.02 : resolution === '720p' ? 0.03 : 0.14;
   const estimatedCost = duration * estimatedRate;
+  const remainingPlannedCount = Math.max(0, plannedMissingShots.length - plannedShotCursor);
+  const estimatedBatchCost = estimatedCost * remainingPlannedCount + (referenceImageId ? 0.01 * remainingPlannedCount : 0);
+  const canBatchPlannedShots = remainingPlannedCount > 0 && (Boolean(referenceBlueprint) || plannedMissingShots.slice(plannedShotCursor).every((shot) => Boolean(shot.generation_prompt)));
 
   useEffect(() => {
     let active = true;
@@ -270,7 +273,30 @@ export default function VideoGenerationPanel({ project, photoAssets, capabilitie
       </div>
       <label className="reference-saved generation-audio"><input type="checkbox" checked={generateAudio} onChange={(event) => { setGenerateAudio(event.target.checked); setRemoteGenerationConsent(false); }} disabled={busy}/> Generate synchronized audio with the shot (where supported).</label>
       <small className="generation-status">Estimated video-generation charge: ~${estimatedCost.toFixed(2)} USD for {duration} seconds at {resolution}, based on xAI Imagine Video 1.5 Lite rates. Provider pricing can change; audio/input charges may vary.</small>
-      <label className="reference-saved generation-audio"><input type="checkbox" checked={remoteGenerationConsent} onChange={(event) => setRemoteGenerationConsent(event.target.checked)} disabled={busy}/> I consent to sending this prompt{referenceImageId ? ' and the selected source photo' : ''} to xAI for remote video generation, and understand that it may incur API charges.</label>
+      <label className="reference-saved generation-audio"><input type="checkbox" checked={remoteGenerationConsent} onChange={(event) => setRemoteGenerationConsent(event.target.checked)} disabled={busy}/> I consent to sending this prompt{referenceImageId ? ' and the selected source photo' : ''} to xAI for remote video generation and related API charges.{remainingPlannedCount > 0 && canBatchPlannedShots ? ' This also authorizes generating ' + remainingPlannedCount + ' planned missing shot(s) sequentially (estimated total ~
+      <div className="manual-actions">
+        <button className="viralize-button" onClick={() => { void generate(); }} disabled={!capabilities.configured || busy || !prompt.trim() || !remoteGenerationConsent}>
+          {busy ? <><LoaderCircle size={15} className="generation-spinner"/> Generating shot…</> : <><Sparkles size={15}/> Generate video shot</>}
+        </button>
+        {job && <span className="tag muted-tag">{job.status.toUpperCase()}</span>}
+        {remainingPlannedCount > 0 && <button type="button" className="outline-button" onClick={() => { void generateAllPlannedShots(); }} disabled={!capabilities.configured || busy || !remoteGenerationConsent || !canBatchPlannedShots}>Generate all {remainingPlannedCount} planned gaps · ~$\${estimatedBatchCost.toFixed(2)}</button>}
+      </div>
+      {batchProgress.total > 0 && <small className="generation-status">Planned-shot batch progress: {batchProgress.completed}/{batchProgress.total} completed.</small>}
+      {job && <small className="generation-status">{job.message}</small>}
+      {error && <small className="generation-status generation-error">{error}</small>}
+      {generatedAssetUrl && <div className="media-preview"><video controls preload="metadata" src={generatedAssetUrl}/><small><Video size={13}/> Generated shot · saved as a local project asset</small></div>}
+      {recentJobs.length > 0 && <div className="generation-history">
+        <div className="panel-heading"><div><span className="step">JOBS</span><h2>Recent generations</h2></div></div>
+        {recentJobs.slice(0, 5).map((recent) => <div className="generation-history-item" key={recent.job_id}>
+          <div><span className="tag muted-tag">{recent.status.toUpperCase()}</span><small>{(recent.prompt ?? '').slice(0, 150)}{(recent.prompt ?? '').length > 150 ? '…' : ''}</small><small>{recent.message}</small></div>
+          {recent.job_id && (recent.status === 'queued' || recent.status === 'running') && <button type="button" className="outline-button" onClick={() => { void resumeJob(recent.job_id as string); }} disabled={busy}>Resume status</button>}
+          {recent.output_asset_id && recent.status === 'succeeded' && <button type="button" className="outline-button" onClick={() => setGeneratedAssetUrl(localProjects.assetUrl(project.id, recent.output_asset_id as string))} disabled={busy}>Preview</button>}
+        </div>)}
+      </div>}
+    </section>
+  );
+}
+ + estimatedBatchCost.toFixed(2) + ' USD).' : ''}</label>
       <div className="manual-actions">
         <button className="viralize-button" onClick={() => { void generate(); }} disabled={!capabilities.configured || busy || !prompt.trim() || !remoteGenerationConsent}>
           {busy ? <><LoaderCircle size={15} className="generation-spinner"/> Generating shot…</> : <><Sparkles size={15}/> Generate video shot</>}
