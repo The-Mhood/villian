@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ArrowDown, ArrowUp, Film, Plus, Split, Trash2 } from 'lucide-react';
 import { localProjects, type LocalProject, type LocalAsset, type TimelineClip, type ManualEditResult } from '@/lib/local-api';
 
@@ -39,7 +39,13 @@ export default function MultiClipTimeline({ project, videoAssets, setProject }: 
       setSelectedClipId(null);
       setClipPlayhead(0);
     }
-  }, [project.id]);
+  }, [project.id, project.edit_state.timeline_clips]);
+
+  useEffect(() => {
+    if (!videoAssets.some((asset) => asset.id === selectedAssetId)) {
+      setSelectedAssetId(videoAssets[0]?.id ?? '');
+    }
+  }, [videoAssets, selectedAssetId]);
 
   const selectedClip = clips.find((clip) => clip.clip_id === selectedClipId) ?? clips[0] ?? null;
   const totalDuration = clips.reduce((sum, clip) => sum + clip.end_seconds - clip.start_seconds, 0);
@@ -154,7 +160,7 @@ export default function MultiClipTimeline({ project, videoAssets, setProject }: 
         <select aria-label="Video source to insert" value={selectedAssetId} onChange={(event) => setSelectedAssetId(event.target.value)} disabled={busy || videoAssets.length === 0}>
           {videoAssets.map((asset) => <option key={asset.id} value={asset.id}>{asset.original_name}</option>)}
         </select>
-        <button className="outline-button" onClick={() => void addClip()} disabled={busy || !selectedAssetId}><Plus size={14}/> Insert clip</button>
+        <button className="outline-button" onClick={() => void addClip()} disabled={busy || !selectedAssetId || clips.length >= 30}><Plus size={14}/> Insert clip</button>
       </div>
       <div className="multi-clip-list" role="list" aria-label="Timeline clips">
         {clips.length === 0 && <div className="empty-assets"><span>Timeline is empty</span><span>Insert a video asset to begin</span></div>}
