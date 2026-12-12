@@ -282,7 +282,7 @@ def test_multi_clip_renderer_rejects_mixed_audio_layouts(tmp_path, monkeypatch):
         (TimelineClip(clip_id="b" * 32, asset_id="2" * 32, start_seconds=0, end_seconds=2), second, "second.mp4"),
     ]
     import pytest
-    with pytest.raises(ValueError, match="share audio-presence layout"):
+    with pytest.raises(ValueError, match="mixed audio layouts"):
         render_multi_clip_timeline("project-id", project_dir, {}, clips)
     assert not (project_dir / "snapshots").exists()
 
