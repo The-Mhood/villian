@@ -102,6 +102,7 @@ export type PlannedReferenceShotCoverage = {
   reference_time_seconds: number;
   coverage: 'source_match_possible' | 'adaptation_needed' | 'generation_needed' | 'uncertain';
   suggested_source_time_seconds?: number | null;
+  generation_prompt?: string | null;
   rationale: string;
 };
 export type VideoViralizeResult = {
