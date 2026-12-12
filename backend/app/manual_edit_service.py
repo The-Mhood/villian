@@ -5,6 +5,9 @@ import os
 import shutil
 import subprocess
 import tempfile
+import time
+from threading import Event
+from typing import Callable
 from datetime import datetime, timezone
 from pathlib import Path
 from uuid import uuid4
@@ -102,7 +105,13 @@ def apply_manual_photo_edit(
         quality_checks["source_asset_preserved"] = file_sha256(source_original_path) == original_hash
         if not quality_checks.get("output_decodes") or not quality_checks.get("source_asset_preserved"):
             raise RuntimeError("Manual photo edit failed required output/source-integrity checks")
+        if cancel_event is not None and cancel_event.is_set():
+            raise TimelineRenderCancelled("Timeline render cancelled by user.")
+        if progress_callback is not None:
+            progress_callback(99.0, "saving")
         os.replace(temporary_output, output_path)
+        if progress_callback is not None:
+            progress_callback(100.0, "completed")
     except Exception:
         temporary_output.unlink(missing_ok=True)
         raise
@@ -190,11 +199,83 @@ def apply_manual_video_edit(
     )
 
 
+class TimelineRenderCancelled(Exception):
+    """Raised when a user cancels an active timeline render."""
+
+
+def _run_ffmpeg_with_progress(
+    command: list[str],
+    *,
+    expected_duration: float,
+    stage: str,
+    progress_callback: Callable[[float, str], None] | None,
+    cancel_event: Event | None,
+    progress_start: float,
+    progress_span: float,
+    timeout_seconds: float = 900,
+) -> None:
+    process = subprocess.Popen(
+        command,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+        bufsize=1,
+    )
+    started_at = time.monotonic()
+
+    def stop_process() -> None:
+        if process.poll() is None:
+            process.terminate()
+            try:
+                process.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                process.kill()
+                process.wait()
+
+    try:
+        while True:
+            if cancel_event is not None and cancel_event.is_set():
+                stop_process()
+                raise TimelineRenderCancelled("Timeline render cancelled by user.")
+            if time.monotonic() - started_at > timeout_seconds:
+                stop_process()
+                raise subprocess.TimeoutExpired(command, timeout_seconds)
+            line = process.stdout.readline() if process.stdout is not None else ""
+            if line:
+                key, separator, value = line.strip().partition("=")
+                if separator and key == "out_time" and progress_callback is not None:
+                    try:
+                        hours, minutes, seconds = value.split(":")
+                        elapsed = int(hours) * 3600 + int(minutes) * 60 + float(seconds)
+                        ratio = min(1.0, max(0.0, elapsed / max(expected_duration, 0.001)))
+                        progress_callback(min(99.0, progress_start + ratio * progress_span), stage)
+                    except (ValueError, TypeError):
+                        pass
+            elif process.poll() is not None:
+                break
+        return_code = process.wait()
+        stderr_text = process.stderr.read() if process.stderr is not None else ""
+        if return_code != 0:
+            raise subprocess.CalledProcessError(return_code, command, stderr=stderr_text)
+        if cancel_event is not None and cancel_event.is_set():
+            raise TimelineRenderCancelled("Timeline render cancelled by user.")
+    except Exception:
+        stop_process()
+        raise
+    finally:
+        if process.stdout is not None:
+            process.stdout.close()
+        if process.stderr is not None:
+            process.stderr.close()
+
+
 def render_multi_clip_timeline(
     project_id: str,
     project_directory: Path,
     current_edit_state: dict[str, object],
     clips: list[tuple[TimelineClip, Path, str]],
+    progress_callback: Callable[[float, str], None] | None = None,
+    cancel_event: Event | None = None,
 ) -> ManualEditResponse:
     """Render ordered, trimmed local video clips into one immutable timeline output."""
     if not clips:
@@ -256,13 +337,38 @@ def render_multi_clip_timeline(
         command.extend(["-map", "[aout]", "-c:a", "aac", "-b:a", "192k"])
     else:
         command.extend(["-an"])
-    command.extend(["-c:v", "libx264", "-preset", "veryfast", "-crf", "18", "-pix_fmt", "yuv420p", "-movflags", "+faststart", str(temporary_output)])
+    command.extend(["-c:v", "libx264", "-preset", "veryfast", "-crf", "18", "-pix_fmt", "yuv420p", "-movflags", "+faststart", "-stats_period", "0.25", "-progress", "pipe:1", "-nostats", str(temporary_output)])
     source_hashes = [file_sha256(path) for _, path, _ in clips]
     try:
-        subprocess.run(command, capture_output=True, timeout=900, check=True)
+        if cancel_event is not None and cancel_event.is_set():
+            raise TimelineRenderCancelled("Timeline render cancelled by user.")
+        if progress_callback is not None:
+            progress_callback(5.0, "rendering")
+        _run_ffmpeg_with_progress(
+            command,
+            expected_duration=expected_duration,
+            stage="rendering",
+            progress_callback=progress_callback,
+            cancel_event=cancel_event,
+            progress_start=5.0,
+            progress_span=80.0,
+        )
+        if cancel_event is not None and cancel_event.is_set():
+            raise TimelineRenderCancelled("Timeline render cancelled by user.")
+        if progress_callback is not None:
+            progress_callback(86.0, "verifying")
         rendered_profile = probe_video(temporary_output)
         ffmpeg = shutil.which("ffmpeg") or "ffmpeg"
-        subprocess.run([ffmpeg, "-v", "error", "-i", str(temporary_output), "-f", "null", "-"], capture_output=True, timeout=900, check=True)
+        decode_command = [ffmpeg, "-v", "error", "-i", str(temporary_output), "-stats_period", "0.25", "-progress", "pipe:1", "-nostats", "-f", "null", "-"]
+        _run_ffmpeg_with_progress(
+            decode_command,
+            expected_duration=expected_duration,
+            stage="verifying",
+            progress_callback=progress_callback,
+            cancel_event=cancel_event,
+            progress_start=86.0,
+            progress_span=13.0,
+        )
         if abs(float(rendered_profile.get("duration_seconds") or 0) - expected_duration) > max(0.75, expected_duration * 0.03):
             raise RuntimeError("Timeline render duration does not match the requested clip sequence")
         originals_preserved = all(file_sha256(path) == digest for (_, path, _), digest in zip(clips, source_hashes))
