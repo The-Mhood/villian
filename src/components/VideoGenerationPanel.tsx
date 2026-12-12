@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { Sparkles, Video, Image as ImageIcon, LoaderCircle } from 'lucide-react';
+import { Sparkles, Video, LoaderCircle } from 'lucide-react';
 import {
   localProjects,
   type LocalProject,
@@ -22,7 +22,7 @@ const wait = (milliseconds: number) => new Promise((resolve) => setTimeout(resol
 export default function VideoGenerationPanel({ project, photoAssets, capabilities, onProjectUpdated }: Props) {
   const [prompt, setPrompt] = useState('');
   const [duration, setDuration] = useState(5);
-  const [aspectRatio, setAspectRatio] = useState<VideoGenerationJob['status'] extends never ? never : '9:16' | '16:9' | '1:1' | '4:3' | '3:4' | '3:2' | '2:3'>('9:16');
+  const [aspectRatio, setAspectRatio] = useState<'9:16' | '16:9' | '1:1' | '4:3' | '3:4' | '3:2' | '2:3'>('9:16');
   const [resolution, setResolution] = useState<'480p' | '720p' | '1080p'>('480p');
   const [generateAudio, setGenerateAudio] = useState(true);
   const [referenceImageId, setReferenceImageId] = useState('');
