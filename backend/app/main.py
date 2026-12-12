@@ -5,6 +5,7 @@ import base64
 from io import BytesIO
 import httpx
 import hashlib
+import os
 import json
 import re
 import subprocess
