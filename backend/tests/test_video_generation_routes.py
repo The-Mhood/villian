@@ -48,6 +48,7 @@ def test_submit_and_poll_generation_job_is_project_scoped_and_persisted(tmp_path
     submitted = client.post(
         f"/api/projects/{project['id']}/video-generation/jobs",
         json={
+            "remote_ai_consent": True,
             "prompt": "A product shot with a slow camera push-in.",
             "duration_seconds": 5,
             "aspect_ratio": "9:16",
@@ -101,7 +102,7 @@ def test_completed_generation_downloads_into_project_as_local_asset(tmp_path, mo
     project = client.post("/api/projects", json={"title": "Generated asset"}).json()
     submitted = client.post(
         f"/api/projects/{project['id']}/video-generation/jobs",
-        json={"prompt": "A product shot with a slow camera push-in.", "duration_seconds": 5},
+        json={"remote_ai_consent": True, "prompt": "A product shot with a slow camera push-in.", "duration_seconds": 5},
     )
     assert submitted.status_code == 200
 
@@ -172,6 +173,7 @@ def test_image_to_video_resolves_local_photo_into_provider_input(tmp_path, monke
     submitted = client.post(
         f"/api/projects/{project['id']}/video-generation/jobs",
         json={
+            "remote_ai_consent": True,
             "prompt": "Animate the still with subtle movement.",
             "duration_seconds": 5,
             "reference_image_ids": [image_asset_id],
