@@ -126,7 +126,7 @@ def test_generation_submit_rejects_when_provider_is_not_configured(tmp_path, mon
     class UnconfiguredProvider(FakeVideoProvider):
         @property
         def capabilities(self):
-            return VideoGenerationCapabilities(provider_id="placeholder", configured=False)
+            return VideoGenerationCapabilities(provider_id="placeholder", display_name="Offline placeholder", configured=False)
 
     monkeypatch.setattr("app.main.get_video_generation_provider", lambda: UnconfiguredProvider())
     client = TestClient(app)
