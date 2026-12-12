@@ -48,6 +48,7 @@ export default function VideoGenerationPanel({ project, photoAssets, capabilitie
       });
       setJob(current);
       if (!current.job_id) throw new Error(current.message || 'The provider did not return a generation job ID.');
+      const jobId = current.job_id;
 
       for (let attempt = 0; attempt < 120; attempt += 1) {
         if (current.status === 'succeeded') {
@@ -63,7 +64,7 @@ export default function VideoGenerationPanel({ project, photoAssets, capabilitie
           break;
         }
         await wait(5000);
-        current = await localProjects.pollVideoGeneration(project.id, current.job_id);
+        current = await localProjects.pollVideoGeneration(project.id, jobId);
         setJob(current);
       }
       if (current.status === 'queued' || current.status === 'running') {
