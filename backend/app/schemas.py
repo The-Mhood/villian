@@ -275,6 +275,10 @@ class VideoEditPlan(BaseModel):
             raise ValueError("Reference shot coverage indices must be unique")
         if indices != sorted(indices):
             raise ValueError("Reference shot coverage must preserve reference sequence order")
+        if self.provider == "openai-agent":
+            missing_generation_prompts = [shot.reference_shot_index for shot in self.shot_coverage if shot.coverage == "generation_needed" and not (shot.generation_prompt and shot.generation_prompt.strip())]
+            if missing_generation_prompts:
+                raise ValueError(f"AI-planned generation-needed shots require generation prompts: {missing_generation_prompts}")
         return self
 
 
