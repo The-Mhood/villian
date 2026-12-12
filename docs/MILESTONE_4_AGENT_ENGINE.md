@@ -72,3 +72,8 @@ Still pending within the broader engine milestone: generative video, richer prog
 The workspace now supports inserting source segments, splitting a selected segment at its playhead, moving segments up/down, removing segments, saving the ordered sequence into the local project manifest, and rendering a concatenated MP4 with FFmpeg. The render path validates source-local ranges, normalizes clips to the first clip's output canvas and frame rate, verifies full output decode/duration, checks source-original integrity, and snapshots the previous edit state. Backend tests cover request validation, asset resolution/order, filter graph generation, persistence, and integrity checks.
 
 Current renderer boundary: all clips must share audio-presence layout (all audio-bearing or all silent). Mixed audio layouts, drag-and-drop, transitions, per-clip effects/volume, and a real local FFmpeg smoke test on the target Mac remain follow-up tasks.
+
+
+## Render job progress and cancellation
+
+Timeline rendering is submitted as an asynchronous local API job. The in-memory job record reports queued/running/cancelling/completed/failed/cancelled states, stage, progress percentage, message, result, and error. FFmpeg emits progress records while rendering and while full output decode is verified; the user may cancel during either process. The process is terminated, partial temporary output is removed, and the project edit state is only committed after successful output verification and a concurrent-edit check. Recent job history is bounded and process-local; no database/account integration is required. Tests cover asynchronous completion, cancel request handling, cancellation cleanup, and project-state preservation.
