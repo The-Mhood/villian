@@ -36,7 +36,7 @@ test('photo media import -> local reference analysis -> VIRALIZE render -> sourc
     `http://127.0.0.1:8000/api/projects/${project.id}/references/${referenceAsset.id}/analyze`,
     { data: { remote_ai_consent: false } },
   );
-  expect(analysis.status()).toBe(200);
+  if (analysis.status() !== 200) throw new Error(`Reference analysis failed (${analysis.status()}): ${await analysis.text()}`);
   expect(await analysis.json()).toMatchObject({ status: 'ready', media_kind: 'photo' });
 
   const viralize = await request.post(`http://127.0.0.1:8000/api/projects/${project.id}/viralize/photo`, {
