@@ -27,3 +27,11 @@ Villian Projects/
 *.jpeg
 *.png
 *.webp
+
+backend/.desktop-venv/
+backend/build/pyinstaller/
+src-tauri/target/
+src-tauri/binaries/villian-api-*
+src-tauri/icons/*.png
+src-tauri/icons/*.icns
+src-tauri/icons/*.ico
