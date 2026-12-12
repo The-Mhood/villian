@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Sparkles, Video, LoaderCircle } from 'lucide-react';
 import {
   localProjects,
@@ -8,6 +8,7 @@ import {
   type LocalAsset,
   type VideoGenerationCapabilities,
   type VideoGenerationJob,
+  type PlannedReferenceShotCoverage,
 } from '@/lib/local-api';
 
 type Props = {
@@ -15,11 +16,12 @@ type Props = {
   photoAssets: LocalAsset[];
   capabilities: VideoGenerationCapabilities;
   referenceBlueprint: BlueprintData | null;
+  plannedMissingShots: PlannedReferenceShotCoverage[];
   onProjectUpdated: (project: LocalProject) => void;
 };
 type BlueprintData = Record<string, unknown>;
 
-function buildBlueprintPrompt(blueprint: BlueprintData | null): string {
+function buildBlueprintPrompt(blueprint: BlueprintData | null, plannedShot: PlannedReferenceShotCoverage | null = null): string {
   if (!blueprint) return '';
   const details: string[] = [];
   const fields: [string, string][] = [
@@ -52,13 +54,14 @@ function buildBlueprintPrompt(blueprint: BlueprintData | null): string {
       if (typeof value === 'string' && value.trim()) details.push(`${label}: ${value.trim()}`);
     }
   }
+  if (plannedShot) details.unshift(`Planned missing shot #${plannedShot.reference_shot_index} at reference time ${plannedShot.reference_time_seconds.toFixed(2)}s. Planner rationale: ${plannedShot.rationale}`);
   if (!details.length) return '';
-  return ('Create an original, photorealistic video shot guided by this analyzed creative blueprint. Translate its visual grammar into new footage rather than copying exact source frames. Favor natural motion, believable camera behavior, and coherent continuity.\n\n' + details.join('\n')).slice(0, 10000);
+  return ('Create an original, photorealistic video shot guided by this analyzed creative blueprint. Translate its visual grammar into new footage rather than copying exact source frames. Favor natural motion, believable camera behavior, and coherent continuity. When filling a planned gap, address the specific shot and rationale above.\n\n' + details.join('\n')).slice(0, 10000);
 }
 
 const wait = (milliseconds: number) => new Promise((resolve) => setTimeout(resolve, milliseconds));
 
-export default function VideoGenerationPanel({ project, photoAssets, capabilities, referenceBlueprint, onProjectUpdated }: Props) {
+export default function VideoGenerationPanel({ project, photoAssets, capabilities, referenceBlueprint, plannedMissingShots, onProjectUpdated }: Props) {
   const [prompt, setPrompt] = useState('');
   const [duration, setDuration] = useState(5);
   const [aspectRatio, setAspectRatio] = useState<'9:16' | '16:9' | '1:1' | '4:3' | '3:4' | '3:2' | '2:3'>('9:16');
@@ -70,6 +73,15 @@ export default function VideoGenerationPanel({ project, photoAssets, capabilitie
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [generatedAssetUrl, setGeneratedAssetUrl] = useState('');
+  const [plannedShotCursor, setPlannedShotCursor] = useState(0);
+  const [draftedPlannedShotIndex, setDraftedPlannedShotIndex] = useState<number | null>(null);
+  const plannedShotSignature = plannedMissingShots.map((shot) => shot.reference_shot_index).join(':');
+  const nextPlannedShot = plannedMissingShots[plannedShotCursor] ?? null;
+
+  useEffect(() => {
+    setPlannedShotCursor(0);
+    setDraftedPlannedShotIndex(null);
+  }, [project.id, plannedShotSignature]);
   const estimatedRate = resolution === '480p' ? 0.02 : resolution === '720p' ? 0.03 : 0.14;
   const estimatedCost = duration * estimatedRate;
 
@@ -98,6 +110,10 @@ export default function VideoGenerationPanel({ project, photoAssets, capabilitie
             const refreshed = await localProjects.get(project.id);
             onProjectUpdated(refreshed);
             setGeneratedAssetUrl(localProjects.assetUrl(project.id, current.output_asset_id));
+            if (draftedPlannedShotIndex !== null) {
+              setPlannedShotCursor((cursor) => Math.min(cursor + 1, plannedMissingShots.length));
+              setDraftedPlannedShotIndex(null);
+            }
           }
           break;
         }
@@ -129,12 +145,13 @@ export default function VideoGenerationPanel({ project, photoAssets, capabilitie
       {!capabilities.configured && <small className="generation-status">Video generation is unavailable. Configure XAI_API_KEY in the local backend environment.</small>}
       <label className="generation-field">
         <span>Shot prompt</span>
-        <textarea value={prompt} onChange={(event) => { setPrompt(event.target.value); setRemoteGenerationConsent(false); }} placeholder="Describe the subject, scene, movement, camera angle, lighting and realism you need…" disabled={busy} rows={4}/>
+        <textarea value={prompt} onChange={(event) => { setPrompt(event.target.value); setRemoteGenerationConsent(false); setDraftedPlannedShotIndex(null); }} placeholder="Describe the subject, scene, movement, camera angle, lighting and realism you need…" disabled={busy} rows={4}/>
       </label>
       <button type="button" className="outline-button" onClick={() => {
-        const drafted = buildBlueprintPrompt(referenceBlueprint);
+        const drafted = buildBlueprintPrompt(referenceBlueprint, nextPlannedShot);
         if (!drafted) return;
         setPrompt(drafted);
+        setDraftedPlannedShotIndex(nextPlannedShot?.reference_shot_index ?? null);
         setRemoteGenerationConsent(false);
         const availableDurations = [3, 5, 6, 8, 10, 12, 15];
         if (typeof referenceBlueprint?.target_duration_seconds === 'number') {
@@ -145,7 +162,7 @@ export default function VideoGenerationPanel({ project, photoAssets, capabilitie
         if (typeof requestedRatio === 'string' && ['9:16', '16:9', '1:1', '4:3', '3:4', '3:2', '2:3'].includes(requestedRatio)) {
           setAspectRatio(requestedRatio as typeof aspectRatio);
         }
-      }} disabled={!referenceBlueprint || busy}>Draft prompt from analyzed blueprint</button>
+      }} disabled={!referenceBlueprint || busy}>{nextPlannedShot ? `Draft prompt for planned gap · shot ${nextPlannedShot.reference_shot_index}` : 'Draft prompt from analyzed blueprint'}</button>
       <div className="generation-options">
         <label className="generation-field"><span>Animate a photo (optional)</span>
           <select value={referenceImageId} onChange={(event) => { setReferenceImageId(event.target.value); setRemoteGenerationConsent(false); }} disabled={busy}>
