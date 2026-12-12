@@ -63,7 +63,7 @@ This tests the adapter contract with mocked HTTP responses; it does not claim th
 
 ## Opt-in live synthetic video AI checkpoint
 
-The live media smoke file also now exercises video-reference blueprint extraction and the structured video-edit planner on a tiny generated synthetic clip. It contains no personal/user media. This can consume provider credits and must be enabled explicitly.
+The live media smoke file now exercises synthetic photo blueprint extraction plus structured photo edit planning, and video-reference blueprint extraction plus structured video edit planning on a tiny generated synthetic clip. It contains no personal/user media. This can consume provider credits and must be enabled explicitly.
 
 ```bash
 cd backend
