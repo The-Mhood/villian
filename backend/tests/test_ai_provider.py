@@ -77,3 +77,23 @@ def test_xai_model_role_has_provider_default_when_override_is_blank(monkeypatch,
     monkeypatch.delenv(f"VILLIAN_XAI_{role}_MODEL", raising=False)
 
     assert ai_provider.model_for(role, "openai-default-model") == "grok-4.7"
+
+
+def test_configuration_summary_reports_active_xai_models_without_credentials(monkeypatch):
+    monkeypatch.setenv("VILLIAN_AI_PROVIDER", "xai")
+    monkeypatch.setenv("XAI_API_KEY", "secret-test-key")
+    monkeypatch.setenv("VILLIAN_XAI_VISION_MODEL", "vision-test-model")
+    monkeypatch.setenv("VILLIAN_XAI_AGENT_MODEL", "agent-test-model")
+    monkeypatch.setenv("VILLIAN_XAI_QC_MODEL", "qc-test-model")
+
+    summary = ai_provider.configuration_summary()
+
+    assert summary["provider"] == "xai"
+    assert summary["configured"] is True
+    assert summary["models"] == {
+        "vision": "vision-test-model",
+        "agent": "agent-test-model",
+        "quality_control": "qc-test-model",
+    }
+    assert summary["credentials_exposed"] is False
+    assert "secret-test-key" not in repr(summary)
