@@ -9,7 +9,7 @@ from io import BytesIO
 
 from PIL import Image
 from pillow_heif import register_heif_opener
-from openai import OpenAI
+from app.ai_provider import client as provider_client, is_configured as provider_is_configured, model_for
 
 register_heif_opener()
 
@@ -17,11 +17,11 @@ from app.schemas import PhotoBlueprint, VideoBlueprint, SourceReferenceCompatibi
 
 
 def is_configured() -> bool:
-    return bool(os.environ.get("OPENAI_API_KEY", "").strip())
+    return provider_is_configured()
 
 
-def _client() -> OpenAI:
-    return OpenAI(api_key=os.environ["OPENAI_API_KEY"])
+def _client():
+    return provider_client()
 
 
 def _image_data_url(path: Path) -> str:
@@ -46,7 +46,7 @@ def analyze_photo_with_vision(path: Path) -> PhotoBlueprint:
         "beautification or artificial cinematic effects."
     )
     response = _client().responses.parse(
-        model=os.getenv("VILLIAN_VISION_MODEL", "gpt-6.2-astra"),
+        model=model_for("VISION", "gpt-6.2-astra"),
         input=[{"role": "user", "content": [
             {"type": "input_text", "text": prompt},
             {"type": "input_image", "image_url": _image_data_url(path), "detail": "high"},
