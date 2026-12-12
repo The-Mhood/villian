@@ -15,6 +15,7 @@ from openai import APIError
 from dotenv import load_dotenv
 
 from app.ai_reference import analyze_photo_with_vision, analyze_video_with_vision, compare_video_blueprints_with_vision, is_configured
+from app.ai_provider import selected_provider
 from app.reference_analysis import analyze_reference
 from app.schemas import AnalyzeReferenceRequest, BlueprintResponse, MediaKind, PhotoBlueprint, ViralizePhotoRequest, ViralizePhotoResponse, VideoBlueprint, ViralizeVideoRequest, ViralizeVideoResponse, SourceReferenceCompatibility, ManualPhotoEditRequest, ManualVideoEditRequest, TimelineRenderRequest, TimelineClip, TimelineRenderJobResponse, ManualEditResponse, AssetProfileResponse, AgentChatRequest, AgentChatPhotoResponse, AgentChatVideoResponse
 from app.viralize_service import run_photo_viralize
@@ -120,7 +121,7 @@ def capabilities() -> dict[str, object]:
         "viralize_render": True,
         "photo_viralize_render": True,
         "video_viralize_render": True,
-        "note": "Photo and video VIRALIZE render endpoints are available. Video processing requires FFmpeg/ffprobe; optional AI planning/review and image generation require explicit consent and a locally configured OpenAI key.",
+        "note": "Photo and video VIRALIZE render endpoints are available. Video processing requires FFmpeg/ffprobe; optional AI planning/review require explicit consent and the selected provider key configured locally; generative photo editing specifically requires an OpenAI key.",
     }
 
 
@@ -302,7 +303,7 @@ def projects_analyze_reference(project_id: str, asset_id: str, payload: AnalyzeR
                 blueprint.source_frame_rate_fps = local_blueprint.source_frame_rate_fps
                 blueprint.target_duration_seconds = local_blueprint.target_duration_seconds
                 blueprint.limitations.extend(item for item in local_blueprint.limitations if item not in blueprint.limitations)
-            provider = "openai-vision"
+            provider = "xai-vision" if selected_provider() == "xai" else "openai-vision"
     except (ValueError, RuntimeError, subprocess.SubprocessError, OSError) as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
