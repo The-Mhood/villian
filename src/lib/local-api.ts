@@ -13,6 +13,21 @@ export type VideoGenerationCapabilities = {
   notes: string[];
 };
 
+export type ImageGenerationRequest = {
+  prompt: string;
+  aspect_ratio: '9:16' | '16:9' | '1:1' | '4:3' | '3:4' | '3:2' | '2:3';
+  resolution: '1k' | '2k';
+  quality: 'low' | 'medium' | 'high' | 'auto';
+  remote_ai_consent: boolean;
+};
+export type ImageGenerationResult = {
+  status: 'ready';
+  provider_id: string;
+  model: string;
+  output_asset_id: string;
+  message: string;
+};
+
 export type VideoGenerationJob = {
   project_id: string;
   provider_id: string;
@@ -174,6 +189,7 @@ export const localProjects = {
   videoGenerationCapabilities: () => request<VideoGenerationCapabilities>('/api/video-generation/capabilities'),
   submitVideoGeneration: (projectId: string, payload: VideoGenerationRequest) => request<VideoGenerationJob>(`/api/projects/${encodeURIComponent(projectId)}/video-generation/jobs`, { method: 'POST', body: JSON.stringify(payload) }),
   pollVideoGeneration: (projectId: string, jobId: string) => request<VideoGenerationJob>(`/api/projects/${encodeURIComponent(projectId)}/video-generation/jobs/${encodeURIComponent(jobId)}`),
+  generateImage: (projectId: string, payload: ImageGenerationRequest) => request<ImageGenerationResult>(`/api/projects/${encodeURIComponent(projectId)}/image-generation`, { method: 'POST', body: JSON.stringify(payload) }),
   list: () => request<LocalProject[]>('/api/projects'),
   create: (title: string) => request<LocalProject>('/api/projects', { method: 'POST', body: JSON.stringify({ title }) }),
   get: (id: string) => request<LocalProject>(`/api/projects/${encodeURIComponent(id)}`),
