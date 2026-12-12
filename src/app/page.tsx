@@ -5,6 +5,7 @@ import {
   Aperture, AudioLines, Clapperboard, FolderOpen, Image as ImageIcon, Layers3,
   Plus, Settings2, Sparkles, Upload, Video, WandSparkles, X, RefreshCw,
 } from 'lucide-react';
+import MultiClipTimeline from '@/components/MultiClipTimeline';
 import { localProjects, type LocalProject, type PhotoViralizeResult, type VideoViralizeResult, type ManualEditResult, type ManualEditOperation, type AssetProfile, type AgentChatResult, type ReferenceRequirements, type VideoGenerationCapabilities } from '@/lib/local-api';
 
 type Mode = 'video' | 'photo';
@@ -533,6 +534,7 @@ export default function Home() {
               {manualVideoResult && <div className="asset-list"><strong>{manualVideoResult.message}</strong><small>Recovery snapshot saved ({manualVideoResult.snapshot_id.slice(0,8)}…)</small><div className="media-preview"><video controls preload="metadata" src={localProjects.renderUrl(project!.id,manualVideoResult.run_id)}/><small>Manual video edit preview</small></div><a className="asset-open" href={localProjects.renderUrl(project!.id,manualVideoResult.run_id)} target="_blank" rel="noreferrer">Open manual video result</a><button className="asset-open" onClick={()=>{void restoreManualVideoSnapshot();}} disabled={busy}>Restore previous edit state</button></div>}
             </div>}
           </section>
+          {mode === 'video' && project && <MultiClipTimeline project={project} videoAssets={videoSourceAssets} setProject={setProject} />}
           <section className="panel viralize-panel">
             <div className="viralize-content"><div className="viralize-icon"><Sparkles size={20}/></div><div><h2>{mode === 'photo' ? 'VIRALIZE Photo' : 'VIRALIZE Video'}</h2><p>{mode === 'photo' ? 'Run a restrained creative plan against your original photo. A recovery snapshot is saved before the edit state changes.' : 'Run the video creative planner and FFmpeg editing engine against your source and reference. The original video remains untouched.'}</p></div></div>
             {mode === 'photo' && <div className="asset-list">
