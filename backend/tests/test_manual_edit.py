@@ -334,3 +334,51 @@ def test_multi_clip_renderer_rejects_segment_end_beyond_source_duration(tmp_path
     with pytest.raises(ValueError, match="exceeds its source duration"):
         render_multi_clip_timeline("project-id", project_dir, {}, clips)
     assert not (project_dir / "snapshots").exists()
+
+
+def test_timeline_render_job_cancellation_preserves_project_state(tmp_path, monkeypatch):
+    import threading
+    import time
+    from app.manual_edit_service import TimelineRenderCancelled
+
+    monkeypatch.setenv("VILLIAN_HOME", str(tmp_path / "projects"))
+    client = TestClient(app)
+    project = client.post("/api/projects", json={"title": "Cancel timeline"}).json()
+    upload = client.post(
+        f"/api/projects/{project['id']}/assets",
+        data={"media_kind": "video", "category": "media"},
+        files={"file": ("source.mp4", b"source bytes", "video/mp4")},
+    )
+    assert upload.status_code == 201
+    source_id = upload.json()["assets"][-1]["id"]
+    original_state = client.get(f"/api/projects/{project['id']}").json()["edit_state"]
+    started = threading.Event()
+
+    def fake_render(project_id, project_directory, current_edit_state, clips, progress_callback=None, cancel_event=None):
+        started.set()
+        if progress_callback:
+            progress_callback(20.0, "rendering")
+        assert cancel_event is not None
+        cancel_event.wait(timeout=2)
+        raise TimelineRenderCancelled("Timeline render cancelled by user.")
+
+    monkeypatch.setattr("app.main.render_multi_clip_timeline", fake_render)
+    response = client.post(
+        f"/api/projects/{project['id']}/timeline/render",
+        json={"clips": [{"clip_id": "a" * 32, "asset_id": source_id, "start_seconds": 0, "end_seconds": 1.5}]},
+    )
+    assert response.status_code == 202, response.text
+    job_id = response.json()["job_id"]
+    assert started.wait(timeout=1)
+    cancel_response = client.post(f"/api/projects/{project['id']}/timeline/jobs/{job_id}/cancel")
+    assert cancel_response.status_code == 200
+    assert cancel_response.json()["status"] in {"cancelling", "cancelled"}
+
+    final_job = None
+    for _ in range(100):
+        final_job = client.get(f"/api/projects/{project['id']}/timeline/jobs/{job_id}").json()
+        if final_job["status"] in {"completed", "failed", "cancelled"}:
+            break
+        time.sleep(0.01)
+    assert final_job is not None and final_job["status"] == "cancelled", final_job
+    assert client.get(f"/api/projects/{project['id']}").json()["edit_state"] == original_state
