@@ -1,6 +1,9 @@
 from __future__ import annotations
 
 from pathlib import Path
+import base64
+from io import BytesIO
+import httpx
 import hashlib
 import json
 import re
@@ -20,9 +23,9 @@ from app.reference_analysis import analyze_reference
 from app.schemas import AnalyzeReferenceRequest, BlueprintResponse, MediaKind, PhotoBlueprint, ViralizePhotoRequest, ViralizePhotoResponse, VideoBlueprint, ViralizeVideoRequest, ViralizeVideoResponse, SourceReferenceCompatibility, ManualPhotoEditRequest, ManualVideoEditRequest, TimelineRenderRequest, TimelineClip, TimelineRenderJobResponse, ManualEditResponse, AssetProfileResponse, AgentChatRequest, AgentChatPhotoResponse, AgentChatVideoResponse
 from app.viralize_service import run_photo_viralize
 from app.video_viralize_service import run_video_viralize
-from app.video_generation import get_video_generation_provider
+from app.video_generation import get_video_generation_provider, VideoGenerationRequest, VideoGenerationJob, GenerationJobStatus
 from app.manual_edit_service import apply_manual_photo_edit, apply_manual_video_edit, render_multi_clip_timeline, TimelineRenderCancelled, _resolve_base
-from app.agent_chat_service import run_photo_agent_chat, run_video_agent_chat
+from app.agent_chat_service import run_photo_agent_chat, run_video_agent_chat, _atomic_json
 from app.photo_editing import measure_photo
 from app.video_editing import probe_video
 from app.reference_requirements import build_video_requirements
