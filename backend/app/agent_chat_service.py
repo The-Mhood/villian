@@ -136,7 +136,7 @@ def run_photo_agent_chat(
     remote_ai_consent: bool,
 ) -> AgentChatPhotoResponse:
     if not remote_ai_consent:
-        raise ValueError("Agent chat requires explicit consent to send the source photo and candidate frames to OpenAI")
+        raise ValueError("Agent chat requires explicit consent to send the source photo and candidate frames to the selected remote AI provider")
     if not provider_is_configured():
         raise RuntimeError("Agent chat requires the selected AI provider API key configured locally")
 
@@ -276,9 +276,9 @@ def run_video_agent_chat(
     remote_ai_consent: bool,
 ) -> AgentChatVideoResponse:
     if not remote_ai_consent:
-        raise ValueError("Agent chat requires explicit consent to send sampled source/output frames to OpenAI")
-    if not os.environ.get("OPENAI_API_KEY", "").strip():
-        raise RuntimeError("Agent chat requires an OpenAI API key configured in backend/.env")
+        raise ValueError("Agent chat requires explicit consent to send sampled source/output frames to the selected remote AI provider")
+    if not provider_is_configured():
+        raise RuntimeError("Agent chat requires the selected AI provider API key configured locally")
 
     base_path, base_relative = _resolve_base(project_directory, source_asset_id, source_relative_path, current_edit_state, "video")
     previous_plan = _prior_video_plan(current_edit_state, source_asset_id)
