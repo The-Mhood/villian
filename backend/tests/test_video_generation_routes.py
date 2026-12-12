@@ -198,3 +198,63 @@ def test_video_generation_requires_explicit_remote_consent(tmp_path, monkeypatch
     )
     assert response.status_code == 400
     assert "consent" in response.json()["detail"].lower()
+
+
+def test_slow_video_poll_does_not_block_submitting_another_job(tmp_path, monkeypatch):
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Event
+
+    monkeypatch.setenv("VILLIAN_HOME", str(tmp_path / "projects"))
+    poll_started = Event()
+    release_poll = Event()
+
+    class ConcurrentProvider(FakeVideoProvider):
+        def submit(self, request):
+            job_id = "test-job-001" if "first" in request.prompt else "test-job-002"
+            return VideoGenerationJob(
+                provider_id="xai-imagine",
+                status=GenerationJobStatus.QUEUED,
+                job_id=job_id,
+                message="queued",
+                is_placeholder=False,
+            )
+
+        def poll(self, job_id):
+            if job_id == "test-job-001":
+                poll_started.set()
+                assert release_poll.wait(timeout=5), "test did not release the slow provider poll"
+            return VideoGenerationJob(
+                provider_id="xai-imagine",
+                status=GenerationJobStatus.RUNNING,
+                job_id=job_id,
+                message="running",
+                is_placeholder=False,
+            )
+
+    monkeypatch.setattr("app.main.get_video_generation_provider", lambda: ConcurrentProvider())
+    client = TestClient(app)
+    project = client.post("/api/projects", json={"title": "Concurrent jobs"}).json()
+    endpoint = f"/api/projects/{project['id']}/video-generation/jobs"
+    first = client.post(
+        endpoint,
+        json={"remote_ai_consent": True, "prompt": "first generated shot", "duration_seconds": 5},
+    )
+    assert first.status_code == 200
+
+    with ThreadPoolExecutor(max_workers=2) as executor:
+        polling = executor.submit(client.get, f"{endpoint}/test-job-001")
+        assert poll_started.wait(timeout=3), "provider poll did not start"
+        second_submit = executor.submit(
+            client.post,
+            endpoint,
+            json={"remote_ai_consent": True, "prompt": "second unrelated shot", "duration_seconds": 5},
+        )
+        try:
+            second = second_submit.result(timeout=2)
+            assert second.status_code == 200, second.text
+            assert second.json()["job_id"] == "test-job-002"
+        finally:
+            release_poll.set()
+        polled = polling.result(timeout=5)
+        assert polled.status_code == 200, polled.text
+        assert polled.json()["status"] == "running"
