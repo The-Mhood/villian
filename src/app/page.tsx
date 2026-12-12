@@ -460,7 +460,7 @@ export default function Home() {
   </main>;
   return <main className="studio-shell">
     <aside className="sidebar">
-      <div className="brand"><span className="brand-mark"><Aperture size={21}/></span><span>VILLIAN</span><span className="local-pill">LOCAL</span></div>
+      <div className="brand"><span className="brand-mark"><Aperture size={19} strokeWidth={1.7}/></span><span>VILLIAN</span><span className="local-pill">LOCAL</span></div>
       <button className="new-project" onClick={createProject} disabled={busy}><Plus size={16}/> New project</button>
       <div className="side-label">WORKSPACE</div>
       <button className="side-item active"><Layers3 size={17}/> Studio</button>
