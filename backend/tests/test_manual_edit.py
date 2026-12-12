@@ -478,3 +478,36 @@ def test_timeline_clip_rejects_fade_longer_than_segment():
             end_seconds=1,
             audio_fade_in_seconds=1.5,
         )
+
+
+def test_multi_clip_filter_graph_builds_video_and_audio_crossfades(tmp_path):
+    from app.manual_edit_service import _build_multi_clip_filter_graph
+    from app.schemas import TimelineClip
+
+    clips = [
+        (TimelineClip(clip_id="a" * 32, asset_id="1" * 32, start_seconds=0, end_seconds=3, transition_out="crossfade", transition_duration_seconds=0.75), tmp_path / "one.mp4", "one.mp4"),
+        (TimelineClip(clip_id="b" * 32, asset_id="2" * 32, start_seconds=0, end_seconds=2), tmp_path / "two.mp4", "two.mp4"),
+    ]
+    profiles = [dict(VIDEO_PROFILE, duration_seconds=3.0, audio_present=True), dict(VIDEO_PROFILE, duration_seconds=2.0, audio_present=True)]
+
+    graph = _build_multi_clip_filter_graph(clips, profiles, 1280, 720, 30.0, True)
+
+    assert "[v0][v1]xfade=transition=fade:duration=0.750:offset=2.250[vx1]" in graph
+    assert "[a0][a1]acrossfade=d=0.750:c1=tri:c2=tri[ax1]" in graph
+    assert "[vx1]null[vout]" in graph
+    assert "[ax1]anull[aout]" in graph
+
+
+def test_timeline_clip_crossfade_requires_positive_duration():
+    import pytest
+    from pydantic import ValidationError
+    from app.schemas import TimelineClip
+
+    with pytest.raises(ValidationError, match="positive duration"):
+        TimelineClip(
+            clip_id="a" * 32,
+            asset_id="1" * 32,
+            start_seconds=0,
+            end_seconds=2,
+            transition_out="crossfade",
+        )
