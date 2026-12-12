@@ -134,7 +134,7 @@ def test_generation_submit_rejects_when_provider_is_not_configured(tmp_path, mon
     project = client.post("/api/projects", json={"title": "No provider"}).json()
     response = client.post(
         f"/api/projects/{project['id']}/video-generation/jobs",
-        json={"prompt": "A product shot with a slow camera push-in.", "duration_seconds": 5},
+        json={"remote_ai_consent": True, "prompt": "A product shot with a slow camera push-in.", "duration_seconds": 5},
     )
     assert response.status_code == 503
     assert "XAI_API_KEY" in response.json()["detail"]
