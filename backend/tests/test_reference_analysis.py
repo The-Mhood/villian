@@ -95,7 +95,7 @@ def test_video_metadata_normalizes_aspect_and_frame_rate(tmp_path, monkeypatch):
 
     video_path = tmp_path / "reference.mp4"
     video_path.write_bytes(b"placeholder")
-    monkeypatch.setattr("app.reference_analysis.shutil.which", lambda name: "ffprobe")
+    monkeypatch.setattr("app.reference_analysis.shutil.which", lambda name: "ffprobe" if name == "ffprobe" else None)
     monkeypatch.setattr(
         "app.reference_analysis.subprocess.run",
         lambda *args, **kwargs: SimpleNamespace(stdout=json.dumps({
