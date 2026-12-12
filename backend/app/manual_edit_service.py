@@ -410,11 +410,16 @@ def render_multi_clip_timeline(
     target_height -= target_height % 2
     target_fps = float(profiles[0].get("fps") or 30.0)
     expected_duration = 0.0
-    for clip, _, profile in zip((item[0] for item in clips), (item[1] for item in clips), profiles):
+    for index, (clip, _, profile) in enumerate(clips):
         duration = profile.get("duration_seconds")
         if duration is None or clip.end_seconds > float(duration) + 0.05:
             raise ValueError("Timeline clip end exceeds its source duration")
-        expected_duration += clip.end_seconds - clip.start_seconds
+        segment_duration = clip.end_seconds - clip.start_seconds
+        if index < len(clips) - 1 and clip.transition_out == "crossfade":
+            next_duration = clips[index + 1][0].end_seconds - clips[index + 1][0].start_seconds
+            if clip.transition_duration_seconds > next_duration:
+                raise ValueError("Crossfade duration cannot exceed the next clip's segment duration")
+        expected_duration += segment_duration
     expected_duration -= sum(
         clip.transition_duration_seconds
         for clip, _, _ in clips[:-1]
