@@ -161,6 +161,14 @@ class BlueprintResponse(BaseModel):
     message: str
 
 
+class GenerateImageRequest(BaseModel):
+    prompt: str = Field(min_length=20, max_length=12000)
+    aspect_ratio: Literal["9:16", "16:9", "1:1", "4:3", "3:4", "3:2", "2:3"] = "1:1"
+    resolution: Literal["1k", "2k"] = "2k"
+    quality: Literal["low", "medium", "high", "auto"] = "medium"
+    remote_ai_consent: bool = False
+
+
 class AnalyzeReferenceRequest(BaseModel):
     remote_ai_consent: bool = False
 
