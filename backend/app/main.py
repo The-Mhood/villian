@@ -15,11 +15,11 @@ from dotenv import load_dotenv
 
 from app.ai_reference import analyze_photo_with_vision, analyze_video_with_vision, compare_video_blueprints_with_vision, is_configured
 from app.reference_analysis import analyze_reference
-from app.schemas import AnalyzeReferenceRequest, BlueprintResponse, MediaKind, PhotoBlueprint, ViralizePhotoRequest, ViralizePhotoResponse, VideoBlueprint, ViralizeVideoRequest, ViralizeVideoResponse, SourceReferenceCompatibility, ManualPhotoEditRequest, ManualVideoEditRequest, ManualEditResponse, AssetProfileResponse, AgentChatRequest, AgentChatPhotoResponse, AgentChatVideoResponse
+from app.schemas import AnalyzeReferenceRequest, BlueprintResponse, MediaKind, PhotoBlueprint, ViralizePhotoRequest, ViralizePhotoResponse, VideoBlueprint, ViralizeVideoRequest, ViralizeVideoResponse, SourceReferenceCompatibility, ManualPhotoEditRequest, ManualVideoEditRequest, TimelineRenderRequest, ManualEditResponse, AssetProfileResponse, AgentChatRequest, AgentChatPhotoResponse, AgentChatVideoResponse
 from app.viralize_service import run_photo_viralize
 from app.video_viralize_service import run_video_viralize
 from app.video_generation import get_video_generation_provider
-from app.manual_edit_service import apply_manual_photo_edit, apply_manual_video_edit, _resolve_base
+from app.manual_edit_service import apply_manual_photo_edit, apply_manual_video_edit, render_multi_clip_timeline, _resolve_base
 from app.agent_chat_service import run_photo_agent_chat, run_video_agent_chat
 from app.photo_editing import measure_photo
 from app.video_editing import probe_video
@@ -713,6 +713,50 @@ def projects_manual_video_edit(project_id: str, payload: ManualVideoEditRequest)
                 (directory / output_relative).unlink(missing_ok=True)
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
+
+
+@app.post("/api/projects/{project_id}/timeline/render", response_model=ManualEditResponse)
+def projects_render_timeline(project_id: str, payload: TimelineRenderRequest) -> ManualEditResponse:
+    try:
+        project = get_project(project_id)
+        directory = project_directory(project_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail="Invalid project id") from exc
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail="Project not found") from exc
+
+    resolved_clips: list[tuple[object, Path, str]] = []
+    for clip in payload.clips:
+        asset = next(
+            (item for item in project.assets if item.get("id") == clip.asset_id and item.get("category") == "media" and item.get("media_kind") == "video"),
+            None,
+        )
+        if asset is None:
+            raise HTTPException(status_code=404, detail=f"Timeline source asset not found: {clip.asset_id}")
+        relative = Path(str(asset.get("storage_path", "")))
+        if relative.is_absolute() or ".." in relative.parts:
+            raise HTTPException(status_code=400, detail="Invalid timeline source asset path")
+        source_path = (directory / relative).resolve()
+        if directory.resolve() not in source_path.parents or not source_path.is_file():
+            raise HTTPException(status_code=404, detail="Timeline source video file not found")
+        resolved_clips.append((clip, source_path, relative.as_posix()))
+
+    result: ManualEditResponse | None = None
+    try:
+        result = render_multi_clip_timeline(
+            project_id=project_id,
+            project_directory=directory,
+            current_edit_state=project.edit_state,
+            clips=resolved_clips,  # validated project-local assets only
+        )
+        update_project(project_id, ProjectUpdate(edit_state=result.edit_state))
+        return result
+    except (ValueError, RuntimeError, OSError, subprocess.SubprocessError) as exc:
+        if result is not None:
+            output_relative = Path(str(result.edit_state.get("output_path", "")))
+            if not output_relative.is_absolute() and ".." not in output_relative.parts:
+                (directory / output_relative).unlink(missing_ok=True)
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
 
 
 @app.post("/api/projects/{project_id}/agent-chat/photo", response_model=AgentChatPhotoResponse)
