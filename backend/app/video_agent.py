@@ -4,7 +4,7 @@ import json
 import os
 from pathlib import Path
 
-from openai import OpenAI
+from app.ai_provider import client as provider_client, is_configured as provider_is_configured, model_for
 
 from app.ai_reference import _sample_video_frames
 from app.schemas import VideoBlueprint, VideoEditPlan
@@ -19,7 +19,7 @@ def plan_video_edit(
     previous_plan: VideoEditPlan | None = None,
     user_instruction: str | None = None,
 ) -> VideoEditPlan:
-    if not remote_ai_consent or not os.environ.get("OPENAI_API_KEY", "").strip():
+    if not remote_ai_consent or not provider_is_configured():
         return build_local_video_plan(source_path, reference)
 
     source_profile = probe_video(source_path)
@@ -63,7 +63,7 @@ def plan_video_edit(
         })
         content.append({"type": "input_image", "image_url": frame_data_url, "detail": "high"})
 
-    response = OpenAI(api_key=os.environ["OPENAI_API_KEY"]).responses.parse(
+    response = provider_client().responses.parse(
         model=os.getenv("VILLIAN_AGENT_MODEL", "gpt-6.2-astra"),
         input=[{"role": "user", "content": content}],
         text_format=VideoEditPlan,
