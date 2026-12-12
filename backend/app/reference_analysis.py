@@ -11,6 +11,7 @@ from typing import Any
 
 from PIL import Image, ImageFilter, ImageStat, UnidentifiedImageError
 
+from app.media_utils import find_media_executable
 from app.schemas import Confidence, PhotoBlueprint, VideoBlueprint
 
 
@@ -52,7 +53,7 @@ def analyze_photo(path: Path) -> PhotoBlueprint:
 
 def analyze_video(path: Path) -> VideoBlueprint:
     """Extract objective container/stream data when ffprobe is installed."""
-    executable = shutil.which("ffprobe")
+    executable = find_media_executable("ffprobe")
     limitations = [
         "This local pass measures stream metadata and, when FFmpeg is available, estimates scene-cut timestamps. Scene understanding, camera/lens look, lighting, and grade interpretation require a vision agent.",
     ]
@@ -86,7 +87,7 @@ def analyze_video(path: Path) -> VideoBlueprint:
             frame_rate = None
     cut_timestamps: list[float] = []
     cut_density = None
-    ffmpeg = shutil.which("ffmpeg")
+    ffmpeg = find_media_executable("ffmpeg")
     if ffmpeg and video and duration and duration > 0:
         scene_command = [
             ffmpeg, "-hide_banner", "-i", str(path), "-vf",
