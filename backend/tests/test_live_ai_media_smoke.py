@@ -3,6 +3,9 @@ import os
 from io import BytesIO
 
 import pytest
+from dotenv import load_dotenv
+
+load_dotenv()
 from PIL import Image, ImageDraw
 
 pytestmark = pytest.mark.skipif(
