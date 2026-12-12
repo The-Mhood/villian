@@ -279,7 +279,7 @@ export default function VideoGenerationPanel({ project, photoAssets, capabilitie
           {busy ? <><LoaderCircle size={15} className="generation-spinner"/> Generating shot…</> : <><Sparkles size={15}/> Generate video shot</>}
         </button>
         {job && <span className="tag muted-tag">{job.status.toUpperCase()}</span>}
-        {remainingPlannedCount > 0 && <button type="button" className="outline-button" onClick={() => { void generateAllPlannedShots(); }} disabled={!capabilities.configured || busy || !remoteGenerationConsent || !canBatchPlannedShots}>Generate all {remainingPlannedCount} planned gaps · ~$\${estimatedBatchCost.toFixed(2)}</button>}
+        {remainingPlannedCount > 0 && <button type="button" className="outline-button" onClick={() => { void generateAllPlannedShots(); }} disabled={!capabilities.configured || busy || !remoteGenerationConsent || !canBatchPlannedShots}>Generate all {remainingPlannedCount} planned gaps · ~${estimatedBatchCost.toFixed(2)}</button>}
       </div>
       {batchProgress.total > 0 && <small className="generation-status">Planned-shot batch progress: {batchProgress.completed}/{batchProgress.total} completed.</small>}
       {job && <small className="generation-status">{job.message}</small>}
