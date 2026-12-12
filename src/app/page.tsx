@@ -24,6 +24,7 @@ export default function Home() {
   const [analyzingReferenceId, setAnalyzingReferenceId] = useState<string | null>(null);
   const [remoteVisionConfigured, setRemoteVisionConfigured] = useState(false);
   const [remoteAiProvider, setRemoteAiProvider] = useState<'openai' | 'xai'>('openai');
+  const [imageEditProvider, setImageEditProvider] = useState<'openai' | 'xai'>('openai');
   const [videoGenerationCapabilities, setVideoGenerationCapabilities] = useState<VideoGenerationCapabilities | null>(null);
   const [remoteAiConsent, setRemoteAiConsent] = useState(false);
   const [selectedBlueprintAssetId, setSelectedBlueprintAssetId] = useState<string | null>(null);
@@ -93,7 +94,7 @@ export default function Home() {
     (async () => {
       try {
         const capabilities = await localProjects.capabilities();
-        if (active) { setRemoteVisionConfigured(capabilities.remote_vision_configured); setRemoteAiProvider(capabilities.remote_ai_provider); }
+        if (active) { setRemoteVisionConfigured(capabilities.remote_vision_configured); setRemoteAiProvider(capabilities.remote_ai_provider); setImageEditProvider(capabilities.image_edit_provider); }
         const generationCapabilities = await localProjects.videoGenerationCapabilities();
         if (active) setVideoGenerationCapabilities(generationCapabilities);
         const rows = await localProjects.list();
@@ -543,7 +544,7 @@ export default function Home() {
             {mode === 'photo' && <div className="asset-list">
               <label className="asset-name">Source photo<select value={selectedPhotoSource?.id ?? ''} onChange={(e)=>{setSelectedPhotoSourceId(e.target.value || null);setManualPhotoExposure(0);setManualPhotoContrast(1);setManualPhotoSaturation(1);setManualPhotoSharpness(1);setManualPhotoCropZoom(1);setManualPhotoRotation(0);setManualPhotoResult(null);setViralizeResult(null);}} disabled={busy}><option value="">Choose source photo</option>{photoSourceAssets.map((asset)=><option key={asset.id} value={asset.id}>{asset.original_name}</option>)}</select></label>
               <label className="asset-name">Analyzed reference<select value={selectedPhotoReference?.id ?? ''} onChange={(e)=>{setSelectedPhotoReferenceId(e.target.value || null);setViralizeResult(null);}} disabled={busy}><option value="">Choose analyzed reference</option>{photoReferenceAssets.map((asset)=><option key={asset.id} value={asset.id}>{asset.original_name}</option>)}</select></label>
-              {remoteVisionConfigured && <label className="reference-saved"><input type="checkbox" checked={viralizeRemoteConsent} onChange={(e)=>setViralizeRemoteConsent(e.target.checked)} /> I consent to sending my source photo, saved blueprint, and candidate edit to {remoteAiProvider.toUpperCase()} for creative planning and quality review. If the plan requires a content-aware edit, the source/intermediate photo will also be sent to the OpenAI image-edit API. Local deterministic planning is available without consent.</label>}
+              {remoteVisionConfigured && <label className="reference-saved"><input type="checkbox" checked={viralizeRemoteConsent} onChange={(e)=>setViralizeRemoteConsent(e.target.checked)} /> I consent to sending my source photo, saved blueprint, and candidate edit to {remoteAiProvider.toUpperCase()} for creative planning and quality review. If the plan requires a content-aware edit, the source/intermediate photo will also be sent to the {imageEditProvider.toUpperCase()} image-edit API. Local deterministic planning is available without consent.</label>}
             </div>}
             {mode === 'video' && <div className="asset-list">
               <label className="asset-name">Source video<select value={selectedVideoSource?.id ?? ''} onChange={(e)=>{setSelectedVideoSourceId(e.target.value || null);setManualVideoExposure(0);setManualVideoContrast(1);setManualVideoSaturation(1);setManualVideoSharpness(1);setManualVideoCropZoom(1);setManualVideoVolume(1);setManualVideoFadeOut(0);setManualVideoTrimStart(0);setManualVideoTrimEnd(0);setVideoProfile(null);setManualVideoResult(null);setViralizeVideoResult(null);}} disabled={busy}><option value="">Choose source video</option>{videoSourceAssets.map((asset)=><option key={asset.id} value={asset.id}>{asset.original_name}</option>)}</select></label>
@@ -559,7 +560,7 @@ export default function Home() {
           <div className="panel-heading"><div><span className="step">06</span><h2>Editing agent</h2></div><span className="tag muted-tag">TARGETED REFINEMENT</span></div>
           <p className="panel-desc">Describe one specific change to the selected {mode} source. The agent returns a bounded replacement edit plan; it does not generate new video footage. Your source stays unchanged and a recovery snapshot is created.</p>
           <textarea className="agent-input" value={agentChatMessage} onChange={(e)=>setAgentChatMessage(e.target.value)} placeholder={mode === 'video' ? "Example: Slightly increase contrast and keep the original framing." : "Example: Warm the white balance slightly and preserve the subject."} rows={3} disabled={busy}/>
-          <label className="reference-saved agent-consent"><input type="checkbox" checked={agentChatRemoteConsent} onChange={(e)=>setAgentChatRemoteConsent(e.target.checked)} disabled={busy}/> I explicitly consent to sending the selected source media and candidate frames to {remoteAiProvider.toUpperCase()} for this edit request and its quality review.</label>
+          <label className="reference-saved agent-consent"><input type="checkbox" checked={agentChatRemoteConsent} onChange={(e)=>setAgentChatRemoteConsent(e.target.checked)} disabled={busy}/> I explicitly consent to sending the selected source media and candidate frames to {remoteAiProvider.toUpperCase()} for this edit request and its quality review. If a photo generation edit is required, the source image is also sent to the {imageEditProvider.toUpperCase()} image-edit API.</label>
           <button className="viralize-button" onClick={()=>{void sendAgentChat();}} disabled={busy || !agentChatMessage.trim() || !(mode === 'photo' ? selectedPhotoSource : selectedVideoSource) || !agentChatRemoteConsent}><WandSparkles size={16}/> {busy ? 'AGENT WORKING…' : 'SEND EDIT REQUEST'} <span>→</span></button>
           {agentChatResult && <div className="asset-list agent-result">
             <strong>{agentChatResult.agent_reply}</strong>
