@@ -169,3 +169,35 @@ body{background:#f4f2eb;color:#20211d}
 .studio-shell .new-project{animation:villian-ambient-button 360s linear both}
 @keyframes villian-ambient-button{0%{background-color:#c1cba8;color:#35412a;border-color:#b4bf99}100%{background-color:#59634b;color:#e0e5d5;border-color:#68745a}}
 @media(prefers-reduced-motion:reduce){.studio-shell,.studio-shell *{animation:none!important}}
+
+
+/* VILLIAN atmosphere pass: drifting ink clouds and layered spatial depth inside Studio. */
+.studio-shell{position:relative;isolation:isolate;overflow:hidden;perspective:1400px;animation:villian-ambient-shell 150s linear both}
+.studio-shell::before,.studio-shell::after{content:"";position:absolute;inset:-18%;pointer-events:none;z-index:0;opacity:0;filter:blur(42px);mix-blend-mode:multiply;transform:translate3d(0,0,0);will-change:transform,opacity}
+.studio-shell::before{background:
+ radial-gradient(ellipse at 12% 22%,rgba(9,10,10,.92) 0%,rgba(16,19,17,.58) 13%,transparent 37%),
+ radial-gradient(ellipse at 74% 18%,rgba(21,23,22,.82) 0%,rgba(26,30,27,.48) 16%,transparent 42%),
+ radial-gradient(ellipse at 42% 78%,rgba(10,11,11,.86) 0%,rgba(27,31,27,.45) 18%,transparent 44%),
+ radial-gradient(ellipse at 92% 70%,rgba(31,39,31,.72) 0%,transparent 34%),
+ radial-gradient(ellipse at 58% 48%,rgba(66,76,57,.48) 0%,transparent 40%);
+ animation:villian-ink-clouds 150s ease-in-out both,villian-cloud-drift 32s ease-in-out infinite alternate}
+.studio-shell::after{background:
+ radial-gradient(ellipse at 30% 45%,rgba(0,0,0,.72) 0%,transparent 34%),
+ radial-gradient(ellipse at 82% 52%,rgba(8,10,9,.76) 0%,transparent 38%),
+ radial-gradient(ellipse at 64% 90%,rgba(50,58,43,.62) 0%,transparent 36%),
+ radial-gradient(ellipse at 15% 88%,rgba(0,0,0,.58) 0%,transparent 30%);
+ animation:villian-ink-clouds 150s ease-in-out both,villian-cloud-drift-reverse 43s ease-in-out infinite alternate}
+.studio-shell>.sidebar,.studio-shell>.main-area{position:relative;z-index:1;transform-style:preserve-3d}
+@keyframes villian-ink-clouds{0%{opacity:0}12%{opacity:.28}35%{opacity:.62}65%{opacity:.82}100%{opacity:.94}}
+@keyframes villian-cloud-drift{0%{transform:translate3d(-3%,1%,0) scale(1.04) rotate(-2deg)}50%{transform:translate3d(2%,-2%,0) scale(1.12) rotate(2deg)}100%{transform:translate3d(4%,3%,0) scale(1.08) rotate(-1deg)}}
+@keyframes villian-cloud-drift-reverse{0%{transform:translate3d(3%,-2%,0) scale(1.1) rotate(2deg)}50%{transform:translate3d(-2%,3%,0) scale(1.04) rotate(-2deg)}100%{transform:translate3d(-4%,-1%,0) scale(1.13) rotate(1deg)}}
+/* Objects float above the canvas: softly beveled surfaces, shadows, and perspective. */
+.studio-shell .panel{position:relative;transform:translateZ(16px);box-shadow:0 16px 36px rgba(28,29,24,.07),0 2px 5px rgba(28,29,24,.04),inset 0 1px rgba(255,255,255,.72);transition:transform .45s cubic-bezier(.2,.8,.2,1),box-shadow .45s ease,background-color 150s linear,border-color 150s linear}
+.studio-shell .panel:hover{transform:translate3d(0,-4px,20px);box-shadow:0 24px 54px rgba(0,0,0,.13),0 3px 8px rgba(0,0,0,.07),inset 0 1px rgba(255,255,255,.3)}
+.studio-shell .sidebar{box-shadow:8px 0 34px rgba(23,25,21,.035),inset -1px 0 rgba(255,255,255,.4)}
+.studio-shell .topbar{box-shadow:0 8px 30px rgba(23,25,21,.035);backdrop-filter:blur(18px)}
+.studio-shell .workspace{transform-style:preserve-3d}
+.studio-shell .new-project{background:#b8c0a6!important;border-color:#aab49a!important;color:#30372a!important;box-shadow:0 5px 0 rgba(38,43,32,.08),0 12px 24px rgba(35,42,28,.07),inset 0 1px rgba(255,255,255,.45)!important;filter:saturate(.72);transition:background-color 150s linear,color 150s linear,border-color 150s linear,filter .3s ease,transform .3s ease,box-shadow .3s ease}
+.studio-shell .new-project:hover{filter:saturate(.9);transform:translateY(-2px);box-shadow:0 7px 0 rgba(38,43,32,.06),0 16px 28px rgba(35,42,28,.1),inset 0 1px rgba(255,255,255,.45)!important}
+.studio-shell .side-item.active{box-shadow:inset 3px 0 #a8b68b,0 5px 14px rgba(30,35,24,.04)}
+@media(prefers-reduced-motion:reduce){.studio-shell::before,.studio-shell::after{animation:none!important;opacity:.12!important}.studio-shell .panel,.studio-shell .new-project{transition:none!important}}
