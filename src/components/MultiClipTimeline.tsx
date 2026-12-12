@@ -141,6 +141,8 @@ export default function MultiClipTimeline({ project, videoAssets, setProject }: 
     try {
       const restored = await localProjects.restoreSnapshot(project.id, result.snapshot_id);
       setProject(restored);
+      const restoredClips = restored.edit_state.timeline_clips;
+      if (Array.isArray(restoredClips)) setClips(restoredClips as TimelineClip[]);
       setResult(null);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Could not restore previous project state.');
