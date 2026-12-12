@@ -6,6 +6,7 @@ import {
   Plus, Settings2, Sparkles, Upload, Video, WandSparkles, X, RefreshCw,
 } from 'lucide-react';
 import MultiClipTimeline from '@/components/MultiClipTimeline';
+import VideoGenerationPanel from '@/components/VideoGenerationPanel';
 import { localProjects, type LocalProject, type PhotoViralizeResult, type VideoViralizeResult, type ManualEditResult, type ManualEditOperation, type AssetProfile, type AgentChatResult, type ReferenceRequirements, type VideoGenerationCapabilities } from '@/lib/local-api';
 
 type Mode = 'video' | 'photo';
@@ -535,6 +536,7 @@ export default function Home() {
             </div>}
           </section>
           {mode === 'video' && project && <MultiClipTimeline key={project.id} project={project} videoAssets={videoSourceAssets} setProject={setProject} />}
+          {mode === 'video' && project && videoGenerationCapabilities && <VideoGenerationPanel key={project.id} project={project} photoAssets={photoSourceAssets} capabilities={videoGenerationCapabilities} onProjectUpdated={setProject} />}
           <section className="panel viralize-panel">
             <div className="viralize-content"><div className="viralize-icon"><Sparkles size={20}/></div><div><h2>{mode === 'photo' ? 'VIRALIZE Photo' : 'VIRALIZE Video'}</h2><p>{mode === 'photo' ? 'Run a restrained creative plan against your original photo. A recovery snapshot is saved before the edit state changes.' : 'Run the video creative planner and FFmpeg editing engine against your source and reference. The original video remains untouched.'}</p></div></div>
             {mode === 'photo' && <div className="asset-list">
