@@ -262,3 +262,44 @@ def test_multi_clip_renderer_builds_ordered_concat_and_checks_output(tmp_path, m
     assert (project_dir / result.edit_state["output_path"]).read_bytes() == b"rendered mp4 fixture"
     assert first_path.read_bytes() == b"immutable first source"
     assert second_path.read_bytes() == b"immutable second source"
+
+
+def test_multi_clip_renderer_rejects_mixed_audio_layouts(tmp_path, monkeypatch):
+    from app.manual_edit_service import render_multi_clip_timeline
+    from app.schemas import TimelineClip
+
+    project_dir = tmp_path / "project"
+    project_dir.mkdir()
+    first = project_dir / "with-audio.mp4"
+    second = project_dir / "silent.mp4"
+    first.write_bytes(b"audio source")
+    second.write_bytes(b"silent source")
+    with_audio = dict(VIDEO_PROFILE, duration_seconds=4.0, audio_present=True)
+    silent = dict(VIDEO_PROFILE, duration_seconds=4.0, audio_present=False)
+    monkeypatch.setattr("app.manual_edit_service.probe_video", lambda path: with_audio if path == first else silent)
+    clips = [
+        (TimelineClip(clip_id="a" * 32, asset_id="1" * 32, start_seconds=0, end_seconds=2), first, "first.mp4"),
+        (TimelineClip(clip_id="b" * 32, asset_id="2" * 32, start_seconds=0, end_seconds=2), second, "second.mp4"),
+    ]
+    import pytest
+    with pytest.raises(ValueError, match="share audio-presence layout"):
+        render_multi_clip_timeline("project-id", project_dir, {}, clips)
+    assert not (project_dir / "snapshots").exists()
+
+
+def test_multi_clip_renderer_rejects_segment_end_beyond_source_duration(tmp_path, monkeypatch):
+    from app.manual_edit_service import render_multi_clip_timeline
+    from app.schemas import TimelineClip
+    import pytest
+
+    project_dir = tmp_path / "project"
+    project_dir.mkdir()
+    source = project_dir / "source.mp4"
+    source.write_bytes(b"source fixture")
+    monkeypatch.setattr("app.manual_edit_service.probe_video", lambda path: dict(VIDEO_PROFILE, duration_seconds=4.0))
+    clips = [
+        (TimelineClip(clip_id="a" * 32, asset_id="1" * 32, start_seconds=0, end_seconds=4.5), source, "source.mp4"),
+    ]
+    with pytest.raises(ValueError, match="exceeds its source duration"):
+        render_multi_clip_timeline("project-id", project_dir, {}, clips)
+    assert not (project_dir / "snapshots").exists()
