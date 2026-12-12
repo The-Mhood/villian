@@ -65,3 +65,10 @@ Photo and video VIRALIZE paths are implemented and covered by backend tests:
 Validation caveat: CI exercises the photo transformations with Pillow, but the OpenAI planner/reviewer/image-edit calls are mocked. Video integration tests mock FFmpeg/ffprobe subprocess execution; actual local encoding and live provider calls still need a Mac smoke test with the locally configured API key.
 
 Still pending within the broader engine milestone: generative video, richer progress/cancellation, and full video/photo editing timeline integration. The current video planner does not generate new footage.
+
+
+## Multi-clip timeline implementation slice
+
+The workspace now supports inserting source segments, splitting a selected segment at its playhead, moving segments up/down, removing segments, saving the ordered sequence into the local project manifest, and rendering a concatenated MP4 with FFmpeg. The render path validates source-local ranges, normalizes clips to the first clip's output canvas and frame rate, verifies full output decode/duration, checks source-original integrity, and snapshots the previous edit state. Backend tests cover request validation, asset resolution/order, filter graph generation, persistence, and integrity checks.
+
+Current renderer boundary: all clips must share audio-presence layout (all audio-bearing or all silent). Mixed audio layouts, drag-and-drop, transitions, per-clip effects/volume, and a real local FFmpeg smoke test on the target Mac remain follow-up tasks.
