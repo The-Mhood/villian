@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import re
 import shutil
 import subprocess
 from fractions import Fraction
@@ -53,7 +54,7 @@ def analyze_video(path: Path) -> VideoBlueprint:
     """Extract objective container/stream data when ffprobe is installed."""
     executable = shutil.which("ffprobe")
     limitations = [
-        "This local pass measures stream metadata only; scene understanding, cut detection, camera/lens look, lighting, and grade interpretation require a vision agent.",
+        "This local pass measures stream metadata and, when FFmpeg is available, estimates scene-cut timestamps. Scene understanding, camera/lens look, lighting, and grade interpretation require a vision agent.",
     ]
     if not executable:
         return VideoBlueprint(confidence=Confidence.LOW, limitations=limitations + ["ffprobe is not installed; video metadata analysis is unavailable."])
@@ -83,10 +84,37 @@ def analyze_video(path: Path) -> VideoBlueprint:
                 frame_rate = None
         except (ValueError, ZeroDivisionError):
             frame_rate = None
+    cut_timestamps: list[float] = []
+    cut_density = None
+    ffmpeg = shutil.which("ffmpeg")
+    if ffmpeg and video and duration and duration > 0:
+        scene_command = [
+            ffmpeg, "-hide_banner", "-i", str(path), "-vf",
+            "select='gt(scene,0.35)',showinfo", "-an", "-f", "null", "-",
+        ]
+        try:
+            scene_result = subprocess.run(
+                scene_command, capture_output=True, text=True, timeout=120, check=False,
+            )
+            if scene_result.returncode == 0:
+                timestamps = re.findall(r"pts_time:\s*(-?\d+(?:\.\d+)?)", scene_result.stderr or "")
+                cut_timestamps = sorted({
+                    round(float(value), 3) for value in timestamps
+                    if 0 < float(value) < duration
+                })
+                # Cut rate is normalized to cuts per second and bounded to the schema range.
+                cut_density = min(1.0, len(cut_timestamps) / duration)
+            else:
+                limitations.append("FFmpeg scene-cut detection failed; cut timing is unavailable.")
+        except (subprocess.SubprocessError, OSError):
+            limitations.append("FFmpeg scene-cut detection failed; cut timing is unavailable.")
+
     return VideoBlueprint(
         aspect_ratio=aspect,
         source_frame_rate_fps=frame_rate,
         target_duration_seconds=duration,
+        cut_density=cut_density,
+        cut_timestamps_seconds=cut_timestamps,
         confidence=Confidence.MEDIUM if video and duration else Confidence.LOW,
         limitations=limitations,
     )
