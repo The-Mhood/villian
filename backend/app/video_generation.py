@@ -84,7 +84,7 @@ class PlaceholderVideoGenerationProvider:
         return VideoGenerationJob(
             provider_id="placeholder",
             status=GenerationJobStatus.NOT_CONFIGURED,
-            message="Video generation is unavailable until a provider is configured.",
+            message="Video generation is a placeholder until a provider is configured.",
             is_placeholder=True,
         )
 
