@@ -55,17 +55,19 @@ chmod +x "$ROOT/src-tauri/binaries/villian-api-$TARGET"
 
 # Smoke-test the frozen Python sidecar itself before packaging the native shell.
 API_SMOKE_PORT=8001
+API_SMOKE_ROOT="$(mktemp -d)"
 API_SMOKE_LOG="$ROOT/backend/build/villian-api-smoke.log"
-"$ROOT/src-tauri/binaries/villian-api-$TARGET" --host 127.0.0.1 --port "$API_SMOKE_PORT" >"$API_SMOKE_LOG" 2>&1 &
+VILLIAN_HOME="$API_SMOKE_ROOT/projects" "$ROOT/src-tauri/binaries/villian-api-$TARGET" --host 127.0.0.1 --port "$API_SMOKE_PORT" >"$API_SMOKE_LOG" 2>&1 &
 API_SMOKE_PID=$!
 cleanup_api_smoke() {
   kill "$API_SMOKE_PID" 2>/dev/null || true
   wait "$API_SMOKE_PID" 2>/dev/null || true
+  rm -rf "$API_SMOKE_ROOT"
 }
 trap cleanup_api_smoke EXIT
 API_READY=0
 for attempt in $(seq 1 450); do
-  if curl --fail --silent "http://127.0.0.1:$API_SMOKE_PORT/api/health" >/dev/null; then
+  if curl --fail --silent --max-time 1 "http://127.0.0.1:$API_SMOKE_PORT/api/health" >/dev/null; then
     API_READY=1
     break
   fi
@@ -81,7 +83,8 @@ if [[ "$API_READY" != "1" ]]; then
   echo "The packaged Villian API sidecar did not become healthy within 45 seconds." >&2
   exit 1
 fi
-echo "PyInstaller API sidecar smoke test passed."
+python "$ROOT/scripts/smoke-macos-sidecar.py" --base-url "http://127.0.0.1:$API_SMOKE_PORT" --work-dir "$API_SMOKE_ROOT/media"
+echo "PyInstaller API+FFmpeg timeline integration smoke test passed."
 cleanup_api_smoke
 trap - EXIT
 
