@@ -64,7 +64,7 @@ def plan_video_edit(
         content.append({"type": "input_image", "image_url": frame_data_url, "detail": "high"})
 
     response = provider_client().responses.parse(
-        model=os.getenv("VILLIAN_AGENT_MODEL", "gpt-6.2-astra"),
+        model=model_for("AGENT", "gpt-6.2-astra"),
         input=[{"role": "user", "content": content}],
         text_format=VideoEditPlan,
     )
