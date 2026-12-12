@@ -45,14 +45,12 @@ def _prepare_source(path: Path) -> tuple[NamedBytesIO, tuple[int, int], bool]:
     return NamedBytesIO(data, name), original_size, has_alpha
 
 def generate_or_edit_photo(source_path: Path, prompt: str, output_path: Path) -> str:
-    """Use the configured GPT Image edit model only for an explicit generative plan operation."""
-    if not os.environ.get("OPENAI_API_KEY", "").strip():
-        raise RuntimeError("Generative photo editing requires an OpenAI API key configured locally")
+    """Use the selected image-edit API only for an explicit generative plan operation."""
     if len(prompt.strip()) < 20 or len(prompt) > 32000:
         raise ValueError("Generative edit prompt must contain 20 to 32000 characters")
 
     source_file, original_size, has_alpha = _prepare_source(source_path)
-    model = os.getenv("VILLIAN_IMAGE_EDIT_MODEL", "gpt-image-2.6-sunburst")
+    provider = os.getenv("VILLIAN_IMAGE_EDIT_PROVIDER", os.getenv("VILLIAN_AI_PROVIDER", "openai")).strip().lower()
     suffix = output_path.suffix.lower()
     output_format = "jpeg" if suffix in {".jpg", ".jpeg"} else "webp" if suffix == ".webp" else "png"
     safe_prompt = (
@@ -61,23 +59,58 @@ def generate_or_edit_photo(source_path: Path, prompt: str, output_path: Path) ->
         "lighting, and all unaffected regions consistent. Photorealistic output; no extra props, beauty filters, "
         "fake blur, dramatic restyling, or unrelated changes.\n\nRequested change: " + prompt.strip()
     )
-    client = OpenAI(api_key=os.environ["OPENAI_API_KEY"])
-    request: dict[str, object] = {
-        "model": model,
-        "image": source_file,
-        "prompt": safe_prompt,
-        "quality": "high",
-        "complexity": "medium",
-        "size": "auto",
-        "output_format": output_format,
-        "n": 1,
-    }
-    if output_format in {"jpeg", "webp"}:
-        request["output_compression"] = 95
-    response = client.images.edit(**request)
-    if not response.data or not response.data[0].b64_json:
-        raise RuntimeError("Image-edit provider returned no image data")
-    image_bytes = base64.b64decode(response.data[0].b64_json)
+
+    if provider == "xai":
+        import httpx
+
+        api_key = os.getenv("XAI_API_KEY", "").strip()
+        if not api_key:
+            raise RuntimeError("xAI generative photo editing requires XAI_API_KEY configured locally")
+        model = os.getenv("VILLIAN_XAI_IMAGE_EDIT_MODEL", "grok-imagine-image-2.0")
+        image_data_url = f"data:image/{'png' if has_alpha else 'jpeg'};base64," + base64.b64encode(source_file.getvalue()).decode("ascii")
+        response = httpx.post(
+            os.getenv("VILLIAN_XAI_BASE_URL", "https://api.x.ai/v1").rstrip("/") + "/images/edits",
+            headers={"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"},
+            json={
+                "model": model,
+                "prompt": safe_prompt,
+                "image": {"url": image_data_url, "type": "image_url"},
+                "resolution": os.getenv("VILLIAN_XAI_IMAGE_RESOLUTION", "2k"),
+                "response_format": "b64_json",
+                "n": 1,
+            },
+            timeout=120,
+        )
+        response.raise_for_status()
+        data = response.json().get("data") or []
+        encoded = data[0].get("b64_json") if data and isinstance(data[0], dict) else None
+        if not encoded:
+            raise RuntimeError("xAI image-edit provider returned no base64 image data")
+        image_bytes = base64.b64decode(encoded)
+    elif provider == "openai":
+        api_key = os.getenv("OPENAI_API_KEY", "").strip()
+        if not api_key:
+            raise RuntimeError("OpenAI generative photo editing requires OPENAI_API_KEY configured locally")
+        model = os.getenv("VILLIAN_IMAGE_EDIT_MODEL", "gpt-image-2.6-sunburst")
+        client = OpenAI(api_key=api_key)
+        request: dict[str, object] = {
+            "model": model,
+            "image": source_file,
+            "prompt": safe_prompt,
+            "quality": "high",
+            "complexity": "medium",
+            "size": "auto",
+            "output_format": output_format,
+            "n": 1,
+        }
+        if output_format in {"jpeg", "webp"}:
+            request["output_compression"] = 95
+        response = client.images.edit(**request)
+        if not response.data or not response.data[0].b64_json:
+            raise RuntimeError("OpenAI image-edit provider returned no image data")
+        image_bytes = base64.b64decode(response.data[0].b64_json)
+    else:
+        raise ValueError("VILLIAN_IMAGE_EDIT_PROVIDER must be 'openai' or 'xai'")
 
     output_path.parent.mkdir(parents=True, exist_ok=True)
     with Image.open(BytesIO(image_bytes)) as generated:

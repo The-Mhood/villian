@@ -4,7 +4,7 @@ import json
 import os
 from pathlib import Path
 
-from openai import OpenAI
+from app.ai_provider import client as provider_client, is_configured as provider_is_configured, model_for
 
 from app.ai_reference import _image_data_url
 from app.photo_editing import build_local_photo_plan, measure_photo
@@ -19,7 +19,7 @@ def plan_photo_edit(
     previous_plan: PhotoEditPlan | None = None,
     user_instruction: str | None = None,
 ) -> PhotoEditPlan:
-    if not remote_ai_consent or not os.environ.get("OPENAI_API_KEY", "").strip():
+    if not remote_ai_consent or not provider_is_configured():
         return build_local_photo_plan(source_path, reference)
 
     source_profile = measure_photo(source_path)
@@ -57,8 +57,8 @@ def plan_photo_edit(
         content.append({"type": "input_text", "text": "USER INSTRUCTION (the edit request): " + user_instruction})
     content.append({"type": "input_image", "image_url": _image_data_url(source_path), "detail": "high"})
 
-    response = OpenAI(api_key=os.environ["OPENAI_API_KEY"]).responses.parse(
-        model=os.getenv("VILLIAN_AGENT_MODEL", os.getenv("VILLIAN_VISION_MODEL", "gpt-6.2-astra")),
+    response = provider_client().responses.parse(
+        model=model_for("AGENT", "gpt-6.2-astra"),
         input=[{"role": "user", "content": content}],
         text_format=PhotoEditPlan,
     )

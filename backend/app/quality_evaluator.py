@@ -3,7 +3,7 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
-from openai import OpenAI
+from app.ai_provider import client as provider_client, model_for
 
 from app.ai_reference import _image_data_url
 from app.schemas import PhotoBlueprint, PhotoEditPlan, PhotoQualityReview
@@ -26,8 +26,8 @@ def review_photo_quality(
         "only the identified problem; do not request a whole-image restyle. If identity cannot be assessed from the "
         "content, identity_preserved may be null. Return a concise summary, not hidden reasoning."
     )
-    response = OpenAI(api_key=os.environ["OPENAI_API_KEY"]).responses.parse(
-        model=os.getenv("VILLIAN_QC_MODEL", os.getenv("VILLIAN_AGENT_MODEL", "gpt-6.2-astra")),
+    response = provider_client().responses.parse(
+        model=model_for("QC", "gpt-6.2-astra"),
         input=[{"role": "user", "content": [
             {"type": "input_text", "text": instructions},
             {"type": "input_text", "text": "REFERENCE BLUEPRINT: " + reference.model_dump_json()},

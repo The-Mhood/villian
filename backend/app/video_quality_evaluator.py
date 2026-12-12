@@ -3,7 +3,7 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
-from openai import OpenAI
+from app.ai_provider import client as provider_client, model_for
 
 from app.ai_reference import _sample_video_frames
 from app.schemas import VideoBlueprint, VideoEditPlan, VideoQualityReview
@@ -39,8 +39,8 @@ def review_video_quality(
     ]
     content.extend({"type": "input_image", "image_url": frame, "detail": "high"} for frame in _sample_video_frames(source_path, limit=4))
     content.extend({"type": "input_image", "image_url": frame, "detail": "high"} for frame in _sample_video_frames(rendered_path, limit=4))
-    response = OpenAI(api_key=os.environ["OPENAI_API_KEY"]).responses.parse(
-        model=os.getenv("VILLIAN_QC_MODEL", os.getenv("VILLIAN_AGENT_MODEL", "gpt-6.2-astra")),
+    response = provider_client().responses.parse(
+        model=model_for("QC", "gpt-6.2-astra"),
         input=[{"role": "user", "content": content}],
         text_format=VideoQualityReview,
     )

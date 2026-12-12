@@ -157,8 +157,16 @@ class BlueprintResponse(BaseModel):
     status: Literal["pending", "ready", "unsupported", "failed"]
     media_kind: MediaKind
     blueprint: VideoBlueprint | PhotoBlueprint | None = None
-    provider: Literal["local-measurements", "openai-vision"] = "local-measurements"
+    provider: Literal["local-measurements", "openai-vision", "xai-vision"] = "local-measurements"
     message: str
+
+
+class GenerateImageRequest(BaseModel):
+    prompt: str = Field(min_length=20, max_length=12000)
+    aspect_ratio: Literal["9:16", "16:9", "1:1", "4:3", "3:4", "3:2", "2:3"] = "1:1"
+    resolution: Literal["1k", "2k"] = "2k"
+    quality: Literal["low", "medium", "auto"] = "medium"
+    remote_ai_consent: bool = False
 
 
 class AnalyzeReferenceRequest(BaseModel):
@@ -244,6 +252,7 @@ class PlannedReferenceShotCoverage(BaseModel):
     reference_time_seconds: float = Field(ge=0)
     coverage: Literal["source_match_possible", "adaptation_needed", "generation_needed", "uncertain"]
     suggested_source_time_seconds: float | None = Field(default=None, ge=0)
+    generation_prompt: str | None = Field(default=None, min_length=40, max_length=4000)
     rationale: str = Field(min_length=1, max_length=500)
 
 
@@ -274,6 +283,10 @@ class VideoEditPlan(BaseModel):
             raise ValueError("Reference shot coverage indices must be unique")
         if indices != sorted(indices):
             raise ValueError("Reference shot coverage must preserve reference sequence order")
+        if self.provider == "openai-agent":
+            missing_generation_prompts = [shot.reference_shot_index for shot in self.shot_coverage if shot.coverage == "generation_needed" and not (shot.generation_prompt and shot.generation_prompt.strip())]
+            if missing_generation_prompts:
+                raise ValueError(f"AI-planned generation-needed shots require generation prompts: {missing_generation_prompts}")
         return self
 
 

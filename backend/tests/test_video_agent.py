@@ -39,7 +39,7 @@ def test_video_planner_passes_timestamped_source_samples_and_reference_shot_sequ
         "app.video_agent._sample_video_frames",
         lambda _path, limit: [(2.125, "data:image/jpeg;base64,source-a"), (6.5, "data:image/jpeg;base64,source-b")],
     )
-    monkeypatch.setattr("app.video_agent.OpenAI", FakeOpenAI)
+    monkeypatch.setattr("app.video_agent.provider_client", lambda: FakeOpenAI(api_key="test-key"))
 
     result = __import__("app.video_agent", fromlist=["plan_video_edit"]).plan_video_edit(
         Path("source.mp4"), reference, remote_ai_consent=True

@@ -1,8 +1,13 @@
 from __future__ import annotations
 
 from pathlib import Path
+import base64
+from io import BytesIO
+import httpx
 import hashlib
+import os
 import json
+import time
 import re
 import subprocess
 from threading import Event, Lock, Thread
@@ -15,13 +20,14 @@ from openai import APIError
 from dotenv import load_dotenv
 
 from app.ai_reference import analyze_photo_with_vision, analyze_video_with_vision, compare_video_blueprints_with_vision, is_configured
+from app.ai_provider import selected_provider
 from app.reference_analysis import analyze_reference
-from app.schemas import AnalyzeReferenceRequest, BlueprintResponse, MediaKind, PhotoBlueprint, ViralizePhotoRequest, ViralizePhotoResponse, VideoBlueprint, ViralizeVideoRequest, ViralizeVideoResponse, SourceReferenceCompatibility, ManualPhotoEditRequest, ManualVideoEditRequest, TimelineRenderRequest, TimelineClip, TimelineRenderJobResponse, ManualEditResponse, AssetProfileResponse, AgentChatRequest, AgentChatPhotoResponse, AgentChatVideoResponse
+from app.schemas import AnalyzeReferenceRequest, BlueprintResponse, MediaKind, PhotoBlueprint, ViralizePhotoRequest, ViralizePhotoResponse, VideoBlueprint, ViralizeVideoRequest, ViralizeVideoResponse, SourceReferenceCompatibility, ManualPhotoEditRequest, ManualVideoEditRequest, TimelineRenderRequest, TimelineClip, TimelineRenderJobResponse, ManualEditResponse, AssetProfileResponse, AgentChatRequest, AgentChatPhotoResponse, AgentChatVideoResponse, GenerateImageRequest
 from app.viralize_service import run_photo_viralize
 from app.video_viralize_service import run_video_viralize
-from app.video_generation import get_video_generation_provider
+from app.video_generation import get_video_generation_provider, VideoGenerationRequest, VideoGenerationJob, GenerationJobStatus
 from app.manual_edit_service import apply_manual_photo_edit, apply_manual_video_edit, render_multi_clip_timeline, TimelineRenderCancelled, _resolve_base
-from app.agent_chat_service import run_photo_agent_chat, run_video_agent_chat
+from app.agent_chat_service import run_photo_agent_chat, run_video_agent_chat, _atomic_json
 from app.photo_editing import measure_photo
 from app.video_editing import probe_video
 from app.reference_requirements import build_video_requirements
@@ -116,11 +122,14 @@ def capabilities() -> dict[str, object]:
         "durable_media_import": True,
         "reference_analysis": True,
         "remote_vision_configured": is_configured(),
+        "remote_ai_provider": selected_provider(),
+        "image_edit_provider": os.getenv("VILLIAN_IMAGE_EDIT_PROVIDER", os.getenv("VILLIAN_AI_PROVIDER", "openai")).strip().lower(),
+        "xai_image_generation_configured": bool(os.getenv("XAI_API_KEY", "").strip()),
         "remote_vision_requires_consent": True,
         "viralize_render": True,
         "photo_viralize_render": True,
         "video_viralize_render": True,
-        "note": "Photo and video VIRALIZE render endpoints are available. Video processing requires FFmpeg/ffprobe; optional AI planning/review and image generation require explicit consent and a locally configured OpenAI key.",
+        "note": "Photo and video VIRALIZE render endpoints are available. Video processing requires FFmpeg/ffprobe; optional AI planning/review require explicit consent and the selected provider key configured locally; generative photo editing requires the configured image-edit provider key (OpenAI or xAI).",
     }
 
 
@@ -129,6 +138,308 @@ def video_generation_capabilities() -> dict[str, object]:
     """Expose the active adapter's actual capabilities; placeholder means no generated video."""
     provider = get_video_generation_provider()
     return provider.capabilities.model_dump(mode="json")
+
+
+
+_VIDEO_GENERATION_JOB_LOCK = Lock()
+_MAX_GENERATED_VIDEO_BYTES = 1024 * 1024 * 1024
+
+
+def _generation_job_file(directory: Path) -> Path:
+    return directory / "generation_jobs.json"
+
+
+def _load_generation_jobs(directory: Path) -> dict[str, dict[str, object]]:
+    path = _generation_job_file(directory)
+    if not path.is_file():
+        return {}
+    try:
+        payload = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        raise HTTPException(status_code=500, detail="Local generation job history is unreadable") from exc
+    if not isinstance(payload, dict):
+        raise HTTPException(status_code=500, detail="Local generation job history has an invalid shape")
+    return {key: value for key, value in payload.items() if isinstance(key, str) and isinstance(value, dict)}
+
+
+def _safe_generation_job(job: VideoGenerationJob, project_id: str) -> dict[str, object]:
+    return {
+        "project_id": project_id,
+        "provider_id": job.provider_id,
+        "status": job.status.value,
+        "job_id": job.job_id,
+        "output_asset_id": job.output_asset_id,
+        "message": job.message,
+        "is_placeholder": job.is_placeholder,
+    }
+
+
+@app.post("/api/projects/{project_id}/video-generation/jobs")
+def projects_submit_video_generation(project_id: str, payload: VideoGenerationRequest) -> dict[str, object]:
+    try:
+        project = get_project(project_id)
+        directory = project_directory(project_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail="Invalid project id") from exc
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail="Project not found") from exc
+
+    if not payload.remote_ai_consent:
+        raise HTTPException(status_code=400, detail="Explicit remote video generation consent is required")
+    provider = get_video_generation_provider()
+    if not provider.capabilities.configured:
+        raise HTTPException(status_code=503, detail="Video generation requires a locally configured XAI_API_KEY")
+    request_payload = payload
+    if payload.reference_image_ids:
+        selected = next(
+            (asset for asset in project.assets if asset.get("id") == payload.reference_image_ids[0] and asset.get("media_kind") == "photo"),
+            None,
+        )
+        if selected is None:
+            raise HTTPException(status_code=404, detail="The selected reference image is not part of this project")
+        relative = Path(str(selected.get("storage_path", "")))
+        if relative.is_absolute() or ".." in relative.parts:
+            raise HTTPException(status_code=400, detail="Invalid reference image path")
+        image_path = (directory / relative).resolve()
+        if directory not in image_path.parents or not image_path.is_file():
+            raise HTTPException(status_code=404, detail="Reference image file not found")
+        try:
+            with Image.open(image_path) as source:
+                source = source.convert("RGB")
+                source.thumbnail((1280, 1280))
+                buffer = BytesIO()
+                source.save(buffer, format="JPEG", quality=88, optimize=True)
+            image_data_url = "data:image/jpeg;base64," + base64.b64encode(buffer.getvalue()).decode("ascii")
+        except (OSError, ValueError) as exc:
+            raise HTTPException(status_code=422, detail="Unable to prepare reference image for video generation") from exc
+        request_payload = payload.model_copy(update={"image_data_url": image_data_url})
+
+    try:
+        submitted = provider.submit(request_payload)
+    except (httpx.HTTPError, RuntimeError, ValueError) as exc:
+        raise HTTPException(status_code=502, detail=f"Video generation provider submission failed: {exc}") from exc
+    if not submitted.job_id:
+        raise HTTPException(status_code=502, detail=submitted.message)
+    record = {
+        "provider_id": submitted.provider_id,
+        "status": submitted.status.value,
+        "job_id": submitted.job_id,
+        "prompt": payload.prompt,
+        "duration_seconds": payload.duration_seconds,
+        "aspect_ratio": payload.aspect_ratio,
+        "resolution": payload.resolution,
+        "generate_audio": payload.generate_audio,
+        "shot_index": payload.shot_index,
+        "created_at": time.time(),
+        "output_asset_id": None,
+        "message": submitted.message,
+    }
+    with _VIDEO_GENERATION_JOB_LOCK:
+        jobs = _load_generation_jobs(directory)
+        jobs[submitted.job_id] = record
+        _atomic_json(_generation_job_file(directory), jobs)
+    return _safe_generation_job(submitted, project_id)
+
+
+
+@app.get("/api/projects/{project_id}/video-generation/jobs")
+def projects_list_video_generation_jobs(project_id: str) -> list[dict[str, object]]:
+    try:
+        directory = project_directory(project_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail="Invalid project id") from exc
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail="Project not found") from exc
+    jobs = _load_generation_jobs(directory)
+    ordered = sorted(jobs.values(), key=lambda record: float(record.get("created_at", 0) or 0), reverse=True)[:30]
+    return [
+        {
+            "project_id": project_id,
+            "provider_id": record.get("provider_id", "xai-imagine"),
+            "status": record.get("status", "queued"),
+            "job_id": record.get("job_id"),
+            "output_asset_id": record.get("output_asset_id"),
+            "message": record.get("message", ""),
+            "is_placeholder": False,
+            "prompt": record.get("prompt", ""),
+            "duration_seconds": record.get("duration_seconds"),
+            "shot_index": record.get("shot_index"),
+            "created_at": record.get("created_at"),
+        }
+        for record in ordered
+    ]
+
+
+@app.get("/api/projects/{project_id}/video-generation/jobs/{job_id}")
+def projects_poll_video_generation(project_id: str, job_id: str) -> dict[str, object]:
+    try:
+        project = get_project(project_id)
+        directory = project_directory(project_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail="Invalid project id") from exc
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail="Project not found") from exc
+
+    with _VIDEO_GENERATION_JOB_LOCK:
+        jobs = _load_generation_jobs(directory)
+        record = jobs.get(job_id)
+        if record is None:
+            raise HTTPException(status_code=404, detail="Video generation job not found in this project")
+        if record.get("status") in {GenerationJobStatus.SUCCEEDED.value, GenerationJobStatus.FAILED.value}:
+            return {
+                "project_id": project_id,
+                "provider_id": record.get("provider_id"),
+                "status": record.get("status"),
+                "job_id": job_id,
+                "output_asset_id": record.get("output_asset_id"),
+                "message": record.get("message", ""),
+                "is_placeholder": False,
+            }
+        provider = get_video_generation_provider()
+        try:
+            result = provider.poll(job_id)
+        except (httpx.HTTPError, RuntimeError, ValueError) as exc:
+            raise HTTPException(status_code=502, detail=f"Video generation status check failed: {exc}") from exc
+
+        if result.status == GenerationJobStatus.SUCCEEDED and result.output_url:
+            from urllib.parse import urlparse
+            parsed_url = urlparse(result.output_url)
+            if parsed_url.scheme != "https" or parsed_url.hostname not in {"vidgen.x.ai", "api.x.ai"}:
+                raise HTTPException(status_code=502, detail="Provider returned an unexpected generated-video host")
+            asset_id = uuid4().hex
+            destination = directory / "assets" / "originals" / f"{asset_id}.mp4"
+            temporary = destination.with_name(f".{asset_id}.download.mp4")
+            total = 0
+            try:
+                with httpx.stream("GET", result.output_url, timeout=120, follow_redirects=False) as response:
+                    response.raise_for_status()
+                    with temporary.open("wb") as output:
+                        for chunk in response.iter_bytes(1024 * 1024):
+                            total += len(chunk)
+                            if total > _MAX_GENERATED_VIDEO_BYTES:
+                                raise RuntimeError("Generated video exceeds the local 1 GB limit")
+                            output.write(chunk)
+                if total == 0:
+                    raise RuntimeError("Provider returned an empty generated video")
+                temporary.replace(destination)
+            except (httpx.HTTPError, OSError, RuntimeError) as exc:
+                temporary.unlink(missing_ok=True)
+                raise HTTPException(status_code=502, detail="Unable to download the generated video into the local project") from exc
+
+            asset = {
+                "id": asset_id,
+                "original_name": f"Villian generated shot {record.get('shot_index') or ''}".strip() + ".mp4",
+                "media_kind": "video",
+                "category": "media",
+                "storage_path": destination.relative_to(directory).as_posix(),
+                "size_bytes": total,
+            }
+            try:
+                update_project(project_id, ProjectUpdate(assets=[*project.assets, asset]))
+            except OSError as exc:
+                destination.unlink(missing_ok=True)
+                raise HTTPException(status_code=500, detail="Generated video was downloaded but could not be added to the project") from exc
+            record["status"] = GenerationJobStatus.SUCCEEDED.value
+            record["output_asset_id"] = asset_id
+            record["message"] = "Generated video downloaded and saved as a local project asset."
+        elif result.status == GenerationJobStatus.FAILED:
+            record["status"] = GenerationJobStatus.FAILED.value
+            record["message"] = result.message
+        else:
+            record["status"] = result.status.value
+            record["message"] = result.message
+        jobs[job_id] = record
+        _atomic_json(_generation_job_file(directory), jobs)
+        return {
+            "project_id": project_id,
+            "provider_id": record.get("provider_id"),
+            "status": record.get("status"),
+            "job_id": job_id,
+            "output_asset_id": record.get("output_asset_id"),
+            "message": record.get("message", ""),
+            "is_placeholder": False,
+        }
+
+
+
+@app.post("/api/projects/{project_id}/image-generation")
+def projects_generate_image(project_id: str, payload: GenerateImageRequest) -> dict[str, object]:
+    try:
+        project = get_project(project_id)
+        directory = project_directory(project_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail="Invalid project id") from exc
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail="Project not found") from exc
+    if not payload.remote_ai_consent:
+        raise HTTPException(status_code=400, detail="Explicit remote image generation consent is required")
+    api_key = os.getenv("XAI_API_KEY", "").strip()
+    if not api_key:
+        raise HTTPException(status_code=503, detail="Image generation requires a locally configured XAI_API_KEY")
+
+    model = os.getenv("VILLIAN_XAI_IMAGE_GENERATION_MODEL", "grok-imagine-image-2.0")
+    try:
+        response = httpx.post(
+            os.getenv("VILLIAN_XAI_BASE_URL", "https://api.x.ai/v1").rstrip("/") + "/images/generations",
+            headers={"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"},
+            json={
+                "model": model,
+                "prompt": payload.prompt,
+                "aspect_ratio": payload.aspect_ratio,
+                "resolution": payload.resolution,
+                "quality": payload.quality,
+                "response_format": "b64_json",
+                "n": 1,
+            },
+            timeout=120,
+        )
+        response.raise_for_status()
+        results = response.json().get("data") or []
+    except (httpx.HTTPError, RuntimeError, ValueError) as exc:
+        raise HTTPException(status_code=502, detail=f"xAI image generation request failed: {exc}") from exc
+    encoded = results[0].get("b64_json") if results and isinstance(results[0], dict) else None
+    if not isinstance(encoded, str) or not encoded:
+        raise HTTPException(status_code=502, detail="xAI image generation returned no base64 image data")
+    try:
+        image_bytes = base64.b64decode(encoded, validate=True)
+        if len(image_bytes) > 50 * 1024 * 1024:
+            raise ValueError("Generated image exceeds the 50 MB local limit")
+        with Image.open(BytesIO(image_bytes)) as generated:
+            generated.load()
+            mime = str(results[0].get("mime_type", "image/jpeg")).lower()
+            output_format = {"image/jpeg": ("jpg", "JPEG"), "image/png": ("png", "PNG"), "image/webp": ("webp", "WEBP")}.get(mime)
+            if output_format is None:
+                raise ValueError("Provider returned an unsupported image format")
+            extension, image_format = output_format
+            if image_format == "JPEG":
+                generated = generated.convert("RGB")
+            asset_id = uuid4().hex
+            destination = directory / "assets" / "originals" / f"{asset_id}.{extension}"
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            generated.save(destination, format=image_format)
+    except (OSError, ValueError) as exc:
+        raise HTTPException(status_code=502, detail="Unable to validate or save the generated image locally") from exc
+
+    asset = {
+        "id": asset_id,
+        "original_name": f"Villian generated image {asset_id[:8]}.{extension}",
+        "media_kind": "photo",
+        "category": "media",
+        "storage_path": destination.relative_to(directory).as_posix(),
+        "size_bytes": destination.stat().st_size,
+    }
+    try:
+        update_project(project_id, ProjectUpdate(assets=[*project.assets, asset]))
+    except (OSError, ValueError) as exc:
+        destination.unlink(missing_ok=True)
+        raise HTTPException(status_code=500, detail="Generated image could not be added to the local project") from exc
+    return {
+        "status": "ready",
+        "provider_id": "xai-imagine-image",
+        "model": model,
+        "output_asset_id": asset_id,
+        "message": "Generated image saved as a local project asset.",
+    }
 
 
 @app.get("/api/projects", response_model=list[LocalProject])
@@ -302,7 +613,7 @@ def projects_analyze_reference(project_id: str, asset_id: str, payload: AnalyzeR
                 blueprint.source_frame_rate_fps = local_blueprint.source_frame_rate_fps
                 blueprint.target_duration_seconds = local_blueprint.target_duration_seconds
                 blueprint.limitations.extend(item for item in local_blueprint.limitations if item not in blueprint.limitations)
-            provider = "openai-vision"
+            provider = "xai-vision" if selected_provider() == "xai" else "openai-vision"
     except (ValueError, RuntimeError, subprocess.SubprocessError, OSError) as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 

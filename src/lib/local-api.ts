@@ -13,6 +13,45 @@ export type VideoGenerationCapabilities = {
   notes: string[];
 };
 
+export type ImageGenerationRequest = {
+  prompt: string;
+  aspect_ratio: '9:16' | '16:9' | '1:1' | '4:3' | '3:4' | '3:2' | '2:3';
+  resolution: '1k' | '2k';
+  quality: 'low' | 'medium' | 'auto';
+  remote_ai_consent: boolean;
+};
+export type ImageGenerationResult = {
+  status: 'ready';
+  provider_id: string;
+  model: string;
+  output_asset_id: string;
+  message: string;
+};
+
+export type VideoGenerationJob = {
+  project_id: string;
+  provider_id: string;
+  status: 'not_configured' | 'queued' | 'running' | 'succeeded' | 'failed';
+  job_id: string | null;
+  output_asset_id: string | null;
+  message: string;
+  is_placeholder: boolean;
+  prompt?: string;
+  duration_seconds?: number | null;
+  shot_index?: number | null;
+  created_at?: number | null;
+};
+export type VideoGenerationRequest = {
+  prompt: string;
+  duration_seconds: number;
+  aspect_ratio: '9:16' | '16:9' | '1:1' | '4:3' | '3:4' | '3:2' | '2:3';
+  resolution: '480p' | '720p' | '1080p';
+  generate_audio: boolean;
+  remote_ai_consent: boolean;
+  shot_index?: number;
+  reference_image_ids?: string[];
+};
+
 export type ReferenceRequirement = {
   key: string;
   tier: 'recommended' | 'helpful' | 'essential';
@@ -84,6 +123,7 @@ export type PlannedReferenceShotCoverage = {
   reference_time_seconds: number;
   coverage: 'source_match_possible' | 'adaptation_needed' | 'generation_needed' | 'uncertain';
   suggested_source_time_seconds?: number | null;
+  generation_prompt?: string | null;
   rationale: string;
 };
 export type VideoViralizeResult = {
@@ -150,8 +190,12 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   return response.json() as Promise<T>;
 }
 export const localProjects = {
-  capabilities: () => request<{ remote_vision_configured: boolean; remote_vision_requires_consent: boolean }>('/api/capabilities'),
+  capabilities: () => request<{ remote_vision_configured: boolean; remote_vision_requires_consent: boolean; remote_ai_provider: 'openai' | 'xai'; image_edit_provider: 'openai' | 'xai'; xai_image_generation_configured: boolean }>('/api/capabilities'),
   videoGenerationCapabilities: () => request<VideoGenerationCapabilities>('/api/video-generation/capabilities'),
+  submitVideoGeneration: (projectId: string, payload: VideoGenerationRequest) => request<VideoGenerationJob>(`/api/projects/${encodeURIComponent(projectId)}/video-generation/jobs`, { method: 'POST', body: JSON.stringify(payload) }),
+  listVideoGenerationJobs: (projectId: string) => request<VideoGenerationJob[]>(`/api/projects/${encodeURIComponent(projectId)}/video-generation/jobs`),
+  pollVideoGeneration: (projectId: string, jobId: string) => request<VideoGenerationJob>(`/api/projects/${encodeURIComponent(projectId)}/video-generation/jobs/${encodeURIComponent(jobId)}`),
+  generateImage: (projectId: string, payload: ImageGenerationRequest) => request<ImageGenerationResult>(`/api/projects/${encodeURIComponent(projectId)}/image-generation`, { method: 'POST', body: JSON.stringify(payload) }),
   list: () => request<LocalProject[]>('/api/projects'),
   create: (title: string) => request<LocalProject>('/api/projects', { method: 'POST', body: JSON.stringify({ title }) }),
   get: (id: string) => request<LocalProject>(`/api/projects/${encodeURIComponent(id)}`),

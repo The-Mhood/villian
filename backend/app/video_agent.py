@@ -4,7 +4,7 @@ import json
 import os
 from pathlib import Path
 
-from openai import OpenAI
+from app.ai_provider import client as provider_client, is_configured as provider_is_configured, model_for
 
 from app.ai_reference import _sample_video_frames
 from app.schemas import VideoBlueprint, VideoEditPlan
@@ -19,7 +19,7 @@ def plan_video_edit(
     previous_plan: VideoEditPlan | None = None,
     user_instruction: str | None = None,
 ) -> VideoEditPlan:
-    if not remote_ai_consent or not os.environ.get("OPENAI_API_KEY", "").strip():
+    if not remote_ai_consent or not provider_is_configured():
         return build_local_video_plan(source_path, reference)
 
     source_profile = probe_video(source_path)
@@ -29,7 +29,7 @@ def plan_video_edit(
         "the source video's timestamped sampled frames and stream profile. The reference blueprint may contain "
         "shot_sequence: ordered reference observations with approximate sample timestamps, shot scale, camera angle, "
         "camera movement, subject action, setting, lighting, composition, and continuity notes. Treat these as a "
-        "coverage/editing target and observations, not exact cut boundaries. Return a structured shot_coverage entry for every reference shot: reference_shot_index and reference_time_seconds copied from the blueprint; coverage as source_match_possible, adaptation_needed, generation_needed, or uncertain; optional suggested_source_time_seconds only when a sampled source frame provides a defensible approximate match; and a concise rationale. Use generation_needed only when a needed visual cannot be produced from the available source and would require new footage; do not imply generation is available now. Use uncertain rather than inventing a match. Map source moments to reference beats "
+        "coverage/editing target and observations, not exact cut boundaries. Return a structured shot_coverage entry for every reference shot: reference_shot_index and reference_time_seconds copied from the blueprint; coverage as source_match_possible, adaptation_needed, generation_needed, or uncertain; optional suggested_source_time_seconds only when a sampled source frame provides a defensible approximate match; and a concise rationale. For coverage=generation_needed, also return generation_prompt as a self-contained, detailed video-generation prompt (40-4000 characters) specifying the exact visual beat, subject action, scene, framing, camera angle/movement, lighting, look, realism, and continuity constraints needed to fill that reference gap. It must be directly usable by a text/image-to-video model without needing access to the reference video frames; include practical artifact-avoidance guidance. Set generation_prompt to null for all other coverage values. Use generation_needed only when a needed visual cannot be produced from the available source and would require new footage; do not imply generation is available now. Use uncertain rather than inventing a match. Map source moments to reference beats "
         "where supported; favor preserving source moments that already fit, and do not claim missing angles are "
         "created by these deterministic operations. Identify limitations when the current source cannot provide "
         "the reference's coverage; generated coverage belongs to a separate generation-provider layer and is not "
@@ -63,8 +63,8 @@ def plan_video_edit(
         })
         content.append({"type": "input_image", "image_url": frame_data_url, "detail": "high"})
 
-    response = OpenAI(api_key=os.environ["OPENAI_API_KEY"]).responses.parse(
-        model=os.getenv("VILLIAN_AGENT_MODEL", "gpt-6.2-astra"),
+    response = provider_client().responses.parse(
+        model=model_for("AGENT", "gpt-6.2-astra"),
         input=[{"role": "user", "content": content}],
         text_format=VideoEditPlan,
     )
