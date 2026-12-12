@@ -9,12 +9,12 @@ from math import gcd
 from pathlib import Path
 from typing import Any
 
-from app.media_utils import file_sha256
+from app.media_utils import file_sha256, find_media_executable
 from app.schemas import Confidence, PlannedVideoOperation, VideoBlueprint, VideoEditPlan
 
 
 def probe_video(path: Path) -> dict[str, Any]:
-    executable = shutil.which("ffprobe")
+    executable = find_media_executable("ffprobe")
     if not executable:
         raise RuntimeError("ffprobe is required for video processing")
     command = [executable, "-v", "error", "-show_entries", "format=duration:stream=codec_type,codec_name,width,height,avg_frame_rate,r_frame_rate,duration", "-of", "json", str(path)]
@@ -239,7 +239,7 @@ def apply_video_plan(source_path: Path, output_path: Path, plan: VideoEditPlan) 
     if int(working_profile["width"]) % 2 or int(working_profile["height"]) % 2:
         video_filters.append("scale=trunc(iw/2)*2:trunc(ih/2)*2")
 
-    executable = shutil.which("ffmpeg")
+    executable = find_media_executable("ffmpeg")
     if not executable:
         raise RuntimeError("ffmpeg is required for video rendering")
     command = [executable, "-y", "-v", "error", "-i", str(source_path), "-map", "0:v:0", "-map", "0:a?"]
@@ -256,7 +256,7 @@ def apply_video_plan(source_path: Path, output_path: Path, plan: VideoEditPlan) 
 
     rendered_profile = probe_video(output_path)
     # Decode the complete rendered stream, not just container metadata.
-    ffmpeg = shutil.which("ffmpeg")
+    ffmpeg = find_media_executable("ffmpeg")
     subprocess.run([ffmpeg, "-v", "error", "-i", str(output_path), "-f", "null", "-"], capture_output=True, timeout=600, check=True)
     original_preserved = file_sha256(source_path) == original_hash
     return {
