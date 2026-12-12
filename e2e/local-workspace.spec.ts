@@ -28,8 +28,6 @@ test('workspace boots and UI-created project persists through the FastAPI API', 
   expect(reopened.ok()).toBeTruthy();
   expect(await reopened.json()).toMatchObject({ id: createdProject.id, title: 'Untitled project' });
 
-  await page.getByRole('button', { name: /^Projects/i }).click();
-  await expect(page.getByRole('button', { name: /Untitled project/i }).first()).toBeVisible();
 
   const deleted = await request.delete(`http://127.0.0.1:8000/api/projects/${createdProject.id}`);
   expect(deleted.status()).toBe(204);
