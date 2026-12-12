@@ -91,7 +91,7 @@ def generate_or_edit_photo(source_path: Path, prompt: str, output_path: Path) ->
         api_key = os.getenv("OPENAI_API_KEY", "").strip()
         if not api_key:
             raise RuntimeError("OpenAI generative photo editing requires OPENAI_API_KEY configured locally")
-        model = os.getenv("VILLIAN_IMAGE_EDIT_MODEL", "gpt-6.2-image")
+        model = os.getenv("VILLIAN_IMAGE_EDIT_MODEL", "gpt-image-2.6-sunburst")
         client = OpenAI(api_key=api_key)
         request: dict[str, object] = {
             "model": model,
