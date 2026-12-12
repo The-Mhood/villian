@@ -100,8 +100,17 @@ export default function MultiClipTimeline({ project, videoAssets, setProject }: 
       return;
     }
     const index = clips.findIndex((clip) => clip.clip_id === selectedClip.clip_id);
-    const first = { ...selectedClip, end_seconds: Number(clipPlayhead.toFixed(3)) };
-    const second: TimelineClip = { ...selectedClip, clip_id: newId(), start_seconds: Number(clipPlayhead.toFixed(3)) };
+    const splitTime = Number(clipPlayhead.toFixed(3));
+    const firstDuration = splitTime - selectedClip.start_seconds;
+    const secondDuration = selectedClip.end_seconds - splitTime;
+    const boundFadeSettings = (clip: TimelineClip, duration: number): TimelineClip => ({
+      ...clip,
+      audio_fade_in_seconds: Math.min(clip.audio_fade_in_seconds ?? 0, duration),
+      audio_fade_out_seconds: Math.min(clip.audio_fade_out_seconds ?? 0, duration),
+      video_fade_out_seconds: Math.min(clip.video_fade_out_seconds ?? 0, duration),
+    });
+    const first = boundFadeSettings({ ...selectedClip, end_seconds: splitTime }, firstDuration);
+    const second: TimelineClip = boundFadeSettings({ ...selectedClip, clip_id: newId(), start_seconds: splitTime }, secondDuration);
     const next = [...clips.slice(0, index), first, second, ...clips.slice(index + 1)];
     if (!await persist(next)) return;
     setSelectedClipId(second.clip_id);
