@@ -17,7 +17,7 @@ export type ImageGenerationRequest = {
   prompt: string;
   aspect_ratio: '9:16' | '16:9' | '1:1' | '4:3' | '3:4' | '3:2' | '2:3';
   resolution: '1k' | '2k';
-  quality: 'low' | 'medium' | 'high' | 'auto';
+  quality: 'low' | 'medium' | 'auto';
   remote_ai_consent: boolean;
 };
 export type ImageGenerationResult = {
