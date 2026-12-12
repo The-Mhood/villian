@@ -167,3 +167,18 @@ def test_xai_poll_rejects_unknown_provider_status(monkeypatch):
 
     with pytest.raises(RuntimeError, match="unrecognized generation status"):
         provider.poll("job-abc")
+
+
+def test_xai_submit_requires_explicit_remote_consent():
+    provider = XaiImagineVideoProvider(api_key="test-key")
+
+    with pytest.raises(ValueError, match="consent"):
+        provider.submit(request(remote_ai_consent=False))
+
+
+def test_xai_submit_rejects_duration_above_provider_limit(monkeypatch):
+    monkeypatch.setattr("app.video_generation.httpx.post", lambda *args, **kwargs: pytest.fail("HTTP should not be called"))
+    provider = XaiImagineVideoProvider(api_key="test-key")
+
+    with pytest.raises(ValueError, match="maximum duration of 15 seconds"):
+        provider.submit(request(duration_seconds=16))
