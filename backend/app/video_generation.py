@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import os
 from enum import StrEnum
-from typing import Protocol
+from typing import Literal, Protocol
 
 import httpx
 from pydantic import BaseModel, Field
@@ -43,7 +43,7 @@ class VideoGenerationRequest(BaseModel):
     image_data_url: str | None = Field(default=None, max_length=12_000_000)
     source_video_id: str | None = None
     duration_seconds: float = Field(gt=0, le=15)
-    aspect_ratio: str = "9:16"
+    aspect_ratio: Literal["9:16", "16:9", "1:1", "4:3", "3:4", "3:2", "2:3"] = "9:16"
     resolution: str = Field(default="480p", pattern=r"^(480p|720p|1080p)$")
     generate_audio: bool = True
     shot_index: int | None = Field(default=None, ge=1)
