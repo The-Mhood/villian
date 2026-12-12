@@ -163,7 +163,9 @@ export default function MultiClipTimeline({ project, videoAssets, setProject }: 
         setJob(updated);
         if (updated.status === 'completed') {
           if (updated.result) setResult(updated.result);
-          setProject(await localProjects.get(project.id));
+          const refreshedProject = await localProjects.get(project.id);
+          if (!active) return;
+          setProject(refreshedProject);
           setBusy(false);
           setJobId(null);
         } else if (updated.status === 'failed' || updated.status === 'cancelled') {
@@ -203,6 +205,7 @@ export default function MultiClipTimeline({ project, videoAssets, setProject }: 
         setClipPlayhead(nextClips[0]?.start_seconds ?? 0);
       }
       setResult(null);
+      setJob(null);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Could not restore previous project state.');
     } finally {
