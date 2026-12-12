@@ -32,6 +32,7 @@ export default function MultiClipTimeline({ project, videoAssets, setProject }: 
   const [result, setResult] = useState<ManualEditResult | null>(null);
   const [job, setJob] = useState<TimelineRenderJob | null>(null);
   const [jobId, setJobId] = useState<string | null>(null);
+  const [dropTargetClipId, setDropTargetClipId] = useState<string | null>(null);
   const clipPreviewRef = useRef<HTMLVideoElement | null>(null);
 
   const activeAssetId = videoAssets.some((asset) => asset.id === selectedAssetId)
@@ -115,6 +116,17 @@ export default function MultiClipTimeline({ project, videoAssets, setProject }: 
     const next = [...clips];
     [next[index], next[target]] = [next[target], next[index]];
     await persist(next);
+  };
+
+  const reorderClipTo = async (sourceClipId: string, targetClipId: string) => {
+    if (busy || sourceClipId === targetClipId) return;
+    const sourceIndex = clips.findIndex((clip) => clip.clip_id === sourceClipId);
+    const targetIndex = clips.findIndex((clip) => clip.clip_id === targetClipId);
+    if (sourceIndex < 0 || targetIndex < 0) return;
+    const next = [...clips];
+    const [moving] = next.splice(sourceIndex, 1);
+    next.splice(targetIndex, 0, moving);
+    if (await persist(next)) setSelectedClipId(sourceClipId);
   };
 
   const removeClip = async () => {
@@ -228,7 +240,7 @@ export default function MultiClipTimeline({ project, videoAssets, setProject }: 
       </div>
       <div className="multi-clip-list" role="list" aria-label="Timeline clips">
         {clips.length === 0 && <div className="empty-assets"><span>Timeline is empty</span><span>Insert a video asset to begin</span></div>}
-        {clips.map((clip, index) => <button type="button" role="listitem" key={clip.clip_id} className={clip.clip_id === selectedClip?.clip_id ? 'multi-clip-item selected' : 'multi-clip-item'} onClick={() => { setSelectedClipId(clip.clip_id); setClipPlayhead(clip.start_seconds + (clip.end_seconds - clip.start_seconds) / 2); }}>
+        {clips.map((clip, index) => <button type="button" role="listitem" draggable={!busy} key={clip.clip_id} className={`multi-clip-item${clip.clip_id === selectedClip?.clip_id ? ' selected' : ''}${clip.clip_id === dropTargetClipId ? ' drag-over' : ''}`} onClick={() => { setSelectedClipId(clip.clip_id); setClipPlayhead(clip.start_seconds + (clip.end_seconds - clip.start_seconds) / 2); }} onDragStart={(event) => { event.dataTransfer.setData('text/plain', clip.clip_id); event.dataTransfer.effectAllowed = 'move'; }} onDragOver={(event) => { event.preventDefault(); event.dataTransfer.dropEffect = 'move'; setDropTargetClipId(clip.clip_id); }} onDragLeave={() => setDropTargetClipId((current) => current === clip.clip_id ? null : current)} onDrop={(event) => { event.preventDefault(); const sourceClipId = event.dataTransfer.getData('text/plain'); setDropTargetClipId(null); void reorderClipTo(sourceClipId, clip.clip_id); }} onDragEnd={() => setDropTargetClipId(null)} aria-label={`Clip ${index + 1}: ${clipAssetName(clip.asset_id)}. Drag to reorder.`}>
           <span className="multi-clip-index">{String(index + 1).padStart(2, '0')}</span>
           <span className="multi-clip-name"><Film size={14}/>{clipAssetName(clip.asset_id)}<small>{clip.start_seconds.toFixed(2)}s – {clip.end_seconds.toFixed(2)}s · {(clip.end_seconds - clip.start_seconds).toFixed(2)}s</small></span>
         </button>)}
