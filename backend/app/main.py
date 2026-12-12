@@ -121,6 +121,7 @@ def capabilities() -> dict[str, object]:
         "reference_analysis": True,
         "remote_vision_configured": is_configured(),
         "remote_ai_provider": selected_provider(),
+        "image_edit_provider": os.getenv("VILLIAN_IMAGE_EDIT_PROVIDER", os.getenv("VILLIAN_AI_PROVIDER", "openai")).strip().lower(),
         "remote_vision_requires_consent": True,
         "viralize_render": True,
         "photo_viralize_render": True,
