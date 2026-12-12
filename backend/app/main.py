@@ -263,6 +263,7 @@ def projects_list_video_generation_jobs(project_id: str) -> list[dict[str, objec
             "is_placeholder": False,
             "prompt": record.get("prompt", ""),
             "duration_seconds": record.get("duration_seconds"),
+            "shot_index": record.get("shot_index"),
             "created_at": record.get("created_at"),
         }
         for record in ordered
