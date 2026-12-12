@@ -257,7 +257,7 @@ def test_multi_clip_renderer_builds_ordered_concat_and_checks_output(tmp_path, m
     class FakeProcess:
         def __init__(self, command, **kwargs):
             self.command = command
-            self.stdout = io.StringIO("out_time=00:00:03.500000\\nprogress=end\\n")
+            self.stdout = io.StringIO("out_time=00:00:03.500000\nprogress=end\n")
             self.stderr = io.StringIO("")
             self.returncode = 0
             if command[-1].endswith(".tmp.mp4"):
