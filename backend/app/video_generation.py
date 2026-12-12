@@ -199,11 +199,16 @@ class XaiImagineVideoProvider:
 
 
 def get_video_generation_provider() -> VideoGenerationProvider:
-    choice = os.getenv("VILLIAN_VIDEO_GENERATION_PROVIDER", "").strip().lower()
+    choice = os.getenv("VILLIAN_VIDEO_GENERATION_PROVIDER", "higgsfield").strip().lower()
     if choice == "placeholder":
         return PlaceholderVideoGenerationProvider()
-    if choice in {"xai", "xai-imagine", ""} and os.getenv("XAI_API_KEY", "").strip():
+    if choice in {"higgsfield", ""}:
+        from app.higgsfield_video_generation import get_higgsfield_video_provider
+
+        provider = get_higgsfield_video_provider()
+        return provider if provider.capabilities.configured else PlaceholderVideoGenerationProvider()
+    if choice in {"xai", "xai-imagine"} and os.getenv("XAI_API_KEY", "").strip():
         return XaiImagineVideoProvider()
-    if choice not in {"", "placeholder", "xai", "xai-imagine"}:
-        raise ValueError("VILLIAN_VIDEO_GENERATION_PROVIDER must be 'xai' or 'placeholder'")
+    if choice not in {"", "placeholder", "higgsfield", "xai", "xai-imagine"}:
+        raise ValueError("VILLIAN_VIDEO_GENERATION_PROVIDER must be 'higgsfield', 'xai', or 'placeholder'")
     return PlaceholderVideoGenerationProvider()

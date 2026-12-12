@@ -142,7 +142,7 @@ def test_generation_submit_rejects_when_provider_is_not_configured(tmp_path, mon
         json={"remote_ai_consent": True, "prompt": "A product shot with a slow camera push-in.", "duration_seconds": 5},
     )
     assert response.status_code == 503
-    assert "XAI_API_KEY" in response.json()["detail"]
+    assert "configured locally" in response.json()["detail"]
 
 def test_image_to_video_resolves_local_photo_into_provider_input(tmp_path, monkeypatch):
     from io import BytesIO

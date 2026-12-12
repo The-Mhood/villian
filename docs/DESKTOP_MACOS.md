@@ -56,9 +56,16 @@ VILLIAN_XAI_VISION_MODEL=grok-4.7
 VILLIAN_XAI_AGENT_MODEL=grok-4.7
 VILLIAN_XAI_QC_MODEL=grok-4.7
 
-# xAI Imagine is used for real video generation when XAI_API_KEY is configured.
-VILLIAN_VIDEO_GENERATION_PROVIDER=xai
-VILLIAN_XAI_VIDEO_MODEL=grok-imagine-video-1.5-lite
+# Higgsfield API credential (paste the complete ID:secret value into HF_API_KEY).
+HF_API_KEY=replace-with-your-higgsfield-api-credential
+VILLIAN_VIDEO_GENERATION_PROVIDER=higgsfield
+VILLIAN_HIGGSFIELD_VIDEO_MODEL=bytedance/seedance-2.5
+# Optional split credential form instead of HF_API_KEY:
+# HF_API_KEY_ID=replace-with-key-id
+# HF_API_KEY_SECRET=replace-with-key-secret
+# Optional legacy xAI video generation adapter:
+# VILLIAN_VIDEO_GENERATION_PROVIDER=xai
+# VILLIAN_XAI_VIDEO_MODEL=grok-imagine-video-1.5-lite
 
 # Choose xAI Imagine or OpenAI Image for generative photo edits.
 VILLIAN_IMAGE_EDIT_PROVIDER=xai
