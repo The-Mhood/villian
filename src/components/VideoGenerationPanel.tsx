@@ -22,6 +22,7 @@ type Props = {
 type BlueprintData = Record<string, unknown>;
 
 function buildBlueprintPrompt(blueprint: BlueprintData | null, plannedShot: PlannedReferenceShotCoverage | null = null): string {
+  if (plannedShot?.generation_prompt?.trim()) return plannedShot.generation_prompt.trim().slice(0, 10000);
   if (!blueprint) return '';
   const details: string[] = [];
   const fields: [string, string][] = [
