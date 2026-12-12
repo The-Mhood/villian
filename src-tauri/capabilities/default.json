@@ -1,0 +1,19 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "Main Villian desktop window permissions.",
+  "windows": ["main"],
+  "permissions": [
+    "core:default",
+    {
+      "identifier": "shell:allow-spawn",
+      "allow": [
+        {
+          "name": "binaries/villian-api",
+          "sidecar": true,
+          "args": ["--host", "127.0.0.1", "--port", { "validator": "^8000$" }]
+        }
+      ]
+    }
+  ]
+}
