@@ -29,6 +29,7 @@ def test_xai_video_submit_builds_supported_request_and_returns_remote_job(monkey
         aspect_ratio="9:16",
         resolution="480p",
         generate_audio=True,
+        remote_ai_consent=True,
         image_data_url="data:image/jpeg;base64,ZmFrZQ==",
     )
 
