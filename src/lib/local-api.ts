@@ -13,6 +13,24 @@ export type VideoGenerationCapabilities = {
   notes: string[];
 };
 
+export type VideoGenerationJob = {
+  project_id: string;
+  provider_id: string;
+  status: 'not_configured' | 'queued' | 'running' | 'succeeded' | 'failed';
+  job_id: string | null;
+  output_asset_id: string | null;
+  message: string;
+  is_placeholder: boolean;
+};
+export type VideoGenerationRequest = {
+  prompt: string;
+  duration_seconds: number;
+  aspect_ratio: '9:16' | '16:9' | '1:1' | '4:3' | '3:4' | '3:2' | '2:3';
+  resolution: '480p' | '720p' | '1080p';
+  generate_audio: boolean;
+  reference_image_ids?: string[];
+};
+
 export type ReferenceRequirement = {
   key: string;
   tier: 'recommended' | 'helpful' | 'essential';
@@ -152,6 +170,8 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 export const localProjects = {
   capabilities: () => request<{ remote_vision_configured: boolean; remote_vision_requires_consent: boolean }>('/api/capabilities'),
   videoGenerationCapabilities: () => request<VideoGenerationCapabilities>('/api/video-generation/capabilities'),
+  submitVideoGeneration: (projectId: string, payload: VideoGenerationRequest) => request<VideoGenerationJob>(`/api/projects/${encodeURIComponent(projectId)}/video-generation/jobs`, { method: 'POST', body: JSON.stringify(payload) }),
+  pollVideoGeneration: (projectId: string, jobId: string) => request<VideoGenerationJob>(`/api/projects/${encodeURIComponent(projectId)}/video-generation/jobs/${encodeURIComponent(jobId)}`),
   list: () => request<LocalProject[]>('/api/projects'),
   create: (title: string) => request<LocalProject>('/api/projects', { method: 'POST', body: JSON.stringify({ title }) }),
   get: (id: string) => request<LocalProject>(`/api/projects/${encodeURIComponent(id)}`),
