@@ -118,3 +118,8 @@ The video vision sampler returns each extracted frame with its sample timestamp.
 The eventual paid generation integration (planned for the full-app testing milestone) must implement the same protocol, report its actual capabilities, preserve per-shot prompt/reference/continuity metadata, and return provider job/output identifiers. UI and service layers must branch on capability/status instead of assuming a render exists. Higgsfield is the planned service integration at that milestone; no subscription connection is required during this placeholder phase.
 
 The video edit planner now consumes the reference blueprint's ordered `shot_sequence` and timestamped source-frame samples. Its prompt treats reference samples as camera/beat coverage guidance, explicitly distinguishes these deterministic edit operations from generation, and records limitations when the source cannot provide missing coverage. This is planner context only: actual shot generation, source/reference temporal alignment, and final continuity validation remain future work.
+
+
+## Desktop packaging
+
+The desktop wrapper is Tauri v2. The Next.js frontend is emitted as a static export into `out/`; Tauri launches a PyInstaller-built local FastAPI sidecar on loopback port 8000 and waits for `/api/health` before the workspace is shown. The sidecar process is terminated when the desktop app exits. Local project data remains filesystem manifests/folders. FFmpeg/ffprobe are currently host dependencies discovered from standard Homebrew paths or explicit local env settings; they are not redistributed in the DMG.
