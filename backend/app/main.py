@@ -15,7 +15,7 @@ from dotenv import load_dotenv
 
 from app.ai_reference import analyze_photo_with_vision, analyze_video_with_vision, compare_video_blueprints_with_vision, is_configured
 from app.reference_analysis import analyze_reference
-from app.schemas import AnalyzeReferenceRequest, BlueprintResponse, MediaKind, PhotoBlueprint, ViralizePhotoRequest, ViralizePhotoResponse, VideoBlueprint, ViralizeVideoRequest, ViralizeVideoResponse, SourceReferenceCompatibility, ManualPhotoEditRequest, ManualVideoEditRequest, TimelineRenderRequest, ManualEditResponse, AssetProfileResponse, AgentChatRequest, AgentChatPhotoResponse, AgentChatVideoResponse
+from app.schemas import AnalyzeReferenceRequest, BlueprintResponse, MediaKind, PhotoBlueprint, ViralizePhotoRequest, ViralizePhotoResponse, VideoBlueprint, ViralizeVideoRequest, ViralizeVideoResponse, SourceReferenceCompatibility, ManualPhotoEditRequest, ManualVideoEditRequest, TimelineRenderRequest, TimelineClip, ManualEditResponse, AssetProfileResponse, AgentChatRequest, AgentChatPhotoResponse, AgentChatVideoResponse
 from app.viralize_service import run_photo_viralize
 from app.video_viralize_service import run_video_viralize
 from app.video_generation import get_video_generation_provider
@@ -725,7 +725,7 @@ def projects_render_timeline(project_id: str, payload: TimelineRenderRequest) ->
     except FileNotFoundError as exc:
         raise HTTPException(status_code=404, detail="Project not found") from exc
 
-    resolved_clips: list[tuple[object, Path, str]] = []
+    resolved_clips: list[tuple[TimelineClip, Path, str]] = []
     for clip in payload.clips:
         asset = next(
             (item for item in project.assets if item.get("id") == clip.asset_id and item.get("category") == "media" and item.get("media_kind") == "video"),
