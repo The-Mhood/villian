@@ -48,8 +48,20 @@ Example (never commit this file or paste the key into chat):
 
 ```dotenv
 OPENAI_API_KEY=replace-with-your-own-key
-VILLIAN_AGENT_MODEL=gpt-6.2-astra
-VILLIAN_QC_MODEL=gpt-6.2-astra
+XAI_API_KEY=replace-with-your-own-key
+
+# Select OpenAI or xAI for reference vision, planning, and AI quality review.
+VILLIAN_AI_PROVIDER=openai
+VILLIAN_XAI_VISION_MODEL=grok-4.7
+VILLIAN_XAI_AGENT_MODEL=grok-4.7
+VILLIAN_XAI_QC_MODEL=grok-4.7
+
+# xAI Imagine is used for real video generation when XAI_API_KEY is configured.
+VILLIAN_VIDEO_GENERATION_PROVIDER=xai
+VILLIAN_XAI_VIDEO_MODEL=grok-imagine-video-1.5-lite
+
+# GPT Image edit operations specifically require OPENAI_API_KEY.
+VILLIAN_IMAGE_EDIT_MODEL=gpt-image-2.6-sunburst
 VILLIAN_FFMPEG_PATH=/opt/homebrew/bin/ffmpeg
 VILLIAN_FFPROBE_PATH=/opt/homebrew/bin/ffprobe
 ```
@@ -62,7 +74,7 @@ chmod 700 "$HOME/Library/Application Support/Villian"
 chmod 600 "$HOME/Library/Application Support/Villian/.env"
 ```
 
-Without an API key, local filesystem operations, local measurements, and FFmpeg-based edits remain available; consented remote AI interpretation/planning is unavailable.
+OpenAI remains the default AI analysis/planning/QC provider; set `VILLIAN_AI_PROVIDER=xai` to use xAI Grok for those tasks. Video generation independently uses xAI Imagine when `XAI_API_KEY` is present and `VILLIAN_VIDEO_GENERATION_PROVIDER=xai`. The app displays consent before sending reference/source media to the selected remote AI provider. Image content-aware edits currently use the OpenAI Image API specifically. Without provider keys, local filesystem operations, local measurements, and FFmpeg-based edits remain available; remote AI and generated video are unavailable.
 
 ## GitHub Actions artifact
 
