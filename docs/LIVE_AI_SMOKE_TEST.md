@@ -59,3 +59,16 @@ pytest -q tests/test_xai_video_generation_adapter.py tests/test_video_generation
 ```
 
 This tests the adapter contract with mocked HTTP responses; it does not claim that a real xAI generation job has been submitted or completed. The live test is a separate explicit checkpoint after adapter regression results are reviewed.
+
+
+## Opt-in live synthetic video AI checkpoint
+
+The live media smoke file also now exercises video-reference blueprint extraction and the structured video-edit planner on a tiny generated synthetic clip. It contains no personal/user media. This can consume provider credits and must be enabled explicitly.
+
+```bash
+cd backend
+source .venv/bin/activate
+VILLIAN_LIVE_AI_MEDIA_SMOKE=1 pytest -q tests/test_live_ai_media_smoke.py
+```
+
+The enabled file executes both synthetic photo blueprint extraction and synthetic video blueprint + edit-plan generation. Use this only after the mocked provider-routing and video adapter regression batch is green.
