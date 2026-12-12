@@ -539,7 +539,7 @@ export default function Home() {
             </div>}
           </section>
           {mode === 'video' && project && <MultiClipTimeline key={project.id} project={project} videoAssets={videoSourceAssets} setProject={setProject} />}
-          {mode === 'video' && project && videoGenerationCapabilities && <VideoGenerationPanel key={project.id} project={project} photoAssets={photoSourceAssets} capabilities={videoGenerationCapabilities} referenceBlueprint={selectedVideoBlueprint} onProjectUpdated={setProject} />}
+          {mode === 'video' && project && videoGenerationCapabilities && <VideoGenerationPanel key={project.id} project={project} photoAssets={project.assets.filter((asset) => asset.media_kind === 'photo')} capabilities={videoGenerationCapabilities} referenceBlueprint={selectedVideoBlueprint} onProjectUpdated={setProject} />}
           <section className="panel viralize-panel">
             <div className="viralize-content"><div className="viralize-icon"><Sparkles size={20}/></div><div><h2>{mode === 'photo' ? 'VIRALIZE Photo' : 'VIRALIZE Video'}</h2><p>{mode === 'photo' ? 'Run a restrained creative plan against your original photo. A recovery snapshot is saved before the edit state changes.' : 'Run the video creative planner and FFmpeg editing engine against your source and reference. The original video remains untouched.'}</p></div></div>
             {mode === 'photo' && <div className="asset-list">
