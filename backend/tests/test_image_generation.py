@@ -37,7 +37,7 @@ def test_xai_image_edit_uses_local_source_data_url_and_saves_output(tmp_path, mo
     assert captured["url"] == "https://api.x.ai/v1/images/edits"
     assert captured["headers"]["Authorization"] == "Bearer test-xai-key"
     assert captured["json"]["model"] == "grok-imagine-image-2.0"
-    assert captured["json"]["image"]["url"].startswith("data:image/png;base64,")
+    assert captured["json"]["image"]["url"].startswith("data:image/jpeg;base64,")
     assert captured["json"]["response_format"] == "b64_json"
     with Image.open(output_path) as saved:
         assert saved.size == (120, 80)
