@@ -140,3 +140,19 @@ body{background:#f4f2eb;color:#20211d}
 @media(max-width:850px){.landing-hero{grid-template-columns:1fr}.landing-art{width:min(100%,680px);margin-inline:auto}.landing-copy{max-width:680px}}
 @media(max-width:620px){.topbar{padding:0 12px}.top-actions{gap:9px}.crumb{font-size:10px}.workspace{padding-inline:12px}.studio-grid:before{max-width:calc(100% - 8px);white-space:nowrap}.sidebar{overflow:hidden}.side-item{min-height:39px}.landing-art{width:100%;height:clamp(340px,105vw,410px)}.collage-photo-one{width:61%;left:19%}.collage-photo-two{width:43%;right:0}.collage-photo-three{width:47%}.sticker-lemon{right:5%;padding:18px 15px}.sticker-white{left:6%;top:3%}.landing-copy h1{font-size:clamp(58px,15vw,82px)}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
+
+
+/* Calm editorial typography and a slow, low-key Studio atmosphere. */
+@import url('https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700;800;900&display=swap');
+:root{--display:'Archivo',var(--sans)}
+.landing-copy h1{font-family:var(--display);font-weight:800;letter-spacing:-.075em;line-height:.91}
+.landing-copy h1 span{font-weight:700;font-style:italic;letter-spacing:-.08em}
+.landing-mark{display:grid;place-items:center}
+/* Studio starts warm and light; the canvas slowly settles into charcoal-green over six minutes. */
+.studio-shell{--bg:#f4f2eb;--panel:#fffdf7;--panel-2:#f0eee5;--border:#d9d5c9;--muted:#77766d;--text:#20211d;background:#f4f2eb;color:#20211d;transition:background-color 360s linear,color 360s linear}
+.studio-shell .sidebar,.studio-shell .topbar,.studio-shell .panel,.studio-shell .reference-drop,.studio-shell .media-drop,.studio-shell .manual-controls,.studio-shell .agent-result,.studio-shell .timeline-mvp,.studio-shell .timeline-job-progress,.studio-shell .generation-history-item,.studio-shell .generation-status{transition:background-color 360s linear,border-color 360s linear,color 360s linear}
+.studio-shell .new-project{background:#c1cba8;color:#35412a;border-color:#b4bf99;box-shadow:1px 2px 0 #20211d0a;transition:background-color 360s linear,color 360s linear,border-color 360s linear,box-shadow .18s ease}
+.studio-shell .new-project:hover{background:#b7c49a;box-shadow:0 3px 0 #20211d0c}
+.studio-shell .side-item.active{background:#e7ebdc;color:#465536;transition:background-color 360s linear,color 360s linear}
+.studio-shell .avatar{background:#c1cba8;color:#35412a;transition:background-color 360s linear,color 360s linear}
+@media(prefers-reduced-motion:reduce){.studio-shell,.studio-shell *{transition-duration:.01ms!important}}
