@@ -161,6 +161,7 @@ export default function VideoGenerationPanel({ project, photoAssets, capabilitie
         }
       }} disabled={!referenceBlueprint || busy}>{nextPlannedShot ? `Draft prompt for planned gap · shot ${nextPlannedShot.reference_shot_index}` : 'Draft prompt from analyzed blueprint'}</button>
       <div className="generation-options">
+        {referenceImageId && <small className="generation-status">For image-to-video, xAI keeps the starting image's aspect ratio; the ratio selector is disabled for this mode.</small>}
         <label className="generation-field"><span>Animate a photo (optional)</span>
           <select value={referenceImageId} onChange={(event) => { setReferenceImageId(event.target.value); setRemoteGenerationConsent(false); }} disabled={busy}>
             <option value="">Text-to-video</option>
@@ -173,7 +174,7 @@ export default function VideoGenerationPanel({ project, photoAssets, capabilitie
           </select>
         </label>
         <label className="generation-field"><span>Aspect ratio</span>
-          <select value={aspectRatio} onChange={(event) => { setAspectRatio(event.target.value as typeof aspectRatio); setRemoteGenerationConsent(false); }} disabled={busy}>
+          <select value={aspectRatio} onChange={(event) => { setAspectRatio(event.target.value as typeof aspectRatio); setRemoteGenerationConsent(false); }} disabled={busy || Boolean(referenceImageId)}>
             {(['9:16', '16:9', '1:1', '4:3', '3:4', '3:2', '2:3'] as const).map((ratio) => <option key={ratio} value={ratio}>{ratio}</option>)}
           </select>
         </label>
