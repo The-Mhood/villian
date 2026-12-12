@@ -25,6 +25,7 @@ export default function ImageGenerationPanel({ project, configured, onProjectUpd
   const generate = async () => {
     if (!configured || !consent || prompt.trim().length < 20 || busy) return;
     setBusy(true);
+    setConsent(false);
     setError('');
     setResult(null);
     setImageUrl('');
@@ -61,17 +62,17 @@ export default function ImageGenerationPanel({ project, configured, onProjectUpd
       </label>
       <div className="generation-options">
         <label className="generation-field"><span>Aspect ratio</span>
-          <select value={aspectRatio} onChange={(event) => setAspectRatio(event.target.value as typeof aspectRatio)} disabled={busy}>
+          <select value={aspectRatio} onChange={(event) => { setAspectRatio(event.target.value as typeof aspectRatio); setConsent(false); }} disabled={busy}>
             {(['1:1', '9:16', '16:9', '4:3', '3:4', '3:2', '2:3'] as const).map((ratio) => <option key={ratio} value={ratio}>{ratio}</option>)}
           </select>
         </label>
         <label className="generation-field"><span>Resolution</span>
-          <select value={resolution} onChange={(event) => setResolution(event.target.value as typeof resolution)} disabled={busy}>
+          <select value={resolution} onChange={(event) => { setResolution(event.target.value as typeof resolution); setConsent(false); }} disabled={busy}>
             <option value="1k">1K</option><option value="2k">2K</option>
           </select>
         </label>
         <label className="generation-field"><span>Quality</span>
-          <select value={quality} onChange={(event) => setQuality(event.target.value as typeof quality)} disabled={busy}>
+          <select value={quality} onChange={(event) => { setQuality(event.target.value as typeof quality); setConsent(false); }} disabled={busy}>
             <option value="low">Low · economical</option><option value="medium">Medium · detailed</option><option value="auto">Auto</option>
           </select>
         </label>
