@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Sparkles, Video, LoaderCircle } from 'lucide-react';
 import {
   localProjects,
@@ -75,13 +75,7 @@ export default function VideoGenerationPanel({ project, photoAssets, capabilitie
   const [generatedAssetUrl, setGeneratedAssetUrl] = useState('');
   const [plannedShotCursor, setPlannedShotCursor] = useState(0);
   const [draftedPlannedShotIndex, setDraftedPlannedShotIndex] = useState<number | null>(null);
-  const plannedShotSignature = plannedMissingShots.map((shot) => shot.reference_shot_index).join(':');
-  const nextPlannedShot = plannedMissingShots[plannedShotCursor] ?? null;
-
-  useEffect(() => {
-    setPlannedShotCursor(0);
-    setDraftedPlannedShotIndex(null);
-  }, [project.id, plannedShotSignature]);
+  const nextPlannedShot = plannedMissingShots[plannedShotCursor] ?? plannedMissingShots[0] ?? null;
   const estimatedRate = resolution === '480p' ? 0.02 : resolution === '720p' ? 0.03 : 0.14;
   const estimatedCost = duration * estimatedRate;
 
