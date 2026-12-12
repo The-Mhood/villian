@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { ArrowDown, ArrowUp, Film, Plus, Split, Trash2 } from 'lucide-react';
 import { localProjects, type LocalProject, type LocalAsset, type TimelineClip, type ManualEditResult } from '@/lib/local-api';
 
@@ -11,41 +11,29 @@ type Props = {
 };
 
 const newId = () => crypto.randomUUID().replaceAll('-', '');
+const readTimelineClips = (value: unknown): TimelineClip[] => {
+  if (!Array.isArray(value)) return [];
+  return value.filter((item): item is TimelineClip => {
+    if (!item || typeof item !== 'object') return false;
+    const clip = item as Partial<TimelineClip>;
+    return typeof clip.clip_id === 'string' && typeof clip.asset_id === 'string'
+      && typeof clip.start_seconds === 'number' && typeof clip.end_seconds === 'number'
+      && clip.end_seconds > clip.start_seconds;
+  });
+};
 
 export default function MultiClipTimeline({ project, videoAssets, setProject }: Props) {
-  const [clips, setClips] = useState<TimelineClip[]>([]);
-  const [selectedClipId, setSelectedClipId] = useState<string | null>(null);
+  const [clips, setClips] = useState<TimelineClip[]>(() => readTimelineClips(project.edit_state.timeline_clips));
+  const [selectedClipId, setSelectedClipId] = useState<string | null>(() => clips[0]?.clip_id ?? null);
   const [selectedAssetId, setSelectedAssetId] = useState(videoAssets[0]?.id ?? '');
-  const [clipPlayhead, setClipPlayhead] = useState(0);
+  const [clipPlayhead, setClipPlayhead] = useState(() => clips[0]?.start_seconds ?? 0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [result, setResult] = useState<ManualEditResult | null>(null);
 
-  useEffect(() => {
-    const saved = project.edit_state.timeline_clips;
-    if (Array.isArray(saved)) {
-      const valid = saved.filter((item): item is TimelineClip => {
-        if (!item || typeof item !== 'object') return false;
-        const clip = item as Partial<TimelineClip>;
-        return typeof clip.clip_id === 'string' && typeof clip.asset_id === 'string'
-          && typeof clip.start_seconds === 'number' && typeof clip.end_seconds === 'number'
-          && clip.end_seconds > clip.start_seconds;
-      });
-      setClips(valid);
-      setSelectedClipId(valid[0]?.clip_id ?? null);
-      setClipPlayhead(valid[0]?.start_seconds ?? 0);
-    } else {
-      setClips([]);
-      setSelectedClipId(null);
-      setClipPlayhead(0);
-    }
-  }, [project.id, project.edit_state.timeline_clips]);
-
-  useEffect(() => {
-    if (!videoAssets.some((asset) => asset.id === selectedAssetId)) {
-      setSelectedAssetId(videoAssets[0]?.id ?? '');
-    }
-  }, [videoAssets, selectedAssetId]);
+  const activeAssetId = videoAssets.some((asset) => asset.id === selectedAssetId)
+    ? selectedAssetId
+    : videoAssets[0]?.id ?? '';
 
   const selectedClip = clips.find((clip) => clip.clip_id === selectedClipId) ?? clips[0] ?? null;
   const totalDuration = clips.reduce((sum, clip) => sum + clip.end_seconds - clip.start_seconds, 0);
@@ -66,16 +54,16 @@ export default function MultiClipTimeline({ project, videoAssets, setProject }: 
   };
 
   const addClip = async () => {
-    if (!selectedAssetId || busy) return;
+    if (!activeAssetId || busy) return;
     setBusy(true);
     setError('');
     try {
-      const profile = await localProjects.assetProfile(project.id, selectedAssetId);
+      const profile = await localProjects.assetProfile(project.id, activeAssetId);
       const duration = profile.profile.duration_seconds;
       if (typeof duration !== 'number' || !Number.isFinite(duration) || duration <= 0) {
         throw new Error('Could not determine this video’s duration.');
       }
-      const clip: TimelineClip = { clip_id: newId(), asset_id: selectedAssetId, start_seconds: 0, end_seconds: duration };
+      const clip: TimelineClip = { clip_id: newId(), asset_id: activeAssetId, start_seconds: 0, end_seconds: duration };
       const next = [...clips, clip];
       await persist(next);
       setSelectedClipId(clip.clip_id);
@@ -142,7 +130,12 @@ export default function MultiClipTimeline({ project, videoAssets, setProject }: 
       const restored = await localProjects.restoreSnapshot(project.id, result.snapshot_id);
       setProject(restored);
       const restoredClips = restored.edit_state.timeline_clips;
-      if (Array.isArray(restoredClips)) setClips(restoredClips as TimelineClip[]);
+      if (Array.isArray(restoredClips)) {
+        const nextClips = readTimelineClips(restoredClips);
+        setClips(nextClips);
+        setSelectedClipId(nextClips[0]?.clip_id ?? null);
+        setClipPlayhead(nextClips[0]?.start_seconds ?? 0);
+      }
       setResult(null);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Could not restore previous project state.');
@@ -159,7 +152,7 @@ export default function MultiClipTimeline({ project, videoAssets, setProject }: 
       </div>
       <p className="panel-desc">Insert local source videos, split a segment at its playhead, reorder clips, remove segments, then render a real concatenated MP4. Project timeline data is saved locally.</p>
       <div className="timeline-add-row">
-        <select aria-label="Video source to insert" value={selectedAssetId} onChange={(event) => setSelectedAssetId(event.target.value)} disabled={busy || videoAssets.length === 0}>
+        <select aria-label="Video source to insert" value={activeAssetId} onChange={(event) => setSelectedAssetId(event.target.value)} disabled={busy || videoAssets.length === 0}>
           {videoAssets.map((asset) => <option key={asset.id} value={asset.id}>{asset.original_name}</option>)}
         </select>
         <button className="outline-button" onClick={() => void addClip()} disabled={busy || !selectedAssetId || clips.length >= 30}><Plus size={14}/> Insert clip</button>
