@@ -298,8 +298,7 @@ export default function VideoGenerationPanel({ project, photoAssets, capabilitie
     </section>
   );
 }
- + estimatedBatchCost.toFixed(2) + ' USD).' : ''}</label>
-      <div className="manual-actions">
+
         <button className="viralize-button" onClick={() => { void generate(); }} disabled={!capabilities.configured || busy || !prompt.trim() || !remoteGenerationConsent}>
           {busy ? <><LoaderCircle size={15} className="generation-spinner"/> Generating shot…</> : <><Sparkles size={15}/> Generate video shot</>}
         </button>
