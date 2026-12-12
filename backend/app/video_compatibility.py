@@ -128,7 +128,7 @@ def evaluate_video_compatibility(
         "This is a conservative preflight, not a verdict on creative quality. Ordinary capture weaknesses are enhancement targets. "
         "Consent-based AI semantic comparison assessed only the dimensions explicitly reported in its review; all other source-match dimensions remain unknown."
         if semantic_review is not None
-        else "This is a conservative preflight, not a verdict on creative quality. Ordinary capture weaknesses are enhancement targets. Semantic scene and action matching remain unassessed without consent-based source-reference analysis."
+        else "This is a conservative preflight, not a verdict on creative quality. Ordinary capture weaknesses are enhancement targets. Semantic scene and action matching are not assessed without consent-based source-reference analysis."
     )
     return {
         "decision": decision,
