@@ -42,3 +42,10 @@ Open http://localhost:3000. Project data defaults to `~/Villian Projects`; set `
 
 
 Timeline rendering now runs as a local background job with stage/progress polling and a Cancel action. The job registry and its bounded recent history are in the local API process memory only; project files remain in the local manifest/folders, and no user account or general-purpose database is introduced. Cancellation terminates the active FFmpeg process, removes partial render output, and leaves the project's edit state unchanged.
+
+
+## macOS Desktop App
+
+Villian now has a Tauri v2 desktop packaging path for Apple Silicon Macs. It builds a local FastAPI/Python sidecar with PyInstaller and serves the Next.js static frontend in a native window.
+
+See [docs/DESKTOP_MACOS.md](docs/DESKTOP_MACOS.md) for prerequisites, `npm run desktop:dev`, `npm run desktop:build`, local API-key configuration, and current distribution caveats. The desktop build currently expects FFmpeg/ffprobe installed via Homebrew; the generated DMG is not signed or notarized yet.
