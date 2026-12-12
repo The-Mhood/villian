@@ -5,6 +5,7 @@ import hashlib
 import json
 import re
 import subprocess
+from threading import Event, Lock, Thread
 from uuid import uuid4
 
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
@@ -15,11 +16,11 @@ from dotenv import load_dotenv
 
 from app.ai_reference import analyze_photo_with_vision, analyze_video_with_vision, compare_video_blueprints_with_vision, is_configured
 from app.reference_analysis import analyze_reference
-from app.schemas import AnalyzeReferenceRequest, BlueprintResponse, MediaKind, PhotoBlueprint, ViralizePhotoRequest, ViralizePhotoResponse, VideoBlueprint, ViralizeVideoRequest, ViralizeVideoResponse, SourceReferenceCompatibility, ManualPhotoEditRequest, ManualVideoEditRequest, TimelineRenderRequest, TimelineClip, ManualEditResponse, AssetProfileResponse, AgentChatRequest, AgentChatPhotoResponse, AgentChatVideoResponse
+from app.schemas import AnalyzeReferenceRequest, BlueprintResponse, MediaKind, PhotoBlueprint, ViralizePhotoRequest, ViralizePhotoResponse, VideoBlueprint, ViralizeVideoRequest, ViralizeVideoResponse, SourceReferenceCompatibility, ManualPhotoEditRequest, ManualVideoEditRequest, TimelineRenderRequest, TimelineClip, TimelineRenderJobResponse, ManualEditResponse, AssetProfileResponse, AgentChatRequest, AgentChatPhotoResponse, AgentChatVideoResponse
 from app.viralize_service import run_photo_viralize
 from app.video_viralize_service import run_video_viralize
 from app.video_generation import get_video_generation_provider
-from app.manual_edit_service import apply_manual_photo_edit, apply_manual_video_edit, render_multi_clip_timeline, _resolve_base
+from app.manual_edit_service import apply_manual_photo_edit, apply_manual_video_edit, render_multi_clip_timeline, TimelineRenderCancelled, _resolve_base
 from app.agent_chat_service import run_photo_agent_chat, run_video_agent_chat
 from app.photo_editing import measure_photo
 from app.video_editing import probe_video
@@ -41,6 +42,18 @@ from app.projects import (
 )
 
 load_dotenv()
+
+
+_TIMELINE_JOBS: dict[str, dict[str, object]] = {}
+_TIMELINE_CANCEL_EVENTS: dict[str, Event] = {}
+_TIMELINE_JOB_LOCK = Lock()
+
+
+def _update_timeline_job(job_id: str, **changes: object) -> None:
+    with _TIMELINE_JOB_LOCK:
+        job = _TIMELINE_JOBS.get(job_id)
+        if job is not None:
+            job.update(changes)
 
 
 def _video_blueprint_fingerprint(blueprint: VideoBlueprint) -> str:
