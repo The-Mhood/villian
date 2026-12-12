@@ -32,9 +32,7 @@ jobs:
       - name: Install FFmpeg
         run: brew install ffmpeg
       - name: Install Rust stable
-        run: |
-          rustup toolchain install stable
-          rustup default stable
+        uses: dtolnay/rust-toolchain@stable
       - name: Install frontend dependencies
         run: npm install
       - name: Build Villian desktop app
