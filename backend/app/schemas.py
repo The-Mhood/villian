@@ -355,6 +355,16 @@ class ManualEditResponse(BaseModel):
     message: str
 
 
+class TimelineRenderJobResponse(BaseModel):
+    job_id: str = Field(pattern=r"^[0-9a-f]{32}$")
+    status: Literal["queued", "running", "cancelling", "completed", "failed", "cancelled"]
+    progress: float = Field(ge=0, le=100)
+    stage: str
+    message: str
+    result: ManualEditResponse | None = None
+    error: str | None = None
+
+
 class ViralizePhotoRequest(BaseModel):
     source_asset_id: str = Field(pattern=r"^[0-9a-f]{32}$")
     reference_asset_id: str = Field(pattern=r"^[0-9a-f]{32}$")
