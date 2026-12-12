@@ -46,6 +46,7 @@ class VideoGenerationRequest(BaseModel):
     aspect_ratio: Literal["9:16", "16:9", "1:1", "4:3", "3:4", "3:2", "2:3"] = "9:16"
     resolution: str = Field(default="480p", pattern=r"^(480p|720p|1080p)$")
     generate_audio: bool = True
+    remote_ai_consent: bool = False
     shot_index: int | None = Field(default=None, ge=1)
     continuity_context: str | None = Field(default=None, max_length=4000)
 
