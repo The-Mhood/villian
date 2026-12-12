@@ -9,7 +9,7 @@ from uuid import uuid4
 
 from app.media_utils import file_sha256
 from app.photo_editing import apply_photo_plan, validate_operation
-from app.schemas import Confidence, ManualEditResponse, PhotoEditPlan, PlannedPhotoOperation, PlannedVideoOperation, VideoEditPlan
+from app.schemas import Confidence, ManualEditResponse, PhotoEditPlan, PlannedPhotoOperation, PlannedVideoOperation, TimelineClip, VideoEditPlan
 from app.video_editing import apply_video_plan, probe_video, validate_video_operation
 
 
@@ -185,4 +185,114 @@ def apply_manual_video_edit(
         edit_state=next_edit_state,
         quality_checks=quality_checks,
         message="Manual video adjustments applied from a stable base; the previous edit state is recoverable.",
+    )
+
+
+def render_multi_clip_timeline(
+    project_id: str,
+    project_directory: Path,
+    current_edit_state: dict[str, object],
+    clips: list[tuple[TimelineClip, Path, str]],
+) -> ManualEditResponse:
+    """Render ordered, trimmed local video clips into one immutable timeline output."""
+    if not clips:
+        raise ValueError("Timeline must contain at least one clip")
+    profiles = [probe_video(path) for _, path, _ in clips]
+    audio_modes = {bool(profile.get("audio_present")) for profile in profiles}
+    if len(audio_modes) > 1:
+        raise ValueError("All timeline clips must either contain audio or be silent; mixed audio layouts are not yet supported")
+    audio_present = audio_modes.pop()
+    target_width = int(profiles[0]["width"])
+    target_height = int(profiles[0]["height"])
+    target_width -= target_width % 2
+    target_height -= target_height % 2
+    target_fps = float(profiles[0].get("fps") or 30.0)
+    expected_duration = 0.0
+    for clip, _, profile in zip((item[0] for item in clips), (item[1] for item in clips), profiles):
+        duration = profile.get("duration_seconds")
+        if duration is None or clip.end_seconds > float(duration) + 0.05:
+            raise ValueError("Timeline clip end exceeds its source duration")
+        expected_duration += clip.end_seconds - clip.start_seconds
+
+    run_id, snapshot_id = uuid4().hex, uuid4().hex
+    snapshot = {
+        "snapshot_id": snapshot_id,
+        "created_at": datetime.now(timezone.utc).isoformat(),
+        "reason": "before-multi-clip-timeline-render",
+        "project_id": project_id,
+        "edit_state": current_edit_state,
+    }
+    _atomic_json(project_directory / "snapshots" / f"{snapshot_id}.json", snapshot)
+    renders = project_directory / "renders"
+    renders.mkdir(parents=True, exist_ok=True)
+    output_relative = Path("renders") / f"{run_id}.mp4"
+    output_path = project_directory / output_relative
+    temporary_output = renders / f".{run_id}.tmp.mp4"
+    command = [shutil.which("ffmpeg") or "ffmpeg", "-y", "-v", "error"]
+    for _, path, _ in clips:
+        command.extend(["-i", str(path)])
+    filter_parts: list[str] = []
+    concat_inputs: list[str] = []
+    for index, (clip, _, profile) in enumerate(zip((item[0] for item in clips), (item[1] for item in clips), profiles)):
+        video_label = f"v{index}"
+        filter_parts.append(
+            f"[{index}:v:0]trim=start={clip.start_seconds:.3f}:end={clip.end_seconds:.3f},"
+            f"setpts=PTS-STARTPTS,scale={target_width}:{target_height}:force_original_aspect_ratio=decrease,"
+            f"pad={target_width}:{target_height}:(ow-iw)/2:(oh-ih)/2,fps={target_fps:.3f},format=yuv420p[{video_label}]"
+        )
+        concat_inputs.append(f"[{video_label}]")
+        if audio_present:
+            audio_label = f"a{index}"
+            filter_parts.append(
+                f"[{index}:a:0]atrim=start={clip.start_seconds:.3f}:end={clip.end_seconds:.3f},"
+                f"asetpts=PTS-STARTPTS,aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo[{audio_label}]"
+            )
+            concat_inputs.append(f"[{audio_label}]")
+    filter_parts.append("".join(concat_inputs) + f"concat=n={len(clips)}:v=1:a={1 if audio_present else 0}[vout]" + ("[aout]" if audio_present else ""))
+    command.extend(["-filter_complex", ";".join(filter_parts), "-map", "[vout]"])
+    if audio_present:
+        command.extend(["-map", "[aout]", "-c:a", "aac", "-b:a", "192k"])
+    else:
+        command.extend(["-an"])
+    command.extend(["-c:v", "libx264", "-preset", "veryfast", "-crf", "18", "-pix_fmt", "yuv420p", "-movflags", "+faststart", str(temporary_output)])
+    source_hashes = [file_sha256(path) for _, path, _ in clips]
+    try:
+        subprocess.run(command, capture_output=True, timeout=900, check=True)
+        rendered_profile = probe_video(temporary_output)
+        ffmpeg = shutil.which("ffmpeg") or "ffmpeg"
+        subprocess.run([ffmpeg, "-v", "error", "-i", str(temporary_output), "-f", "null", "-"], capture_output=True, timeout=900, check=True)
+        if abs(float(rendered_profile.get("duration_seconds") or 0) - expected_duration) > max(0.75, expected_duration * 0.03):
+            raise RuntimeError("Timeline render duration does not match the requested clip sequence")
+        originals_preserved = all(file_sha256(path) == digest for (_, path, _), digest in zip(clips, source_hashes))
+        if not originals_preserved:
+            raise RuntimeError("A source original changed during timeline rendering")
+        os.replace(temporary_output, output_path)
+    except Exception:
+        temporary_output.unlink(missing_ok=True)
+        raise
+
+    next_state: dict[str, object] = {
+        "mode": "timeline",
+        "output_path": output_relative.as_posix(),
+        "run_id": run_id,
+        "snapshot_id": snapshot_id,
+        "timeline_clips": [clip.model_dump(mode="json") for clip, _, _ in clips],
+        "quality_checks": {
+            "output_decodes": True,
+            "source_original_preserved": originals_preserved,
+            "output_resolution": f"{rendered_profile['width']}x{rendered_profile['height']}",
+            "output_duration_seconds": round(float(rendered_profile.get("duration_seconds") or 0), 3),
+            "output_audio_present": bool(rendered_profile.get("audio_present")),
+            "output_file_bytes": output_path.stat().st_size,
+        },
+        "created_at": datetime.now(timezone.utc).isoformat(),
+    }
+    return ManualEditResponse(
+        status="ready",
+        run_id=run_id,
+        snapshot_id=snapshot_id,
+        output_url=f"/api/projects/{project_id}/renders/{run_id}",
+        edit_state=next_state,
+        quality_checks=next_state["quality_checks"],
+        message="Multi-clip timeline rendered and decoded. Source originals remain unchanged; the previous project state is recoverable.",
     )
