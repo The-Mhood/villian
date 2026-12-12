@@ -36,6 +36,9 @@ export type VideoGenerationJob = {
   output_asset_id: string | null;
   message: string;
   is_placeholder: boolean;
+  prompt?: string;
+  duration_seconds?: number | null;
+  created_at?: number | null;
 };
 export type VideoGenerationRequest = {
   prompt: string;
@@ -188,6 +191,7 @@ export const localProjects = {
   capabilities: () => request<{ remote_vision_configured: boolean; remote_vision_requires_consent: boolean; remote_ai_provider: 'openai' | 'xai'; image_edit_provider: 'openai' | 'xai'; xai_image_generation_configured: boolean }>('/api/capabilities'),
   videoGenerationCapabilities: () => request<VideoGenerationCapabilities>('/api/video-generation/capabilities'),
   submitVideoGeneration: (projectId: string, payload: VideoGenerationRequest) => request<VideoGenerationJob>(`/api/projects/${encodeURIComponent(projectId)}/video-generation/jobs`, { method: 'POST', body: JSON.stringify(payload) }),
+  listVideoGenerationJobs: (projectId: string) => request<VideoGenerationJob[]>(`/api/projects/${encodeURIComponent(projectId)}/video-generation/jobs`),
   pollVideoGeneration: (projectId: string, jobId: string) => request<VideoGenerationJob>(`/api/projects/${encodeURIComponent(projectId)}/video-generation/jobs/${encodeURIComponent(jobId)}`),
   generateImage: (projectId: string, payload: ImageGenerationRequest) => request<ImageGenerationResult>(`/api/projects/${encodeURIComponent(projectId)}/image-generation`, { method: 'POST', body: JSON.stringify(payload) }),
   list: () => request<LocalProject[]>('/api/projects'),
