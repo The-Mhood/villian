@@ -93,6 +93,7 @@ export default function VideoGenerationPanel({ project, photoAssets, capabilitie
         aspect_ratio: aspectRatio,
         resolution,
         generate_audio: generateAudio,
+        remote_ai_consent: remoteGenerationConsent,
         ...(referenceImageId ? { reference_image_ids: [referenceImageId] } : {}),
       });
       setJob(current);
