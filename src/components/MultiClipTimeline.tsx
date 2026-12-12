@@ -47,7 +47,9 @@ export default function MultiClipTimeline({ project, videoAssets, setProject }: 
     if (Math.abs(preview.currentTime - boundedTime) > 0.05) preview.currentTime = boundedTime;
   }, [clipPlayhead, selectedClip?.clip_id, selectedClip?.start_seconds, selectedClip?.end_seconds]);
 
-  const persist = async (next: TimelineClip[]) => {
+  const persist = async (next: TimelineClip[]): Promise<boolean> => {
+    const previous = clips;
+    setBusy(true);
     setClips(next);
     setResult(null);
     setError('');
@@ -56,8 +58,13 @@ export default function MultiClipTimeline({ project, videoAssets, setProject }: 
         edit_state: { ...project.edit_state, mode: 'timeline-edit', timeline_clips: next },
       });
       setProject(updated);
+      return true;
     } catch (cause) {
+      setClips(previous);
       setError(cause instanceof Error ? cause.message : 'Unable to save timeline to the local project.');
+      return false;
+    } finally {
+      setBusy(false);
     }
   };
 
