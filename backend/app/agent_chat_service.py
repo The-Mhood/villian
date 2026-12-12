@@ -9,6 +9,7 @@ from pathlib import Path
 from uuid import uuid4
 
 from app.image_generation import generate_or_edit_photo
+from app.ai_provider import is_configured as provider_is_configured
 from app.manual_edit_service import _resolve_base
 from app.media_utils import file_sha256
 from app.photo_editing import apply_photo_plan, build_local_photo_plan, evaluate_photo_output, validate_operation
@@ -136,8 +137,8 @@ def run_photo_agent_chat(
 ) -> AgentChatPhotoResponse:
     if not remote_ai_consent:
         raise ValueError("Agent chat requires explicit consent to send the source photo and candidate frames to OpenAI")
-    if not os.environ.get("OPENAI_API_KEY", "").strip():
-        raise RuntimeError("Agent chat requires an OpenAI API key configured in backend/.env")
+    if not provider_is_configured():
+        raise RuntimeError("Agent chat requires the selected AI provider API key configured locally")
 
     base_path, base_relative = _resolve_base(project_directory, source_asset_id, source_relative_path, current_edit_state, "photo")
     previous_plan = _prior_photo_plan(current_edit_state, source_asset_id)
