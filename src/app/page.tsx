@@ -530,7 +530,7 @@ export default function Home() {
               <small>{referenceRequirements.result.notice}</small>
             </div>}
           </section>}
-          <section className="panel manual-panel">
+          {((mode === 'photo' && selectedPhotoSource) || (mode === 'video' && selectedVideoSource)) && <section className="panel manual-panel">
             <div className="panel-heading"><div><span className="step">05</span><h2>Manual edit controls</h2></div><span className="tag muted-tag">LOCAL ADJUSTMENTS</span></div>
             <p className="panel-desc">Adjust the media yourself before or after VIRALIZE. Each apply replaces the current manual plan from a stable source/VIRALIZE base and saves a recovery snapshot, so slider changes do not stack.</p>
             {mode === 'photo' && <div className="manual-controls">
@@ -556,7 +556,7 @@ export default function Home() {
               <div className="manual-actions"><button className="asset-open" onClick={()=>{setManualVideoExposure(0);setManualVideoContrast(1);setManualVideoSaturation(1);setManualVideoSharpness(1);setManualVideoCropZoom(1);setManualVideoVolume(1);setManualVideoFadeOut(0);setManualVideoTrimStart(0);setManualVideoTrimEnd(videoDurationSeconds);}} disabled={busy}>Reset controls</button><button className="viralize-button" onClick={()=>{void applyManualVideo();}} disabled={busy || !selectedVideoSource || !videoProfile}>Apply manual video adjustments</button></div>
               {manualVideoResult && <div className="asset-list"><strong>{manualVideoResult.message}</strong><small>Recovery snapshot saved ({manualVideoResult.snapshot_id.slice(0,8)}…)</small><div className="media-preview"><video controls preload="metadata" src={localProjects.renderUrl(project!.id,manualVideoResult.run_id)}/><small>Manual video edit preview</small></div><a className="asset-open" href={localProjects.renderUrl(project!.id,manualVideoResult.run_id)} target="_blank" rel="noreferrer">Open manual video result</a><button className="asset-open" onClick={()=>{void restoreManualVideoSnapshot();}} disabled={busy}>Restore previous edit state</button></div>}
             </div>}
-          </section>
+          </section>}
           {mode === 'video' && project && <MultiClipTimeline key={project.id} project={project} videoAssets={videoSourceAssets} setProject={setProject} />}
           {mode === 'video' && project && videoGenerationCapabilities && <VideoGenerationPanel key={project.id} project={project} photoAssets={project.assets.filter((asset) => asset.media_kind === 'photo')} capabilities={videoGenerationCapabilities} referenceBlueprint={selectedVideoBlueprint} plannedMissingShots={viralizeVideoResult?.plan.shot_coverage.filter((shot) => shot.coverage === 'generation_needed') ?? []} onProjectUpdated={setProject} />}
           <section className="panel viralize-panel">
