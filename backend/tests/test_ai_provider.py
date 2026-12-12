@@ -52,3 +52,28 @@ def test_invalid_provider_is_rejected(monkeypatch):
     monkeypatch.setenv("VILLIAN_AI_PROVIDER", "unsupported")
     with pytest.raises(ValueError, match="openai.*xai"):
         ai_provider.selected_provider()
+
+
+@pytest.mark.parametrize(
+    ("role", "env_name", "expected"),
+    [
+        ("VISION", "VILLIAN_XAI_VISION_MODEL", "xai-vision-model"),
+        ("AGENT", "VILLIAN_XAI_AGENT_MODEL", "xai-agent-model"),
+        ("QC", "VILLIAN_XAI_QC_MODEL", "xai-qc-model"),
+    ],
+)
+def test_xai_model_override_is_provider_specific(monkeypatch, role, env_name, expected):
+    monkeypatch.setenv("VILLIAN_AI_PROVIDER", "xai")
+    monkeypatch.setenv("XAI_API_KEY", "local-xai-key")
+    monkeypatch.setenv(env_name, expected)
+
+    assert ai_provider.model_for(role, "openai-default-model") == expected
+
+
+@pytest.mark.parametrize("role", ["VISION", "AGENT", "QC"])
+def test_xai_model_role_has_provider_default_when_override_is_blank(monkeypatch, role):
+    monkeypatch.setenv("VILLIAN_AI_PROVIDER", "xai")
+    monkeypatch.setenv("XAI_API_KEY", "local-xai-key")
+    monkeypatch.delenv(f"VILLIAN_XAI_{role}_MODEL", raising=False)
+
+    assert ai_provider.model_for(role, "openai-default-model") == "grok-4.7"
