@@ -7,6 +7,7 @@ import httpx
 import hashlib
 import os
 import json
+import time
 import re
 import subprocess
 from threading import Event, Lock, Thread
@@ -228,6 +229,8 @@ def projects_submit_video_generation(project_id: str, payload: VideoGenerationRe
         "aspect_ratio": payload.aspect_ratio,
         "resolution": payload.resolution,
         "generate_audio": payload.generate_audio,
+        "shot_index": payload.shot_index,
+        "created_at": time.time(),
         "output_asset_id": None,
         "message": submitted.message,
     }
@@ -236,6 +239,34 @@ def projects_submit_video_generation(project_id: str, payload: VideoGenerationRe
         jobs[submitted.job_id] = record
         _atomic_json(_generation_job_file(directory), jobs)
     return _safe_generation_job(submitted, project_id)
+
+
+
+@app.get("/api/projects/{project_id}/video-generation/jobs")
+def projects_list_video_generation_jobs(project_id: str) -> list[dict[str, object]]:
+    try:
+        directory = project_directory(project_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail="Invalid project id") from exc
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail="Project not found") from exc
+    jobs = _load_generation_jobs(directory)
+    ordered = sorted(jobs.values(), key=lambda record: float(record.get("created_at", 0) or 0), reverse=True)[:30]
+    return [
+        {
+            "project_id": project_id,
+            "provider_id": record.get("provider_id", "xai-imagine"),
+            "status": record.get("status", "queued"),
+            "job_id": record.get("job_id"),
+            "output_asset_id": record.get("output_asset_id"),
+            "message": record.get("message", ""),
+            "is_placeholder": False,
+            "prompt": record.get("prompt", ""),
+            "duration_seconds": record.get("duration_seconds"),
+            "created_at": record.get("created_at"),
+        }
+        for record in ordered
+    ]
 
 
 @app.get("/api/projects/{project_id}/video-generation/jobs/{job_id}")
