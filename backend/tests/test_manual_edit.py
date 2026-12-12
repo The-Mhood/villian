@@ -215,3 +215,49 @@ def test_multi_clip_timeline_rejects_non_positive_segment_range(tmp_path, monkey
         json={"clips": [{"clip_id": "a" * 32, "asset_id": "b" * 32, "start_seconds": 2.0, "end_seconds": 2.0}]},
     )
     assert response.status_code == 422
+
+
+def test_multi_clip_renderer_builds_ordered_concat_and_checks_output(tmp_path, monkeypatch):
+    from app.manual_edit_service import render_multi_clip_timeline
+    from app.schemas import TimelineClip
+
+    project_dir = tmp_path / "project"
+    project_dir.mkdir()
+    first_path = project_dir / "first.mp4"
+    second_path = project_dir / "second.mp4"
+    first_path.write_bytes(b"immutable first source")
+    second_path.write_bytes(b"immutable second source")
+    profile = dict(VIDEO_PROFILE, duration_seconds=4.0)
+    rendered_profile = dict(VIDEO_PROFILE, duration_seconds=3.5)
+    probe_calls = []
+    monkeypatch.setattr(
+        "app.manual_edit_service.probe_video",
+        lambda path: (probe_calls.append(path) or rendered_profile if path.name.endswith(".tmp.mp4") else profile),
+    )
+    monkeypatch.setattr("app.manual_edit_service.shutil.which", lambda name: "ffmpeg")
+    command_capture = {}
+
+    def fake_run(command, **kwargs):
+        if command[-1].endswith(".tmp.mp4"):
+            command_capture["render"] = command
+            Path(command[-1]).write_bytes(b"rendered mp4 fixture")
+        else:
+            command_capture["decode"] = command
+        return type("Completed", (), {"returncode": 0, "stdout": "", "stderr": ""})()
+
+    monkeypatch.setattr("app.manual_edit_service.subprocess.run", fake_run)
+    clips = [
+        (TimelineClip(clip_id="a" * 32, asset_id="1" * 32, start_seconds=0.5, end_seconds=2.0), first_path, "assets/originals/first.mp4"),
+        (TimelineClip(clip_id="b" * 32, asset_id="2" * 32, start_seconds=1.0, end_seconds=3.0), second_path, "assets/originals/second.mp4"),
+    ]
+    result = render_multi_clip_timeline("project-id", project_dir, {"mode": "manual-video"}, clips)
+    filter_graph = command_capture["render"][command_capture["render"].index("-filter_complex") + 1]
+    assert "trim=start=0.500:end=2.000" in filter_graph
+    assert "trim=start=1.000:end=3.000" in filter_graph
+    assert "concat=n=2:v=1:a=1" in filter_graph
+    assert result.quality_checks["output_decodes"] is True
+    assert result.quality_checks["source_original_preserved"] is True
+    assert result.quality_checks["output_duration_seconds"] == 3.5
+    assert (project_dir / result.edit_state["output_path"]).read_bytes() == b"rendered mp4 fixture"
+    assert first_path.read_bytes() == b"immutable first source"
+    assert second_path.read_bytes() == b"immutable second source"
