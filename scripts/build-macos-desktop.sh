@@ -52,6 +52,39 @@ pyinstaller \
   "$ROOT/backend/desktop_server.py"
 
 chmod +x "$ROOT/src-tauri/binaries/villian-api-$TARGET"
+
+# Smoke-test the frozen Python sidecar itself before packaging the native shell.
+API_SMOKE_PORT=8001
+API_SMOKE_LOG="$ROOT/backend/build/villian-api-smoke.log"
+"$ROOT/src-tauri/binaries/villian-api-$TARGET" --host 127.0.0.1 --port "$API_SMOKE_PORT" >"$API_SMOKE_LOG" 2>&1 &
+API_SMOKE_PID=$!
+cleanup_api_smoke() {
+  kill "$API_SMOKE_PID" 2>/dev/null || true
+  wait "$API_SMOKE_PID" 2>/dev/null || true
+}
+trap cleanup_api_smoke EXIT
+API_READY=0
+for attempt in $(seq 1 450); do
+  if curl --fail --silent "http://127.0.0.1:$API_SMOKE_PORT/api/health" >/dev/null; then
+    API_READY=1
+    break
+  fi
+  if ! kill -0 "$API_SMOKE_PID" 2>/dev/null; then
+    cat "$API_SMOKE_LOG" >&2
+    echo "The packaged Villian API sidecar exited before becoming healthy." >&2
+    exit 1
+  fi
+  sleep 0.1
+done
+if [[ "$API_READY" != "1" ]]; then
+  cat "$API_SMOKE_LOG" >&2
+  echo "The packaged Villian API sidecar did not become healthy within 45 seconds." >&2
+  exit 1
+fi
+echo "PyInstaller API sidecar smoke test passed."
+cleanup_api_smoke
+trap - EXIT
+
 npm run tauri icon src-tauri/icons/icon.svg
 
 if [[ "${VILLIAN_DESKTOP_PREPARE_ONLY:-0}" == "1" ]]; then
