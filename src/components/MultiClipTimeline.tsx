@@ -1,0 +1,181 @@
+'use client';
+
+import { useEffect, useMemo, useState } from 'react';
+import { ArrowDown, ArrowUp, Film, Plus, Split, Trash2 } from 'lucide-react';
+import { localProjects, type LocalProject, type LocalAsset, type TimelineClip, type ManualEditResult } from '@/lib/local-api';
+
+type Props = {
+  project: LocalProject;
+  videoAssets: LocalAsset[];
+  setProject: (project: LocalProject) => void;
+};
+
+const newId = () => crypto.randomUUID().replaceAll('-', '');
+
+export default function MultiClipTimeline({ project, videoAssets, setProject }: Props) {
+  const [clips, setClips] = useState<TimelineClip[]>([]);
+  const [selectedClipId, setSelectedClipId] = useState<string | null>(null);
+  const [selectedAssetId, setSelectedAssetId] = useState(videoAssets[0]?.id ?? '');
+  const [clipPlayhead, setClipPlayhead] = useState(0);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [result, setResult] = useState<ManualEditResult | null>(null);
+
+  useEffect(() => {
+    const saved = project.edit_state.timeline_clips;
+    if (Array.isArray(saved)) {
+      const valid = saved.filter((item): item is TimelineClip => {
+        if (!item || typeof item !== 'object') return false;
+        const clip = item as Partial<TimelineClip>;
+        return typeof clip.clip_id === 'string' && typeof clip.asset_id === 'string'
+          && typeof clip.start_seconds === 'number' && typeof clip.end_seconds === 'number'
+          && clip.end_seconds > clip.start_seconds;
+      });
+      setClips(valid);
+      setSelectedClipId(valid[0]?.clip_id ?? null);
+      setClipPlayhead(valid[0]?.start_seconds ?? 0);
+    } else {
+      setClips([]);
+      setSelectedClipId(null);
+      setClipPlayhead(0);
+    }
+  }, [project.id]);
+
+  const selectedClip = clips.find((clip) => clip.clip_id === selectedClipId) ?? clips[0] ?? null;
+  const totalDuration = clips.reduce((sum, clip) => sum + clip.end_seconds - clip.start_seconds, 0);
+  const clipAssetName = (assetId: string) => videoAssets.find((asset) => asset.id === assetId)?.original_name ?? 'Missing source asset';
+
+  const persist = async (next: TimelineClip[]) => {
+    setClips(next);
+    setResult(null);
+    setError('');
+    try {
+      const updated = await localProjects.update(project.id, {
+        edit_state: { ...project.edit_state, mode: 'timeline-edit', timeline_clips: next },
+      });
+      setProject(updated);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Unable to save timeline to the local project.');
+    }
+  };
+
+  const addClip = async () => {
+    if (!selectedAssetId || busy) return;
+    setBusy(true);
+    setError('');
+    try {
+      const profile = await localProjects.assetProfile(project.id, selectedAssetId);
+      const duration = profile.profile.duration_seconds;
+      if (typeof duration !== 'number' || !Number.isFinite(duration) || duration <= 0) {
+        throw new Error('Could not determine this video’s duration.');
+      }
+      const clip: TimelineClip = { clip_id: newId(), asset_id: selectedAssetId, start_seconds: 0, end_seconds: duration };
+      const next = [...clips, clip];
+      await persist(next);
+      setSelectedClipId(clip.clip_id);
+      setClipPlayhead(Math.min(duration, 0.5));
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Unable to add source clip.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const splitClip = async () => {
+    if (!selectedClip || clipPlayhead <= selectedClip.start_seconds + 0.05 || clipPlayhead >= selectedClip.end_seconds - 0.05) {
+      setError('Move the clip playhead inside the selected segment to split it.');
+      return;
+    }
+    const index = clips.findIndex((clip) => clip.clip_id === selectedClip.clip_id);
+    const first = { ...selectedClip, end_seconds: Number(clipPlayhead.toFixed(3)) };
+    const second: TimelineClip = { ...selectedClip, clip_id: newId(), start_seconds: Number(clipPlayhead.toFixed(3)) };
+    const next = [...clips.slice(0, index), first, second, ...clips.slice(index + 1)];
+    await persist(next);
+    setSelectedClipId(second.clip_id);
+    setClipPlayhead(second.start_seconds + (second.end_seconds - second.start_seconds) / 2);
+  };
+
+  const moveClip = async (direction: -1 | 1) => {
+    if (!selectedClip) return;
+    const index = clips.findIndex((clip) => clip.clip_id === selectedClip.clip_id);
+    const target = index + direction;
+    if (target < 0 || target >= clips.length) return;
+    const next = [...clips];
+    [next[index], next[target]] = [next[target], next[index]];
+    await persist(next);
+  };
+
+  const removeClip = async () => {
+    if (!selectedClip) return;
+    const next = clips.filter((clip) => clip.clip_id !== selectedClip.clip_id);
+    await persist(next);
+    setSelectedClipId(next[0]?.clip_id ?? null);
+    setClipPlayhead(next[0]?.start_seconds ?? 0);
+  };
+
+  const render = async () => {
+    if (clips.length === 0 || busy) return;
+    setBusy(true);
+    setError('');
+    setResult(null);
+    try {
+      const rendered = await localProjects.renderTimeline(project.id, clips);
+      setResult(rendered);
+      setProject(await localProjects.get(project.id));
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Timeline rendering failed.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const restore = async () => {
+    if (!result || busy) return;
+    setBusy(true);
+    try {
+      const restored = await localProjects.restoreSnapshot(project.id, result.snapshot_id);
+      setProject(restored);
+      setResult(null);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Could not restore previous project state.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <section className="panel multi-clip-panel">
+      <div className="panel-heading">
+        <div><span className="step">07</span><h2>Multi-clip timeline</h2></div>
+        <span className="tag muted-tag">LOCAL EDITOR</span>
+      </div>
+      <p className="panel-desc">Insert local source videos, split a segment at its playhead, reorder clips, remove segments, then render a real concatenated MP4. Project timeline data is saved locally.</p>
+      <div className="timeline-add-row">
+        <select aria-label="Video source to insert" value={selectedAssetId} onChange={(event) => setSelectedAssetId(event.target.value)} disabled={busy || videoAssets.length === 0}>
+          {videoAssets.map((asset) => <option key={asset.id} value={asset.id}>{asset.original_name}</option>)}
+        </select>
+        <button className="outline-button" onClick={() => void addClip()} disabled={busy || !selectedAssetId}><Plus size={14}/> Insert clip</button>
+      </div>
+      <div className="multi-clip-list" role="list" aria-label="Timeline clips">
+        {clips.length === 0 && <div className="empty-assets"><span>Timeline is empty</span><span>Insert a video asset to begin</span></div>}
+        {clips.map((clip, index) => <button type="button" role="listitem" key={clip.clip_id} className={clip.clip_id === selectedClip?.clip_id ? 'multi-clip-item selected' : 'multi-clip-item'} onClick={() => { setSelectedClipId(clip.clip_id); setClipPlayhead(clip.start_seconds + (clip.end_seconds - clip.start_seconds) / 2); }}>
+          <span className="multi-clip-index">{String(index + 1).padStart(2, '0')}</span>
+          <span className="multi-clip-name"><Film size={14}/>{clipAssetName(clip.asset_id)}<small>{clip.start_seconds.toFixed(2)}s – {clip.end_seconds.toFixed(2)}s · {(clip.end_seconds - clip.start_seconds).toFixed(2)}s</small></span>
+        </button>)}
+      </div>
+      {selectedClip && <div className="multi-clip-controls">
+        <label className="manual-slider"><span>Segment playhead <b>{clipPlayhead.toFixed(2)}s</b></span><input aria-label="Selected clip segment playhead" type="range" min={selectedClip.start_seconds} max={selectedClip.end_seconds} step="0.01" value={Math.min(selectedClip.end_seconds, Math.max(selectedClip.start_seconds, clipPlayhead))} onChange={(event) => setClipPlayhead(Number(event.target.value))} disabled={busy || selectedClip.end_seconds - selectedClip.start_seconds <= 0.1}/></label>
+        <div className="manual-actions">
+          <button className="outline-button" onClick={() => void splitClip()} disabled={busy || clips.length >= 30}><Split size={14}/> Split at playhead</button>
+          <button className="outline-button" onClick={() => void moveClip(-1)} disabled={busy || clips.findIndex((clip) => clip.clip_id === selectedClip.clip_id) === 0}><ArrowUp size={14}/> Move up</button>
+          <button className="outline-button" onClick={() => void moveClip(1)} disabled={busy || clips.findIndex((clip) => clip.clip_id === selectedClip.clip_id) === clips.length - 1}><ArrowDown size={14}/> Move down</button>
+          <button className="outline-button" onClick={() => void removeClip()} disabled={busy}><Trash2 size={14}/> Remove</button>
+        </div>
+      </div>}
+      <div className="timeline-total"><span>{clips.length} segment(s)</span><strong>{totalDuration.toFixed(2)}s total sequence</strong></div>
+      {error && <div className="error-banner" role="alert">{error}</div>}
+      <button className="viralize-button" onClick={() => void render()} disabled={busy || clips.length === 0}><Film size={16}/>{busy ? 'RENDERING TIMELINE…' : 'RENDER MULTI-CLIP TIMELINE'} <span>→</span></button>
+      {result && <div className="asset-list"><strong>{result.message}</strong><small>QC: {Object.entries(result.quality_checks).map(([key, value]) => `${key}=${String(value)}`).join(' · ')}</small><div className="media-preview"><video controls preload="metadata" src={localProjects.renderUrl(project.id, result.run_id)}/><small>Rendered multi-clip sequence</small></div><a className="asset-open" href={localProjects.renderUrl(project.id, result.run_id)} target="_blank" rel="noreferrer">Open rendered timeline</a><button className="asset-open" onClick={() => void restore()} disabled={busy}>Restore prior edit state</button></div>}
+    </section>
+  );
+}
