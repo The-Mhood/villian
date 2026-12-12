@@ -134,6 +134,10 @@ class XaiImagineVideoProvider:
         )
 
     def submit(self, request: VideoGenerationRequest) -> VideoGenerationJob:
+        if not request.remote_ai_consent:
+            raise ValueError("Explicit remote video generation consent is required")
+        if request.duration_seconds > 15:
+            raise ValueError("xAI Imagine video generation supports a maximum duration of 15 seconds per shot")
         prompt = request.prompt.strip()
         if request.continuity_context:
             prompt += "\nContinuity constraints: " + request.continuity_context.strip()
@@ -142,7 +146,7 @@ class XaiImagineVideoProvider:
         body: dict[str, object] = {
             "model": os.getenv("VILLIAN_XAI_VIDEO_MODEL", "grok-imagine-video-1.5-lite"),
             "prompt": prompt,
-            "duration": max(1, min(15, round(request.duration_seconds))),
+            "duration": max(1, round(request.duration_seconds)),
             "aspect_ratio": request.aspect_ratio,
             "resolution": request.resolution,
             "generate_audio": request.generate_audio,
