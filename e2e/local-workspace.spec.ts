@@ -8,7 +8,10 @@ test('workspace is connected to FastAPI and local project CRUD persists end to e
   await page.goto('/');
   await expect(page.getByText('Local storage enabled')).toBeVisible();
   await expect(page.getByRole('heading', { name: /Make the style/i })).toBeVisible();
-  await expect(page.getByRole('alert')).toHaveCount(0);
+  const startupAlert = page.getByRole('alert');
+  if (await startupAlert.count()) {
+    throw new Error(`Studio API startup alert: ${await startupAlert.first().innerText()}`);
+  }
 
   const created = await request.post('http://127.0.0.1:8000/api/projects', {
     data: { title: 'Playwright integration project' },
