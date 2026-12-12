@@ -326,6 +326,25 @@ class ManualVideoEditRequest(BaseModel):
     operations: list[PlannedVideoOperation] = Field(max_length=12)
 
 
+class TimelineClip(BaseModel):
+    model_config = {"extra": "forbid"}
+    clip_id: str = Field(pattern=r"^[0-9a-f]{32}$")
+    asset_id: str = Field(pattern=r"^[0-9a-f]{32}$")
+    start_seconds: float = Field(ge=0)
+    end_seconds: float = Field(gt=0)
+
+    @model_validator(mode="after")
+    def validate_clip_range(self) -> "TimelineClip":
+        if self.end_seconds <= self.start_seconds:
+            raise ValueError("Timeline clip end must be after its start")
+        return self
+
+
+class TimelineRenderRequest(BaseModel):
+    model_config = {"extra": "forbid"}
+    clips: list[TimelineClip] = Field(min_length=1, max_length=30)
+
+
 class ManualEditResponse(BaseModel):
     status: Literal["ready", "failed"]
     run_id: str
