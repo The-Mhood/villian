@@ -129,7 +129,7 @@ def capabilities() -> dict[str, object]:
         "viralize_render": True,
         "photo_viralize_render": True,
         "video_viralize_render": True,
-        "note": "Photo and video VIRALIZE render endpoints are available. Video processing requires FFmpeg/ffprobe; optional AI planning/review require explicit consent and the selected provider key configured locally; generative photo editing requires the configured image-edit provider key (OpenAI or xAI).",
+        "note": "Photo and video VIRALIZE render endpoints are available. Video processing requires FFmpeg/ffprobe; optional AI planning/review and image/video generation require explicit consent and provider credentials configured locally.",
     }
 
 
@@ -188,7 +188,7 @@ def projects_submit_video_generation(project_id: str, payload: VideoGenerationRe
         raise HTTPException(status_code=400, detail="Explicit remote video generation consent is required")
     provider = get_video_generation_provider()
     if not provider.capabilities.configured:
-        raise HTTPException(status_code=503, detail="Video generation requires a locally configured XAI_API_KEY")
+        raise HTTPException(status_code=503, detail="Video generation provider is not configured locally; check HF_API_KEY or the selected provider credentials.")
     request_payload = payload
     if payload.reference_image_ids:
         selected = next(
@@ -304,7 +304,17 @@ def projects_poll_video_generation(project_id: str, job_id: str) -> dict[str, ob
         if result.status == GenerationJobStatus.SUCCEEDED and result.output_url:
             from urllib.parse import urlparse
             parsed_url = urlparse(result.output_url)
-            if parsed_url.scheme != "https" or parsed_url.hostname not in {"vidgen.x.ai", "api.x.ai"}:
+            host = (parsed_url.hostname or "").lower()
+            allowed_host = (
+                parsed_url.scheme == "https"
+                and (
+                    host in {"vidgen.x.ai", "api.x.ai", "storage.googleapis.com"}
+                    or host.endswith(".higgsfield.ai")
+                    or host.endswith(".cloudfront.net")
+                    or host.endswith(".r2.cloudflarestorage.com")
+                )
+            )
+            if not allowed_host:
                 raise HTTPException(status_code=502, detail="Provider returned an unexpected generated-video host")
             asset_id = uuid4().hex
             destination = directory / "assets" / "originals" / f"{asset_id}.mp4"

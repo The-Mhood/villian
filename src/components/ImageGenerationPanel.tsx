@@ -13,7 +13,7 @@ type Props = {
 
 export default function ImageGenerationPanel({ project, configured, onProjectUpdated, onGeneratedAsset }: Props) {
   const [prompt, setPrompt] = useState('');
-  const [aspectRatio, setAspectRatio] = useState<'9:16' | '16:9' | '1:1' | '4:3' | '3:4' | '3:2' | '2:3'>('1:1');
+  const [aspectRatio, setAspectRatio] = useState<'9:16' | '16:9' | '1:1' | '4:3' | '3:4' | '21:9'>('1:1');
   const [resolution, setResolution] = useState<'1k' | '2k'>('2k');
   const [quality, setQuality] = useState<'low' | 'medium' | 'auto'>('medium');
   const [consent, setConsent] = useState(false);
@@ -65,7 +65,7 @@ export default function ImageGenerationPanel({ project, configured, onProjectUpd
       <div className="generation-options">
         <label className="generation-field"><span>Aspect ratio</span>
           <select value={aspectRatio} onChange={(event) => { setAspectRatio(event.target.value as typeof aspectRatio); setConsent(false); }} disabled={busy}>
-            {(['1:1', '9:16', '16:9', '4:3', '3:4', '3:2', '2:3'] as const).map((ratio) => <option key={ratio} value={ratio}>{ratio}</option>)}
+            {(['1:1', '9:16', '16:9', '4:3', '3:4', '21:9'] as const).map((ratio) => <option key={ratio} value={ratio}>{ratio}</option>)}
           </select>
         </label>
         <label className="generation-field"><span>Resolution</span>

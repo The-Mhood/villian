@@ -65,7 +65,7 @@ const wait = (milliseconds: number) => new Promise((resolve) => setTimeout(resol
 export default function VideoGenerationPanel({ project, photoAssets, capabilities, referenceBlueprint, plannedMissingShots, onProjectUpdated }: Props) {
   const [prompt, setPrompt] = useState('');
   const [duration, setDuration] = useState(5);
-  const [aspectRatio, setAspectRatio] = useState<'9:16' | '16:9' | '1:1' | '4:3' | '3:4' | '3:2' | '2:3'>('9:16');
+  const [aspectRatio, setAspectRatio] = useState<'9:16' | '16:9' | '1:1' | '4:3' | '3:4' | '21:9'>('9:16');
   const [resolution, setResolution] = useState<'480p' | '720p' | '1080p'>('480p');
   const [generateAudio, setGenerateAudio] = useState(true);
   const [referenceImageId, setReferenceImageId] = useState('');
@@ -79,10 +79,10 @@ export default function VideoGenerationPanel({ project, photoAssets, capabilitie
   const [draftedPlannedShotIndex, setDraftedPlannedShotIndex] = useState<number | null>(null);
   const [batchProgress, setBatchProgress] = useState({ completed: 0, total: 0 });
   const nextPlannedShot = plannedMissingShots[plannedShotCursor] ?? plannedMissingShots[0] ?? null;
-  const estimatedRate = resolution === '480p' ? 0.02 : resolution === '720p' ? 0.03 : 0.14;
+  const estimatedRate = resolution === '480p' ? 0.1177 : resolution === '720p' ? 0.2647 : 0.6518;
   const estimatedCost = duration * estimatedRate;
   const remainingPlannedCount = Math.max(0, plannedMissingShots.length - plannedShotCursor);
-  const estimatedBatchCost = estimatedCost * remainingPlannedCount + (referenceImageId ? 0.01 * remainingPlannedCount : 0);
+  const estimatedBatchCost = estimatedCost * remainingPlannedCount;
   const canBatchPlannedShots = remainingPlannedCount > 0 && (Boolean(referenceBlueprint) || plannedMissingShots.slice(plannedShotCursor).every((shot) => Boolean(shot.generation_prompt)));
 
   useEffect(() => {
@@ -224,10 +224,10 @@ export default function VideoGenerationPanel({ project, photoAssets, capabilitie
     <section className="panel multi-clip-panel generation-panel">
       <div className="panel-heading">
         <div><span className="step">AI</span><h2>Generate a new shot</h2></div>
-        <span className="tag muted-tag">{capabilities.configured ? 'xAI IMAGINE' : 'PROVIDER OFFLINE'}</span>
+        <span className="tag muted-tag">{capabilities.configured ? 'HIGGSFIELD' : 'PROVIDER OFFLINE'}</span>
       </div>
       <p className="panel-desc">Create new footage from a prompt, optionally animate one of your local photos, then save the generated clip directly into this project timeline/media bin.</p>
-      {!capabilities.configured && <small className="generation-status">Video generation is unavailable. Configure XAI_API_KEY in the local backend environment.</small>}
+      {!capabilities.configured && <small className="generation-status">Video generation is unavailable. Configure HF_API_KEY (or HF_API_KEY_ID and HF_API_KEY_SECRET) in the local backend environment.</small>}
       <label className="generation-field">
         <span>Shot prompt</span>
         <textarea value={prompt} onChange={(event) => { setPrompt(event.target.value); setRemoteGenerationConsent(false); setDraftedPlannedShotIndex(null); }} placeholder="Describe the subject, scene, movement, camera angle, lighting and realism you need…" disabled={busy} rows={4}/>
@@ -238,18 +238,18 @@ export default function VideoGenerationPanel({ project, photoAssets, capabilitie
         setPrompt(drafted);
         setDraftedPlannedShotIndex(nextPlannedShot?.reference_shot_index ?? null);
         setRemoteGenerationConsent(false);
-        const availableDurations = [3, 5, 6, 8, 10, 12, 15];
+        const availableDurations = [4, 5, 6, 8, 10, 12, 15, 20, 25, 30];
         if (typeof referenceBlueprint?.target_duration_seconds === 'number') {
           const requestedDuration = referenceBlueprint.target_duration_seconds;
           setDuration(availableDurations.reduce((nearest, value) => Math.abs(value - requestedDuration) < Math.abs(nearest - requestedDuration) ? value : nearest, availableDurations[0]));
         }
         const requestedRatio = referenceBlueprint?.aspect_ratio;
-        if (typeof requestedRatio === 'string' && ['9:16', '16:9', '1:1', '4:3', '3:4', '3:2', '2:3'].includes(requestedRatio)) {
+        if (typeof requestedRatio === 'string' && ['9:16', '16:9', '1:1', '4:3', '3:4', '21:9'].includes(requestedRatio)) {
           setAspectRatio(requestedRatio as typeof aspectRatio);
         }
       }} disabled={!referenceBlueprint || busy}>{nextPlannedShot ? `Draft prompt for planned gap · shot ${nextPlannedShot.reference_shot_index}` : 'Draft prompt from analyzed blueprint'}</button>
       <div className="generation-options">
-        {referenceImageId && <small className="generation-status">For image-to-video, xAI keeps the starting image aspect ratio; the ratio selector is disabled for this mode.</small>}
+        {referenceImageId && <small className="generation-status">For image-to-video, Higgsfield derives framing from the starting image; the ratio selector is disabled for this mode.</small>}
         <label className="generation-field"><span>Animate a photo (optional)</span>
           <select value={referenceImageId} onChange={(event) => { setReferenceImageId(event.target.value); setRemoteGenerationConsent(false); }} disabled={busy}>
             <option value="">Text-to-video</option>
@@ -258,12 +258,12 @@ export default function VideoGenerationPanel({ project, photoAssets, capabilitie
         </label>
         <label className="generation-field"><span>Duration</span>
           <select value={duration} onChange={(event) => { setDuration(Number(event.target.value)); setRemoteGenerationConsent(false); }} disabled={busy}>
-            {[3, 5, 6, 8, 10, 12, 15].map((seconds) => <option key={seconds} value={seconds}>{seconds} seconds</option>)}
+            {[4, 5, 6, 8, 10, 12, 15, 20, 25, 30].map((seconds) => <option key={seconds} value={seconds}>{seconds} seconds</option>)}
           </select>
         </label>
         <label className="generation-field"><span>Aspect ratio</span>
           <select value={aspectRatio} onChange={(event) => { setAspectRatio(event.target.value as typeof aspectRatio); setRemoteGenerationConsent(false); }} disabled={busy || Boolean(referenceImageId)}>
-            {(['9:16', '16:9', '1:1', '4:3', '3:4', '3:2', '2:3'] as const).map((ratio) => <option key={ratio} value={ratio}>{ratio}</option>)}
+            {(['9:16', '16:9', '1:1', '4:3', '3:4', '21:9'] as const).map((ratio) => <option key={ratio} value={ratio}>{ratio}</option>)}
           </select>
         </label>
         <label className="generation-field"><span>Resolution</span>
@@ -273,8 +273,8 @@ export default function VideoGenerationPanel({ project, photoAssets, capabilitie
         </label>
       </div>
       <label className="reference-saved generation-audio"><input type="checkbox" checked={generateAudio} onChange={(event) => { setGenerateAudio(event.target.checked); setRemoteGenerationConsent(false); }} disabled={busy}/> Generate synchronized audio with the shot (where supported).</label>
-      <small className="generation-status">Estimated video-generation charge: ~${estimatedCost.toFixed(2)} USD for {duration} seconds at {resolution}, based on xAI Imagine Video 1.5 Lite rates. Provider pricing can change; audio/input charges may vary.</small>
-      <label className="reference-saved generation-audio"><input type="checkbox" checked={remoteGenerationConsent} onChange={(event) => setRemoteGenerationConsent(event.target.checked)} disabled={busy}/> I consent to sending this prompt{referenceImageId ? ' and the selected source photo' : ''} to xAI for remote video generation and related API charges. {remainingPlannedCount > 0 && canBatchPlannedShots && <span>This also authorizes a batch of {remainingPlannedCount} planned missing shots.</span>}</label>
+      <small className="generation-status">Estimated video-generation charge: ~${estimatedCost.toFixed(2)} USD for {duration} seconds at {resolution}, based on Higgsfield Seedance 2.5 rates (480p $0.1177/s, 720p $0.2647/s, 1080p $0.6518/s). Provider pricing can change.</small>
+      <label className="reference-saved generation-audio"><input type="checkbox" checked={remoteGenerationConsent} onChange={(event) => setRemoteGenerationConsent(event.target.checked)} disabled={busy}/> I consent to sending this prompt{referenceImageId ? ' and the selected source photo' : ''} to Higgsfield for remote video generation and related API charges. {remainingPlannedCount > 0 && canBatchPlannedShots && <span>This also authorizes a batch of {remainingPlannedCount} planned missing shots.</span>}</label>
       {remainingPlannedCount > 0 && canBatchPlannedShots && <small className="generation-status">Estimated batch charge: ~${estimatedBatchCost.toFixed(2)} USD for the remaining planned gaps, plus any applicable input-image charges.</small>}
       <div className="manual-actions">
         <button className="viralize-button" onClick={() => { void generate(); }} disabled={!capabilities.configured || busy || !prompt.trim() || !remoteGenerationConsent}>

@@ -15,7 +15,7 @@ export type VideoGenerationCapabilities = {
 
 export type ImageGenerationRequest = {
   prompt: string;
-  aspect_ratio: '9:16' | '16:9' | '1:1' | '4:3' | '3:4' | '3:2' | '2:3';
+  aspect_ratio: '9:16' | '16:9' | '1:1' | '4:3' | '3:4' | '21:9';
   resolution: '1k' | '2k';
   quality: 'low' | 'medium' | 'auto';
   remote_ai_consent: boolean;
@@ -44,7 +44,7 @@ export type VideoGenerationJob = {
 export type VideoGenerationRequest = {
   prompt: string;
   duration_seconds: number;
-  aspect_ratio: '9:16' | '16:9' | '1:1' | '4:3' | '3:4' | '3:2' | '2:3';
+  aspect_ratio: '9:16' | '16:9' | '1:1' | '4:3' | '3:4' | '21:9';
   resolution: '480p' | '720p' | '1080p';
   generate_audio: boolean;
   remote_ai_consent: boolean;
