@@ -42,8 +42,8 @@ class VideoGenerationRequest(BaseModel):
     reference_image_ids: list[str] = Field(default_factory=list, max_length=1)
     image_data_url: str | None = Field(default=None, max_length=12_000_000)
     source_video_id: str | None = None
-    duration_seconds: float = Field(gt=0, le=15)
-    aspect_ratio: Literal["9:16", "16:9", "1:1", "4:3", "3:4", "3:2", "2:3"] = "9:16"
+    duration_seconds: float = Field(gt=0, le=30)
+    aspect_ratio: Literal["9:16", "16:9", "1:1", "4:3", "3:4", "21:9"] = "9:16"
     resolution: str = Field(default="480p", pattern=r"^(480p|720p|1080p)$")
     generate_audio: bool = True
     remote_ai_consent: bool = False
@@ -199,16 +199,11 @@ class XaiImagineVideoProvider:
 
 
 def get_video_generation_provider() -> VideoGenerationProvider:
-    choice = os.getenv("VILLIAN_VIDEO_GENERATION_PROVIDER", "higgsfield").strip().lower()
+    choice = os.getenv("VILLIAN_VIDEO_GENERATION_PROVIDER", "").strip().lower()
     if choice == "placeholder":
         return PlaceholderVideoGenerationProvider()
-    if choice in {"higgsfield", ""}:
-        from app.higgsfield_video_generation import get_higgsfield_video_provider
-
-        provider = get_higgsfield_video_provider()
-        return provider if provider.capabilities.configured else PlaceholderVideoGenerationProvider()
-    if choice in {"xai", "xai-imagine"} and os.getenv("XAI_API_KEY", "").strip():
+    if choice in {"xai", "xai-imagine", ""} and os.getenv("XAI_API_KEY", "").strip():
         return XaiImagineVideoProvider()
-    if choice not in {"", "placeholder", "higgsfield", "xai", "xai-imagine"}:
-        raise ValueError("VILLIAN_VIDEO_GENERATION_PROVIDER must be 'higgsfield', 'xai', or 'placeholder'")
+    if choice not in {"", "placeholder", "xai", "xai-imagine"}:
+        raise ValueError("VILLIAN_VIDEO_GENERATION_PROVIDER must be 'xai' or 'placeholder'")
     return PlaceholderVideoGenerationProvider()

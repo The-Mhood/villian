@@ -31,3 +31,25 @@ def test_placeholder_submission_is_explicit_and_does_not_fake_an_asset():
     assert result.job_id is None
     assert result.output_asset_id is None
     assert "placeholder" in result.message.lower()
+
+
+def test_higgsfield_is_default_video_provider_when_local_credential_is_configured(monkeypatch):
+    monkeypatch.setenv("HF_API_KEY", "key-id:key-secret")
+    monkeypatch.delenv("VILLIAN_VIDEO_GENERATION_PROVIDER", raising=False)
+    from app.video_generation import get_video_generation_provider
+
+    provider = get_video_generation_provider()
+    assert provider.capabilities.provider_id == "higgsfield"
+    assert provider.capabilities.configured is True
+
+
+def test_higgsfield_default_provider_reports_offline_without_local_credentials(monkeypatch):
+    monkeypatch.delenv("HF_API_KEY", raising=False)
+    monkeypatch.delenv("HF_API_KEY_ID", raising=False)
+    monkeypatch.delenv("HF_API_KEY_SECRET", raising=False)
+    monkeypatch.delenv("VILLIAN_VIDEO_GENERATION_PROVIDER", raising=False)
+    from app.video_generation import get_video_generation_provider
+
+    provider = get_video_generation_provider()
+    assert provider.capabilities.provider_id == "placeholder"
+    assert provider.capabilities.configured is False
