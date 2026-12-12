@@ -142,7 +142,18 @@ def video_generation_capabilities() -> dict[str, object]:
 
 
 _VIDEO_GENERATION_JOB_LOCK = Lock()
+_VIDEO_GENERATION_JOB_LOCKS: dict[tuple[str, str], Lock] = {}
 _MAX_GENERATED_VIDEO_BYTES = 1024 * 1024 * 1024
+
+
+def _video_generation_job_lock(project_id: str, job_id: str) -> Lock:
+    key = (project_id, job_id)
+    with _VIDEO_GENERATION_JOB_LOCK:
+        lock = _VIDEO_GENERATION_JOB_LOCKS.get(key)
+        if lock is None:
+            lock = Lock()
+            _VIDEO_GENERATION_JOB_LOCKS[key] = lock
+        return lock
 
 
 def _generation_job_file(directory: Path) -> Path:
@@ -273,36 +284,44 @@ def projects_list_video_generation_jobs(project_id: str) -> list[dict[str, objec
 @app.get("/api/projects/{project_id}/video-generation/jobs/{job_id}")
 def projects_poll_video_generation(project_id: str, job_id: str) -> dict[str, object]:
     try:
-        project = get_project(project_id)
-        directory = project_directory(project_id)
+        project_directory(project_id)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail="Invalid project id") from exc
     except FileNotFoundError as exc:
         raise HTTPException(status_code=404, detail="Project not found") from exc
 
-    with _VIDEO_GENERATION_JOB_LOCK:
-        jobs = _load_generation_jobs(directory)
-        record = jobs.get(job_id)
-        if record is None:
-            raise HTTPException(status_code=404, detail="Video generation job not found in this project")
-        if record.get("status") in {GenerationJobStatus.SUCCEEDED.value, GenerationJobStatus.FAILED.value}:
-            return {
-                "project_id": project_id,
-                "provider_id": record.get("provider_id"),
-                "status": record.get("status"),
-                "job_id": job_id,
-                "output_asset_id": record.get("output_asset_id"),
-                "message": record.get("message", ""),
-                "is_placeholder": False,
-            }
+    # Serialize polls for the same job, but do not hold the global history lock
+    # while making provider calls or downloading large output files.
+    with _video_generation_job_lock(project_id, job_id):
+        directory = project_directory(project_id)
+        with _VIDEO_GENERATION_JOB_LOCK:
+            jobs = _load_generation_jobs(directory)
+            stored = jobs.get(job_id)
+            if stored is None:
+                raise HTTPException(status_code=404, detail="Video generation job not found in this project")
+            record = dict(stored)
+            if record.get("status") in {GenerationJobStatus.SUCCEEDED.value, GenerationJobStatus.FAILED.value}:
+                return {
+                    "project_id": project_id,
+                    "provider_id": record.get("provider_id"),
+                    "status": record.get("status"),
+                    "job_id": job_id,
+                    "output_asset_id": record.get("output_asset_id"),
+                    "message": record.get("message", ""),
+                    "is_placeholder": False,
+                }
+
         provider = get_video_generation_provider()
         try:
             result = provider.poll(job_id)
         except (httpx.HTTPError, RuntimeError, ValueError) as exc:
             raise HTTPException(status_code=502, detail=f"Video generation status check failed: {exc}") from exc
 
+        downloaded_asset: dict[str, object] | None = None
+        destination: Path | None = None
         if result.status == GenerationJobStatus.SUCCEEDED and result.output_url:
             from urllib.parse import urlparse
+
             parsed_url = urlparse(result.output_url)
             host = (parsed_url.hostname or "").lower()
             allowed_host = (
@@ -316,6 +335,7 @@ def projects_poll_video_generation(project_id: str, job_id: str) -> dict[str, ob
             )
             if not allowed_host:
                 raise HTTPException(status_code=502, detail="Provider returned an unexpected generated-video host")
+
             asset_id = uuid4().hex
             destination = directory / "assets" / "originals" / f"{asset_id}.mp4"
             temporary = destination.with_name(f".{asset_id}.download.mp4")
@@ -336,7 +356,7 @@ def projects_poll_video_generation(project_id: str, job_id: str) -> dict[str, ob
                 temporary.unlink(missing_ok=True)
                 raise HTTPException(status_code=502, detail="Unable to download the generated video into the local project") from exc
 
-            asset = {
+            downloaded_asset = {
                 "id": asset_id,
                 "original_name": f"Villian generated shot {record.get('shot_index') or ''}".strip() + ".mp4",
                 "media_kind": "video",
@@ -344,11 +364,6 @@ def projects_poll_video_generation(project_id: str, job_id: str) -> dict[str, ob
                 "storage_path": destination.relative_to(directory).as_posix(),
                 "size_bytes": total,
             }
-            try:
-                update_project(project_id, ProjectUpdate(assets=[*project.assets, asset]))
-            except OSError as exc:
-                destination.unlink(missing_ok=True)
-                raise HTTPException(status_code=500, detail="Generated video was downloaded but could not be added to the project") from exc
             record["status"] = GenerationJobStatus.SUCCEEDED.value
             record["output_asset_id"] = asset_id
             record["message"] = "Generated video downloaded and saved as a local project asset."
@@ -358,8 +373,24 @@ def projects_poll_video_generation(project_id: str, job_id: str) -> dict[str, ob
         else:
             record["status"] = result.status.value
             record["message"] = result.message
-        jobs[job_id] = record
-        _atomic_json(_generation_job_file(directory), jobs)
+
+        try:
+            # Re-read project and job history under the short global lock so
+            # concurrent completions cannot overwrite another job or asset.
+            with _VIDEO_GENERATION_JOB_LOCK:
+                if downloaded_asset is not None:
+                    latest_project = get_project(project_id)
+                    update_project(project_id, ProjectUpdate(assets=[*latest_project.assets, downloaded_asset]))
+                latest_jobs = _load_generation_jobs(directory)
+                latest_jobs[job_id] = record
+                _atomic_json(_generation_job_file(directory), latest_jobs)
+        except (OSError, ValueError) as exc:
+            if destination is not None:
+                destination.unlink(missing_ok=True)
+            if downloaded_asset is not None:
+                raise HTTPException(status_code=500, detail="Generated video was downloaded but could not be added to the project") from exc
+            raise HTTPException(status_code=500, detail="Unable to save video generation job status") from exc
+
         return {
             "project_id": project_id,
             "provider_id": record.get("provider_id"),
@@ -369,7 +400,6 @@ def projects_poll_video_generation(project_id: str, job_id: str) -> dict[str, ob
             "message": record.get("message", ""),
             "is_placeholder": False,
         }
-
 
 
 @app.post("/api/projects/{project_id}/image-generation")
