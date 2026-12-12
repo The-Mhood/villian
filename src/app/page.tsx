@@ -444,7 +444,7 @@ export default function Home() {
   const analyzedReference = project?.references.find((item) => item.asset_id === selectedBlueprintAssetId && item.status === 'ready') ?? project?.references.find((item) => item.media_kind === mode && item.status === 'ready' && item.asset_id);
   const blueprintValues = analyzedReference?.blueprint as Record<string, unknown> | undefined;
   if (!enteredStudio) return <main className="villian-landing">
-    <nav className="landing-nav"><a className="landing-brand" href="#"><span className="landing-mark">V</span> VILLIAN</a><span className="landing-nav-note">A CREATIVE WORLD IN MOTION</span><button className="landing-enter-small" onClick={()=>setEnteredStudio(true)}>ENTER STUDIO <span>↗</span></button></nav>
+    <nav className="landing-nav"><a className="landing-brand" href="#"><span className="landing-mark"><Aperture size={19} strokeWidth={1.7}/></span> VILLIAN</a><span className="landing-nav-note">A CREATIVE WORLD IN MOTION</span><button className="landing-enter-small" onClick={()=>setEnteredStudio(true)}>ENTER STUDIO <span>↗</span></button></nav>
     <section className="landing-hero">
       <div className="landing-copy"><div className="landing-kicker"><i/> LOCAL-FIRST CREATIVE INTELLIGENCE</div><h1>Make the<br/><span>unreal</span> feel real.</h1><p>Shape the visual language. Remix the rhythm. Turn a spark into something impossible to scroll past.</p><button className="landing-enter" onClick={()=>setEnteredStudio(true)}>ENTER THE STUDIO <span>↗</span></button><div className="landing-footnote">YOUR IDEAS. YOUR MEDIA. YOUR WORLD.</div></div>
       <div className="landing-art" aria-label="Collage of creative media imagery">
