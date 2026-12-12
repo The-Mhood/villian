@@ -39,3 +39,6 @@ Open http://localhost:3000. Project data defaults to `~/Villian Projects`; set `
 - `docs/PRODUCT_SPEC.md` — product scope and user flows
 - `docs/ARCHITECTURE.md` — local-first architecture and VIRALIZE semantics\n- `docs/MILESTONE_4_AGENT_ENGINE.md` — bounded multi-agent editing architecture and acceptance criteria
 - `AGENTS.md` — engineering guidelines
+
+
+Timeline rendering now runs as a local background job with stage/progress polling and a Cancel action. The job registry and its bounded recent history are in the local API process memory only; project files remain in the local manifest/folders, and no user account or general-purpose database is introduced. Cancellation terminates the active FFmpeg process, removes partial render output, and leaves the project's edit state unchanged.
