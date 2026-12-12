@@ -34,6 +34,14 @@ def test_selected_provider_returns_structured_photo_blueprint(tmp_path):
     assert blueprint.confidence in {"low", "medium", "high"}
     assert isinstance(blueprint.limitations, list)
 
+    from app.schemas import PhotoEditPlan
+    from app.viralize_agent import plan_photo_edit
+
+    photo_plan = plan_photo_edit(fixture, blueprint, remote_ai_consent=True)
+    assert isinstance(photo_plan, PhotoEditPlan)
+    assert photo_plan.summary.strip()
+    assert isinstance(photo_plan.operations, list)
+
 
 def test_selected_provider_returns_structured_video_blueprint_and_edit_plan(tmp_path):
     """Live multimodal check on a generated synthetic clip; opt-in to API spend."""
