@@ -2,7 +2,31 @@
   "name": "villian",
   "version": "0.1.0",
   "private": true,
-  "scripts": {"dev": "next dev", "build": "next build", "start": "next start", "lint": "eslint .", "typecheck": "tsc --noEmit", "tauri": "tauri", "desktop:dev": "bash scripts/dev-macos-desktop.sh", "desktop:build": "bash scripts/build-macos-desktop.sh"},
-  "dependencies": {"next": "16.5.0", "react": "19.2.8", "react-dom": "19.2.8", "lucide-react": "^1.29.0"},
-  "devDependencies": {"@types/node": "^24.0.0", "@types/react": "^19.0.0", "@types/react-dom": "^19.0.0", "eslint": "^9.0.0", "eslint-config-next": "16.5.0", "typescript": "^6.0.0", "@tauri-apps/cli": "2.13.0"}
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "tauri": "tauri",
+    "desktop:dev": "bash scripts/dev-macos-desktop.sh",
+    "desktop:build": "bash scripts/build-macos-desktop.sh",
+    "e2e": "playwright test"
+  },
+  "dependencies": {
+    "next": "16.5.0",
+    "react": "19.2.8",
+    "react-dom": "19.2.8",
+    "lucide-react": "^1.29.0"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "eslint": "^9.0.0",
+    "eslint-config-next": "16.5.0",
+    "typescript": "^6.0.0",
+    "@tauri-apps/cli": "2.13.0",
+    "@playwright/test": "^1.58.2"
+  }
 }
