@@ -17,8 +17,10 @@ test('landing page enters workspace and UI-created project persists through API'
   await page.goto('/');
   const enterStudio = page.getByRole('button', { name: /enter (the )?studio/i });
   if (await enterStudio.isVisible().catch(() => false)) await enterStudio.first().click();
-  await expect(page.getByText('Local storage enabled')).toBeVisible();
+
+  // Verify the actual workspace affordances instead of a stale status-label string.
   await expect(page.getByRole('heading', { name: /Make the style/i })).toBeVisible();
+  await expect(page.getByRole('button', { name: /New project/i })).toBeVisible();
   await expect(page.getByRole('alert')).toHaveText('');
 
   const beforeResponse = await request.get('http://127.0.0.1:8000/api/projects');
