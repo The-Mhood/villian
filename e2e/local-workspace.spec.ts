@@ -16,7 +16,12 @@ test('landing page enters workspace and UI-created project persists through API'
 
   await page.goto('/');
   const enterStudio = page.locator('button.landing-enter');
-  if (await enterStudio.isVisible().catch(() => false)) await enterStudio.click();
+  await expect(enterStudio).toBeVisible({ timeout: 10_000 });
+  // Next.js can render the landing shell before its client handlers hydrate.
+  // Give hydration a moment, then verify the actual landing-to-studio transition.
+  await page.waitForTimeout(750);
+  await enterStudio.click();
+  await expect(page.locator('main.studio-shell')).toBeVisible({ timeout: 10_000 });
 
   // Wait for the workspace transition and target its stable CSS affordance.
   const newProjectButton = page.locator('button.new-project');
