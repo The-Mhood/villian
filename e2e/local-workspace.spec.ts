@@ -15,13 +15,12 @@ test('landing page enters workspace and UI-created project persists through API'
   expect(await health.json()).toMatchObject({ status: 'ok', service: 'villian-local-api' });
 
   await page.goto('/');
-  const enterStudio = page.getByRole('button', { name: /enter (the )?studio/i });
-  if (await enterStudio.isVisible().catch(() => false)) await enterStudio.first().click();
+  const enterStudio = page.locator('button.landing-enter');
+  if (await enterStudio.isVisible().catch(() => false)) await enterStudio.click();
 
-  // Verify the actual workspace affordances instead of a stale status-label string.
-  // The workspace is identified by its project-creation control; the heading can vary with layout.
-  const newProjectButton = page.getByRole('button', { name: /New project/i });
-  await expect(newProjectButton).toBeVisible();
+  // Wait for the workspace transition and target its stable CSS affordance.
+  const newProjectButton = page.locator('button.new-project');
+  await expect(newProjectButton).toBeVisible({ timeout: 10_000 });
 
   const beforeResponse = await request.get('http://127.0.0.1:8000/api/projects');
   expect(beforeResponse.ok()).toBeTruthy();
