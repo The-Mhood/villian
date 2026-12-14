@@ -17,6 +17,7 @@ const prettySize = (bytes: number) => bytes >= 1024 * 1024 * 1024
 
 export default function Home() {
   const [mode, setMode] = useState<Mode>('video');
+  const [enteredStudio, setEnteredStudio] = useState(false);
   const [project, setProject] = useState<LocalProject | null>(null);
   const [projects, setProjects] = useState<LocalProject[]>([]);
   const [referenceUrl, setReferenceUrl] = useState('');
@@ -442,9 +443,24 @@ export default function Home() {
   const currentTitle = project?.title ?? (loading ? 'Loading project…' : 'No project');
   const analyzedReference = project?.references.find((item) => item.asset_id === selectedBlueprintAssetId && item.status === 'ready') ?? project?.references.find((item) => item.media_kind === mode && item.status === 'ready' && item.asset_id);
   const blueprintValues = analyzedReference?.blueprint as Record<string, unknown> | undefined;
+  if (!enteredStudio) return <main className="villian-landing">
+    <nav className="landing-nav"><a className="landing-brand" href="#"><span className="landing-mark"><Aperture size={19} strokeWidth={1.7}/></span> VILLIAN</a><span className="landing-nav-note">A CREATIVE WORLD IN MOTION</span><button className="landing-enter-small" onClick={()=>setEnteredStudio(true)}>ENTER STUDIO <span>↗</span></button></nav>
+    <section className="landing-hero">
+      <div className="landing-copy"><div className="landing-kicker"><i/> LOCAL-FIRST CREATIVE INTELLIGENCE</div><h1>Make the<br/><span>unreal</span> feel real.</h1><p>Shape the visual language. Remix the rhythm. Turn a spark into something impossible to scroll past.</p><button className="landing-enter" onClick={()=>setEnteredStudio(true)}>ENTER THE STUDIO <span>↗</span></button><div className="landing-footnote">YOUR IDEAS. YOUR MEDIA. YOUR WORLD.</div></div>
+      <div className="landing-art" aria-label="Collage of creative media imagery">
+        <div className="collage-photo collage-photo-one"><img src="https://images.unsplash.com/photo-1535223289827-42f1e9919769?auto=format&fit=crop&w=900&q=85" alt="Immersive light installation"/></div>
+        <div className="collage-photo collage-photo-two"><img src="https://images.unsplash.com/photo-1519608487953-e999c86e7455?auto=format&fit=crop&w=700&q=85" alt="Night sky and stars"/></div>
+        <div className="collage-photo collage-photo-three"><img src="https://images.unsplash.com/photo-1500530855697-b586d89ba3ee?auto=format&fit=crop&w=700&q=85" alt="Cinematic landscape"/></div>
+        <div className="tape tape-one"><span>VILLIAN / VISUAL CULTURE</span></div><div className="tape tape-two"><span>FRAME THE IMPOSSIBLE</span></div>
+        <div className="collage-sticker sticker-lemon">MAKE<br/>IT MOVE<span>✳</span></div><div className="collage-sticker sticker-white">VISUAL<br/>INSTINCT<br/><b>01—∞</b></div><div className="orbit-line orbit-one"/><div className="orbit-line orbit-two"/>
+      </div>
+    </section>
+    <section className="landing-marquee"><div>REFERENCE → REIMAGINE → CREATE → REPEAT → &nbsp; REFERENCE → REIMAGINE → CREATE → REPEAT →</div></section>
+    <section className="landing-bottom"><span>ONE SPACE. LIMITLESS VISUAL STORIES.</span><span>VIDEO / PHOTO / AI-ASSISTED WORKFLOWS</span><span>SCROLL TO EXPLORE <b>↓</b></span></section>
+  </main>;
   return <main className="studio-shell">
     <aside className="sidebar">
-      <div className="brand"><span className="brand-mark"><Aperture size={21}/></span><span>VILLIAN</span><span className="local-pill">LOCAL</span></div>
+      <div className="brand"><span className="brand-mark"><Aperture size={19} strokeWidth={1.7}/></span><span>VILLIAN</span><span className="local-pill">LOCAL</span></div>
       <button className="new-project" onClick={createProject} disabled={busy}><Plus size={16}/> New project</button>
       <div className="side-label">WORKSPACE</div>
       <button className="side-item active"><Layers3 size={17}/> Studio</button>
@@ -514,7 +530,7 @@ export default function Home() {
               <small>{referenceRequirements.result.notice}</small>
             </div>}
           </section>}
-          <section className="panel manual-panel">
+          {((mode === 'photo' && selectedPhotoSource) || (mode === 'video' && selectedVideoSource)) && <section className="panel manual-panel">
             <div className="panel-heading"><div><span className="step">05</span><h2>Manual edit controls</h2></div><span className="tag muted-tag">LOCAL ADJUSTMENTS</span></div>
             <p className="panel-desc">Adjust the media yourself before or after VIRALIZE. Each apply replaces the current manual plan from a stable source/VIRALIZE base and saves a recovery snapshot, so slider changes do not stack.</p>
             {mode === 'photo' && <div className="manual-controls">
@@ -540,7 +556,7 @@ export default function Home() {
               <div className="manual-actions"><button className="asset-open" onClick={()=>{setManualVideoExposure(0);setManualVideoContrast(1);setManualVideoSaturation(1);setManualVideoSharpness(1);setManualVideoCropZoom(1);setManualVideoVolume(1);setManualVideoFadeOut(0);setManualVideoTrimStart(0);setManualVideoTrimEnd(videoDurationSeconds);}} disabled={busy}>Reset controls</button><button className="viralize-button" onClick={()=>{void applyManualVideo();}} disabled={busy || !selectedVideoSource || !videoProfile}>Apply manual video adjustments</button></div>
               {manualVideoResult && <div className="asset-list"><strong>{manualVideoResult.message}</strong><small>Recovery snapshot saved ({manualVideoResult.snapshot_id.slice(0,8)}…)</small><div className="media-preview"><video controls preload="metadata" src={localProjects.renderUrl(project!.id,manualVideoResult.run_id)}/><small>Manual video edit preview</small></div><a className="asset-open" href={localProjects.renderUrl(project!.id,manualVideoResult.run_id)} target="_blank" rel="noreferrer">Open manual video result</a><button className="asset-open" onClick={()=>{void restoreManualVideoSnapshot();}} disabled={busy}>Restore previous edit state</button></div>}
             </div>}
-          </section>
+          </section>}
           {mode === 'video' && project && <MultiClipTimeline key={project.id} project={project} videoAssets={videoSourceAssets} setProject={setProject} />}
           {mode === 'video' && project && videoGenerationCapabilities && <VideoGenerationPanel key={project.id} project={project} photoAssets={project.assets.filter((asset) => asset.media_kind === 'photo')} capabilities={videoGenerationCapabilities} referenceBlueprint={selectedVideoBlueprint} plannedMissingShots={viralizeVideoResult?.plan.shot_coverage.filter((shot) => shot.coverage === 'generation_needed') ?? []} onProjectUpdated={setProject} />}
           <section className="panel viralize-panel">
