@@ -39,7 +39,7 @@ Run browser E2E from the repository root:
 npm run e2e
 ```
 
-Playwright starts FastAPI on `127.0.0.1:8000` and Next.js on `127.0.0.1:3000`. The E2E service uses `VILLIAN_E2E_HOME` if set, otherwise `/tmp/villian-e2e-projects`; it is intended for test data, not real project assets. If the servers are already running, the local Playwright configuration can reuse them.
+Playwright starts FastAPI on `127.0.0.1:8010` and Next.js on `127.0.0.1:3010` (separate ports to avoid colliding with other local apps). The backend CORS allowlist includes the E2E frontend origin. The E2E service uses `VILLIAN_E2E_HOME` if set, otherwise `/tmp/villian-e2e-projects`; it is intended for test data, not real project assets. If the servers are already running on these dedicated ports, the local Playwright configuration can reuse them.
 
 ## CI
 
