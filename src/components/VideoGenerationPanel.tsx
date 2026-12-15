@@ -253,7 +253,7 @@ export default function VideoGenerationPanel({ project, photoAssets, capabilitie
         <label className="generation-field"><span>Animate a photo (optional)</span>
           <select value={referenceImageId} onChange={(event) => { setReferenceImageId(event.target.value); setRemoteGenerationConsent(false); }} disabled={busy}>
             <option value="">Text-to-video</option>
-            {photoAssets.map((asset) => <option key={asset.id} value={asset.id}>{asset.original_name}</option>)}
+            {photoAssets.map((asset, index) => <option key={`${asset.id}-${index}`} value={asset.id}>{asset.original_name}</option>)}
           </select>
         </label>
         <label className="generation-field"><span>Duration</span>
