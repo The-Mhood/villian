@@ -33,7 +33,7 @@ def test_untrusted_origin_is_not_allowed_by_local_api_cors():
 
 def test_nextjs_local_web_origins_are_allowed_for_api_preflight():
     client = TestClient(app)
-    for origin in ("http://localhost:3000", "http://127.0.0.1:3000"):
+    for origin in ("http://localhost:3000", "http://127.0.0.1:3000", "http://localhost:3010", "http://127.0.0.1:3010"):
         response = client.options(
             "/api/projects",
             headers={
