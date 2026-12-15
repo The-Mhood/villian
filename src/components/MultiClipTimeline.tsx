@@ -254,7 +254,7 @@ export default function MultiClipTimeline({ project, videoAssets, setProject }: 
       <p className="panel-desc">Insert local source videos, split a segment at its playhead, reorder clips, remove segments, then render a real concatenated MP4. Project timeline data is saved locally.</p>
       <div className="timeline-add-row">
         <select aria-label="Video source to insert" value={activeAssetId} onChange={(event) => setSelectedAssetId(event.target.value)} disabled={busy || videoAssets.length === 0}>
-          {videoAssets.map((asset) => <option key={asset.id} value={asset.id}>{asset.original_name}</option>)}
+          {videoAssets.map((asset, index) => <option key={`${asset.id}-${index}`} value={asset.id}>{asset.original_name}</option>)}
         </select>
         <button className="outline-button" onClick={() => void addClip()} disabled={busy || !selectedAssetId || clips.length >= 30}><Plus size={14}/> Insert clip</button>
       </div>
