@@ -53,7 +53,7 @@ export default function MultiClipTimeline({ project, videoAssets, setProject }: 
     if (!preview || !selectedClip) return;
     const boundedTime = Math.min(selectedClip.end_seconds, Math.max(selectedClip.start_seconds, clipPlayhead));
     if (Math.abs(preview.currentTime - boundedTime) > 0.05) preview.currentTime = boundedTime;
-  }, [clipPlayhead, selectedClip?.clip_id, selectedClip?.start_seconds, selectedClip?.end_seconds]);
+  }, [clipPlayhead, selectedClip, selectedClip?.clip_id, selectedClip?.start_seconds, selectedClip?.end_seconds]);
 
   const persist = async (next: TimelineClip[]): Promise<boolean> => {
     const previous = clips;
