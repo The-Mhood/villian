@@ -32,11 +32,22 @@ test('landing page enters workspace and UI-created project persists through API'
   const beforeProjects = await beforeResponse.json();
   const beforeIds = new Set(beforeProjects.map((item: { id: string }) => item.id));
 
+  // The click handler performs an async API create. Await that network response
+  // rather than racing the immediate list request against React's handler.
+  const createResponsePromise = page.waitForResponse((response) =>
+    response.url() === 'http://127.0.0.1:8010/api/projects' &&
+    response.request().method() === 'POST',
+  );
   await page.getByRole('button', { name: /New project/i }).click();
+  const createResponse = await createResponsePromise;
+  expect(createResponse.ok()).toBeTruthy();
+  const createdFromResponse = await createResponse.json();
+  expect(createdFromResponse).toMatchObject({ title: 'Untitled project' });
+
   const projectsResponse = await request.get('http://127.0.0.1:8010/api/projects');
   expect(projectsResponse.ok()).toBeTruthy();
   const projects = await projectsResponse.json();
-  const createdProject = projects.find((item: { id: string; title: string }) => item.title === 'Untitled project' && !beforeIds.has(item.id));
+  const createdProject = projects.find((item: { id: string; title: string }) => item.id === createdFromResponse.id && item.title === 'Untitled project' && !beforeIds.has(item.id));
   expect(createdProject).toBeTruthy();
   const reopened = await request.get(`http://127.0.0.1:8010/api/projects/${createdProject.id}`);
   expect(reopened.ok()).toBeTruthy();
