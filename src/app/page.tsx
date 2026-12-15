@@ -175,7 +175,7 @@ export default function Home() {
         return localProjects.referenceRequirements(selectedProjectId, selectedVideoReferenceAssetId, selectedVideoSourceAssetId, effectivePreflightConsent);
       })
       .then((result) => {
-        if (!cancelled && result) setReferenceRequirements({ referenceId: selectedVideoReference.id, sourceAssetId: selectedVideoSourceAssetId, remoteAiConsent: effectivePreflightConsent, result });
+        if (!cancelled && result) setReferenceRequirements({ referenceId: selectedVideoReferenceAssetId, sourceAssetId: selectedVideoSourceAssetId, remoteAiConsent: effectivePreflightConsent, result });
       })
       .catch((cause) => {
         if (!cancelled) {
