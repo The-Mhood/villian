@@ -134,15 +134,18 @@ export default function Home() {
   const selectedVideoReference = videoReferenceAssets.find((asset) => asset.id === selectedVideoReferenceId) ?? videoReferenceAssets[0];
   const selectedVideoBlueprint = (project?.references.find((item) => item.asset_id === selectedVideoReference?.id && item.status === 'ready')?.blueprint ?? null) as Record<string, unknown> | null;
   const effectivePreflightConsent = viralizeVideoRemoteConsent && Boolean(selectedVideoSource);
+  const selectedProjectId = project?.id ?? null;
+  const selectedVideoSourceAssetId = selectedVideoSource?.id ?? null;
+  const selectedVideoReferenceAssetId = selectedVideoReference?.id ?? null;
   const videoDurationSeconds = typeof videoProfile?.duration_seconds === 'number' ? videoProfile.duration_seconds : 0;
   const effectiveVideoDuration = Math.max(0, manualVideoTrimEnd - manualVideoTrimStart);
 
   useEffect(() => {
-    if (!project || !selectedVideoSource) return;
+    if (!selectedProjectId || !selectedVideoSourceAssetId) return;
     let cancelled = false;
     const loadProfile = async () => {
       try {
-        const result = await localProjects.assetProfile(project.id, selectedVideoSource.id);
+        const result = await localProjects.assetProfile(selectedProjectId, selectedVideoSourceAssetId);
         if (cancelled) return;
         setVideoProfile(result.profile);
         const duration = typeof result.profile.duration_seconds === 'number' ? result.profile.duration_seconds : 0;
@@ -157,10 +160,10 @@ export default function Home() {
     };
     void loadProfile();
     return () => { cancelled = true; };
-  }, [project?.id, selectedVideoSource?.id]);
+  }, [selectedProjectId, selectedVideoSourceAssetId]);
 
   useEffect(() => {
-    if (!project || !selectedVideoReference || !project.references.some((item) => item.asset_id === selectedVideoReference.id && item.status === 'ready')) {
+    if (!selectedProjectId || !selectedVideoReferenceAssetId || !project?.references.some((item) => item.asset_id === selectedVideoReferenceAssetId && item.status === 'ready')) {
       return;
     }
     let cancelled = false;
@@ -169,10 +172,10 @@ export default function Home() {
         if (cancelled) return undefined;
         setRequirementsLoading(true);
         setRequirementsError(null);
-        return localProjects.referenceRequirements(project.id, selectedVideoReference.id, selectedVideoSource?.id, effectivePreflightConsent);
+        return localProjects.referenceRequirements(selectedProjectId, selectedVideoReferenceAssetId, selectedVideoSourceAssetId, effectivePreflightConsent);
       })
       .then((result) => {
-        if (!cancelled && result) setReferenceRequirements({ referenceId: selectedVideoReference.id, sourceAssetId: selectedVideoSource?.id ?? null, remoteAiConsent: effectivePreflightConsent, result });
+        if (!cancelled && result) setReferenceRequirements({ referenceId: selectedVideoReference.id, sourceAssetId: selectedVideoSourceAssetId, remoteAiConsent: effectivePreflightConsent, result });
       })
       .catch((cause) => {
         if (!cancelled) {
@@ -184,7 +187,7 @@ export default function Home() {
       })
       .finally(() => { if (!cancelled) setRequirementsLoading(false); });
     return () => { cancelled = true; };
-  }, [project?.id, selectedVideoReference?.id, selectedVideoSource?.id, project?.references, effectivePreflightConsent]);
+  }, [selectedProjectId, selectedVideoReferenceAssetId, selectedVideoSourceAssetId, project?.references, effectivePreflightConsent]);
 
 
 
