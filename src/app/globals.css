@@ -240,3 +240,133 @@ body{background:#f4f2eb;color:#20211d}
 @media(max-width:800px){.library-local{display:none}.project-gallery{grid-template-columns:repeat(2,minmax(0,1fr))}.library-intro{padding:55px 0}.studio-shell{display:block!important}.studio-shell .sidebar{width:100%!important;height:auto!important;position:relative!important;padding:12px 16px!important;display:flex!important;align-items:center;gap:12px;overflow:auto}.studio-shell .sidebar .side-label,.studio-shell .sidebar-bottom,.studio-shell .project-list{display:none!important}.studio-shell .sidebar .new-project{white-space:nowrap}.studio-shell .main-area{width:100%!important}.studio-shell .studio-grid{grid-template-columns:1fr!important}.studio-shell .workspace{padding:22px 16px!important}.studio-shell .topbar{padding:0 16px!important}}
 @media(max-width:520px){.project-gallery{grid-template-columns:1fr}.project-cover{height:230px}.library-intro{padding:42px 0}.library-note{width:110px;height:125px;padding:12px}.library-note b{font-size:10px}.library-section-head{align-items:start;gap:15px;flex-direction:column}.library-search{width:100%}.library-header{height:70px}.library-brand{font-size:11px}.library-create{padding:10px;font-size:0}.library-create svg{width:18px;height:18px}.library-footer{font-size:7px}}
 @media(prefers-reduced-motion:reduce){.library-shell *,.studio-shell *{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
+
+
+/* -----------------------------------------------------------------------
+   Villian brand system — crimson-led identity, Jade Dream as a secondary
+   creative/technical accent. Black remains the dominant canvas.
+   ----------------------------------------------------------------------- */
+:root{
+  color-scheme:dark;
+  --ink-950:#080808;
+  --ink-900:#100b0e;
+  --ink-850:#171014;
+  --ink-800:#211219;
+  --ink-700:#321520;
+  --brand-crimson:#E1306C;
+  --brand-crimson-bright:#F04B80;
+  --brand-crimson-soft:#B92B59;
+  --brand-wine:#6F1738;
+  --brand-gradient:linear-gradient(118deg,#421326 0%,#8D1E46 48%,#E1306C 100%);
+  --brand-glow:rgba(225,48,108,.18);
+  --jade-deep:#0C382F;
+  --jade:#12634B;
+  --jade-bright:#20A879;
+  --jade-light:#43C995;
+  --paper:#F3F1ED;
+  --warm-muted:#A39C99;
+  --bg:var(--ink-950);
+  --panel:#101011;
+  --panel-2:#171416;
+  --surface-2:#111013;
+  --border:#30242A;
+  --muted:#96908E;
+  --text:var(--paper);
+  /* Legacy accent aliases now resolve to the primary crimson system. */
+  --lime:var(--brand-crimson);
+  --lime-dark:var(--brand-wine);
+}
+body{background:var(--ink-950)!important;color:var(--paper)!important}
+.library-shell{
+  background:
+    radial-gradient(ellipse at 79% 2%,rgba(225,48,108,.16),transparent 34%),
+    radial-gradient(ellipse at 6% 84%,rgba(18,99,75,.075),transparent 30%),
+    var(--ink-950);
+  color:var(--paper);
+}
+.library-brand span{border-color:#702642;color:var(--brand-crimson-bright);background:linear-gradient(145deg,#211018,#100b0e)}
+.library-create,.library-empty button{
+  background:var(--brand-gradient);
+  color:#fff;
+  box-shadow:0 8px 24px rgba(225,48,108,.14);
+}
+.library-create:hover,.library-empty button:hover{background:linear-gradient(118deg,#6F1738,#E1306C);color:#fff;box-shadow:0 10px 30px rgba(225,48,108,.23)}
+.library-intro .library-kicker,.library-projects .library-kicker{color:#F06A91}
+.library-intro h1 em{color:#E65A87}
+.library-note:before{background:#E1306C99}
+.project-cover{border-color:#34232B}
+.project-tile:hover .project-cover{border-color:#A32A55;box-shadow:0 12px 30px rgba(0,0,0,.2)}
+.cover-art{background:linear-gradient(135deg,#23121A 0%,#100D0F 56%,#381426 100%)}
+.cover-art b{color:#A32853;opacity:.82}
+.cover-art i{color:var(--jade-light)}
+.tile-open{color:#FF7DA5}
+.library-search:focus-within{border-color:var(--brand-crimson)}
+.library-footer i{color:var(--jade-light)}
+
+/* Core project-workspace brand moments. */
+.studio-shell{background:var(--ink-950)!important;color:var(--paper)!important}
+.studio-shell .brand-mark{color:var(--brand-crimson-bright)!important}
+.studio-shell .new-project{
+  background:var(--brand-gradient)!important;
+  color:#fff!important;
+  border:0!important;
+  box-shadow:0 8px 24px rgba(225,48,108,.14);
+}
+.studio-shell .new-project svg,.studio-shell .new-project{color:#fff!important}
+.studio-shell .local-pill{color:#F17CA0!important;border-color:#76304B!important;background:#26121A!important}
+.studio-shell .side-item.active{
+  background:#351522!important;
+  color:#FF8DAF!important;
+  border-color:#6C2944!important;
+  box-shadow:inset 3px 0 var(--brand-crimson)!important;
+}
+.studio-shell .mode-switch button.selected{
+  background:#351522!important;
+  color:#FF8DAF!important;
+  border-color:#71314A!important;
+  box-shadow:inset 0 -2px var(--brand-crimson)!important;
+}
+.studio-shell .welcome-row h1 em{color:var(--brand-crimson-bright)!important}
+.studio-shell .eyebrow,.studio-shell .step{color:#F17CA0!important}
+.studio-shell .step{border-color:#71314A!important;background:#26121A!important}
+.studio-shell .tag{color:#F2A0B8!important;background:#2B1520!important}
+.studio-shell .reference-input button{
+  background:var(--brand-gradient)!important;
+  color:#fff!important;
+}
+.studio-shell .viralize-button{
+  background:var(--brand-gradient)!important;
+  color:#fff!important;
+  box-shadow:0 8px 24px rgba(225,48,108,.13);
+}
+.studio-shell .viralize-button:hover:not(:disabled){filter:brightness(1.12);transform:translateY(-1px)}
+.studio-shell .outline-button:hover:not(:disabled),.studio-shell .asset-open:hover{border-color:#A8335D!important;color:#FF91B1!important}
+.studio-shell .manual-slider input[type=range]{accent-color:var(--brand-crimson)!important}
+.studio-shell .timeline-selected{background:rgba(225,48,108,.2)!important;border-left-color:var(--brand-crimson)!important;border-right-color:var(--brand-crimson)!important}
+.studio-shell .timeline-job-progress progress::-webkit-progress-value{background:var(--brand-crimson)!important}
+.studio-shell .timeline-job-progress progress::-moz-progress-bar{background:var(--brand-crimson)!important}
+.studio-shell .timeline-track:focus-visible,.studio-shell button:focus-visible,.library-shell button:focus-visible,.library-search input:focus-visible{
+  outline:2px solid #F06A91!important;
+  outline-offset:3px;
+}
+.studio-shell .agent-input:focus,.studio-shell .generation-field textarea:focus,.studio-shell .generation-field select:focus{border-color:#A83B61!important}
+
+/* Jade Dream remains visible as the quieter signal for analysis, processing,
+   local availability and supporting creative intelligence. */
+.library-local b,.tile-status i{background:var(--jade-light)}
+.studio-shell .privacy span,.studio-shell .dot-lime{background:var(--jade-light)!important;box-shadow:0 0 9px rgba(67,201,149,.28)!important}
+.studio-shell .storage-top span:last-child,.studio-shell .storage-track i{color:var(--jade-light)!important;background:var(--jade-light)!important}
+.studio-shell .blueprint-panel .step,.studio-shell .blueprint-panel .tag{
+  color:var(--jade-light)!important;
+  border-color:#245C47!important;
+  background:#10251D!important;
+}
+.studio-shell .blueprint-panel .graphic-center{background:#123B2D!important;color:var(--jade-light)!important}
+.studio-shell .blueprint-panel .graphic-ring{border-color:#285843!important}
+.studio-shell .generation-spinner{color:var(--jade-light)}
+.studio-shell .generation-status{border-color:#285843!important}
+.studio-shell .timeline-head strong,.studio-shell .timeline-job-heading strong{color:var(--jade-light)!important}
+.studio-shell .asset-open{border-color:#285843!important;color:var(--jade-light)!important}
+@media(prefers-reduced-motion:reduce){
+  .library-shell *,.studio-shell *{scroll-behavior:auto!important;transition:none!important;animation:none!important}
+}
