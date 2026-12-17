@@ -1,8 +1,28 @@
 # Project library API milestone
 
-This backend-only milestone adds a safe project duplication operation for the redesigned Villian project library.
+This backend-only milestone adds compact project-library metadata and safe project duplication for the redesigned Villian project library.
 
-## Endpoint
+## Project library overview
+
+`GET /api/projects/overview`
+
+Returns a compact list suitable for project-library cards without exposing internal storage paths:
+
+- `id`, `title`, `created_at`, `updated_at`
+- `asset_count`: source media assets (not references)
+- `photo_count` and `video_count`: source media counts
+- `reference_count`: saved reference assets
+- `stored_bytes`: total bytes represented by all asset records, including references
+- `render_count`: durable files currently present in the project's renders directory
+- `latest_media_asset_id`: most recently imported source-media asset ID, if any
+
+Example:
+
+```bash
+curl -s http://127.0.0.1:8000/api/projects/overview
+```
+
+## Duplication endpoint
 
 `POST /api/projects/{project_id}/duplicate`
 
@@ -61,6 +81,12 @@ source .venv/bin/activate
 pytest -q tests/test_api.py
 pytest -q
 ```
+
+The tests also verify that the overview reports source photo/video counts, reference counts, stored bytes, render count and a latest source-media identifier without exposing filesystem paths.
+
+The duplication endpoint's detailed verification follows.
+
+From the repository root:
 
 The API tests verify media-file independence, preserved references and edit state, snapshot restoration under the new project ID, omitted transient cache/provider jobs, custom naming, and invalid/missing project handling.
 
