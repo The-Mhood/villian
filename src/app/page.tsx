@@ -529,7 +529,7 @@ export default function Home() {
   return <main className="studio-shell">
     <aside className="sidebar">
       <div className="brand"><span className="brand-mark"><Aperture size={19} strokeWidth={1.7}/></span><span>VILLIAN</span><span className="local-pill">LOCAL</span></div>
-      <button className="new-project" onClick={createProject} disabled={busy}><Plus size={16}/> New project</button>
+      <button className="new-project" onClick={() => { void createProject(); }} disabled={busy}><Plus size={16}/> New project</button>
       <div className="side-label">WORKSPACE</div>
       <button className="side-item active"><Layers3 size={17}/> Studio</button>
       <button className={`side-item ${projectsOpen ? 'active' : ''}`} onClick={() => setProjectsOpen((open) => !open)}><FolderOpen size={17}/> Projects <span className="side-count">{projects.length}</span></button>
