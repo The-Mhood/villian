@@ -226,7 +226,7 @@ export default function Home() {
     }
 
     const firstMode: Mode = files[0].type.startsWith('image/') ? 'photo' : 'video';
-    const suggestedTitle = files.length === 1 ? files[0].name.replace(/\\.[^.]+$/, '') : 'New media project';
+    const suggestedTitle = files.length === 1 ? files[0].name.replace(/\.[^.]+$/, '') : 'New media project';
     setBusy(true); setError('');
     let latestProject: LocalProject | null = null;
     try {
