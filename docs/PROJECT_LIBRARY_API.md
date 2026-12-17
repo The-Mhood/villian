@@ -82,12 +82,6 @@ pytest -q tests/test_api.py
 pytest -q
 ```
 
-The tests also verify that the overview reports source photo/video counts, reference counts, stored bytes, render count and a latest source-media identifier without exposing filesystem paths.
-
-The duplication endpoint's detailed verification follows.
-
-From the repository root:
-
-The API tests verify media-file independence, preserved references and edit state, snapshot restoration under the new project ID, omitted transient cache/provider jobs, custom naming, and invalid/missing project handling.
+The tests verify that the overview reports source photo/video counts, reference counts, stored bytes, render count and the latest source-media identifier without exposing filesystem paths. They also verify media-file independence, preserved references and edit state, snapshot restoration under the new project ID, omission of transient cache/provider jobs, custom naming, and invalid/missing project handling.
 
 No frontend method has been added in this branch because the UI redesign is being implemented separately. The frontend can call this endpoint through the existing API client once the design branch is ready to integrate it.
