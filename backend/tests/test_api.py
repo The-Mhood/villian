@@ -332,8 +332,10 @@ def test_project_library_overview_returns_compact_media_and_storage_metadata(tmp
     )
     assert photo.status_code == video.status_code == reference.status_code == 201
 
-    photo_id = next(asset["id"] for asset in photo.json()["assets"] if asset["category"] == "media")
-    video_id = next(asset["id"] for asset in video.json()["assets"] if asset["category"] == "media")
+    photo_id = next(asset["id"] for asset in photo.json()["assets"] if asset["original_name"] == "portrait.jpg")
+    # The video-upload response includes both media assets; select the newly
+    # uploaded file by its name rather than taking the first media record.
+    video_id = next(asset["id"] for asset in video.json()["assets"] if asset["original_name"] == "cut.mp4")
     render_directory = project_directory(project_id) / "renders"
     (render_directory / "render-output.mp4").write_bytes(b"rendered-output")
 
