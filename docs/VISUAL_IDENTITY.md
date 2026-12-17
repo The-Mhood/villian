@@ -38,8 +38,12 @@ The palette is inspired by the expressive black, burgundy and red-magenta range 
 
 ## Product expression
 
-The home and project library should feel like entering a creative studio: editorial typography, purposeful negative space, tactile collage details and visual project covers. The workspace should keep media central and reveal tools contextually. Colour is a supporting hierarchy; it must not replace clear interaction design or working backend functionality.
+The home is a **working studio surface, not an editorial or marketing article**. Put creation and import actions first. Use a compact application rail, a clear project-start action, a visible media drop target, recent work and a visual project grid. Keep copy short and functional. Use actual project media as artwork wherever it exists; do not add stock imagery just to decorate empty space.
+
+The workspace should behave like creative software. Keep the project identity compact, give users focused workflow destinations, and make the source or rendered media the visual centre. Reveal tools in the context of the task rather than displaying every control at once. Photo and video should feel like distinct working modes within one product.
+
+The visual character can be expressive and tactile, but the interaction hierarchy must remain practical: create, import, choose, preview, edit, restore. Colour supports that hierarchy; it does not replace clear interaction design or working backend functionality.
 
 ## Current implementation notes
 
-The shared CSS tokens and primary workspace/library accents now follow this hierarchy. Existing local API contracts remain the source of project data and operations. Social account connections, publishing and performance analytics remain outside the current local-first release unless their backend capabilities are implemented.
+The home uses an action-led project start flow with real local project creation, media import/drop, recent projects, filtering and visual project previews. The editor is organised into Prepare, Edit, Timeline, Generate and Agent stages. These stages reuse the existing API-backed workflows. Existing local API contracts remain the source of project data and operations. Social account connections, publishing and performance analytics remain outside the current local-first release unless their backend capabilities are implemented.
