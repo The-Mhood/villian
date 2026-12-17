@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Aperture, AudioLines, Clapperboard, FolderOpen, Image as ImageIcon, Layers3,
-  Plus, Settings2, Sparkles, Upload, Video, WandSparkles, X, RefreshCw,
+  Plus, Settings2, Sparkles, Upload, Video, WandSparkles, X, RefreshCw, Search, ArrowUpRight,
 } from 'lucide-react';
 import MultiClipTimeline from '@/components/MultiClipTimeline';
 import VideoGenerationPanel from '@/components/VideoGenerationPanel';
@@ -14,6 +14,19 @@ type Mode = 'video' | 'photo';
 const prettySize = (bytes: number) => bytes >= 1024 * 1024 * 1024
   ? `${(bytes / 1024 / 1024 / 1024).toFixed(2)} GB`
   : `${(bytes / 1024 / 1024).toFixed(1)} MB`;
+
+function LibraryHome({ projects, loading, error, onCreate, onOpen, busy }: { projects: LocalProject[]; loading: boolean; error: string; onCreate: () => void; onOpen: (id: string) => void; busy: boolean }) {
+  const [query, setQuery] = useState('');
+  const filtered = projects.filter((project) => project.title.toLowerCase().includes(query.toLowerCase()));
+  return <main className="library-shell">
+    <header className="library-header"><a className="library-brand"><span><Aperture size={19}/></span> VILLIAN <i>STUDIO</i></a><div className="library-local"><b/> LOCAL WORKSPACE <span>·</span> ON THIS DEVICE</div><button className="library-create" onClick={onCreate} disabled={busy}><Plus size={17}/> Create a project</button></header>
+    <section className="library-intro"><div><div className="library-kicker">THE CREATIVE ROOM <span>— 01</span></div><h1>Make room for<br/><em>the remarkable.</em></h1><p>Your ideas, your source media, your own visual language. Begin with a project.</p></div><div className="library-note"><span>V / 01</span><b>REFERENCE<br/>→ REIMAGINE<br/>→ REPEAT</b><small>LOCAL BY DESIGN</small></div></section>
+    {error && <div className="library-error" role="alert">{error}</div>}
+    <section className="library-projects"><div className="library-section-head"><div><span className="library-kicker">YOUR WORK</span><h2>Project library <sup>{projects.length.toString().padStart(2,'0')}</sup></h2></div><label className="library-search"><Search size={16}/><input aria-label="Search projects" placeholder="Find a project" value={query} onChange={(event)=>setQuery(event.target.value)}/><kbd>⌘ K</kbd></label></div>
+      {loading ? <div className="library-empty">Connecting to your local studio…</div> : filtered.length ? <div className="project-gallery">{filtered.map((project,index)=>{const cover=project.assets.find(asset=>asset.category==='media'); return <button className="project-tile" key={project.id} onClick={()=>onOpen(project.id)} disabled={busy}><div className={`project-cover cover-${index%4}`}>{cover ? cover.media_kind==='photo' ? <img src={localProjects.assetUrl(project.id,cover.id)} alt=""/> : <div className="cover-film"><Video size={28}/><span>FOOTAGE / {project.assets.filter(a=>a.media_kind==='video').length.toString().padStart(2,'0')}</span></div> : <div className="cover-art"><span>VILLIAN / WORK IN PROGRESS</span><b>{project.title.slice(0,1).toUpperCase()}</b><i>✳</i></div>}<span className="tile-open"><ArrowUpRight size={17}/></span></div><div className="tile-meta"><span><strong>{project.title}</strong><small>{project.assets.length} source {project.assets.length===1?'asset':'assets'} · edited {new Date(project.updated_at).toLocaleDateString(undefined,{month:'short',day:'numeric'})}</small></span><span className="tile-status"><i/> LOCAL</span></div></button>})}</div> : <div className="library-empty"><span>{query ? 'No projects match that search.' : 'A blank canvas, with your name on it.'}</span>{!query && <button onClick={onCreate} disabled={busy}><Plus size={16}/> Start your first project</button>}</div>}
+    </section><footer className="library-footer"><span>VILLIAN — VIRAL MEDIA STUDIO</span><span>ORIGINALS STAY YOURS <i>✳</i></span></footer>
+  </main>;
+}
 
 export default function Home() {
   const [mode, setMode] = useState<Mode>('video');
@@ -103,10 +116,8 @@ export default function Home() {
         const rows = await localProjects.list();
         if (!active) return;
         setProjects(rows);
-        const selected = rows.length ? await localProjects.get(rows[0].id) : await localProjects.create('Untitled project');
         if (!active) return;
-        setProject(selected);
-        if (!rows.length) setProjects([selected]);
+        setProject(null);
       } catch (cause) {
         if (active) setError(cause instanceof Error ? cause.message : 'Unable to connect to local project storage. Start the Villian API.');
       } finally {
@@ -205,6 +216,7 @@ export default function Home() {
       const created = await localProjects.create('Untitled project');
       setProjects((rows) => [created, ...rows]);
       setProject(created);
+      setEnteredStudio(true);
       resetEditorUI();
       setProjectsOpen(false);
       setReferenceUrl('');
@@ -215,7 +227,7 @@ export default function Home() {
 
   const openProject = async (id: string) => {
     setBusy(true); setError('');
-    try { await refreshProjects(id); resetEditorUI(); setProjectsOpen(false); setReferenceUrl(''); }
+    try { await refreshProjects(id); setEnteredStudio(true); resetEditorUI(); setProjectsOpen(false); setReferenceUrl(''); }
     catch (cause) { setError(cause instanceof Error ? cause.message : 'Could not open project'); }
     finally { setBusy(false); }
   };
@@ -443,21 +455,7 @@ export default function Home() {
   const currentTitle = project?.title ?? (loading ? 'Loading project…' : 'No project');
   const analyzedReference = project?.references.find((item) => item.asset_id === selectedBlueprintAssetId && item.status === 'ready') ?? project?.references.find((item) => item.media_kind === mode && item.status === 'ready' && item.asset_id);
   const blueprintValues = analyzedReference?.blueprint as Record<string, unknown> | undefined;
-  if (!enteredStudio) return <main className="villian-landing">
-    <nav className="landing-nav"><a className="landing-brand" href="#"><span className="landing-mark"><Aperture size={19} strokeWidth={1.7}/></span> VILLIAN</a><span className="landing-nav-note">A CREATIVE WORLD IN MOTION</span><button className="landing-enter-small" onClick={()=>setEnteredStudio(true)}>ENTER STUDIO <span>↗</span></button></nav>
-    <section className="landing-hero">
-      <div className="landing-copy"><div className="landing-kicker"><i/> LOCAL-FIRST CREATIVE INTELLIGENCE</div><h1>Make the<br/><span>unreal</span> feel real.</h1><p>Shape the visual language. Remix the rhythm. Turn a spark into something impossible to scroll past.</p><button className="landing-enter" onClick={()=>setEnteredStudio(true)}>ENTER THE STUDIO <span>↗</span></button><div className="landing-footnote">YOUR IDEAS. YOUR MEDIA. YOUR WORLD.</div></div>
-      <div className="landing-art" aria-label="Collage of creative media imagery">
-        <div className="collage-photo collage-photo-one"><img src="https://images.unsplash.com/photo-1535223289827-42f1e9919769?auto=format&fit=crop&w=900&q=85" alt="Immersive light installation"/></div>
-        <div className="collage-photo collage-photo-two"><img src="https://images.unsplash.com/photo-1519608487953-e999c86e7455?auto=format&fit=crop&w=700&q=85" alt="Night sky and stars"/></div>
-        <div className="collage-photo collage-photo-three"><img src="https://images.unsplash.com/photo-1500530855697-b586d89ba3ee?auto=format&fit=crop&w=700&q=85" alt="Cinematic landscape"/></div>
-        <div className="tape tape-one"><span>VILLIAN / VISUAL CULTURE</span></div><div className="tape tape-two"><span>FRAME THE IMPOSSIBLE</span></div>
-        <div className="collage-sticker sticker-lemon">MAKE<br/>IT MOVE<span>✳</span></div><div className="collage-sticker sticker-white">VISUAL<br/>INSTINCT<br/><b>01—∞</b></div><div className="orbit-line orbit-one"/><div className="orbit-line orbit-two"/>
-      </div>
-    </section>
-    <section className="landing-marquee"><div>REFERENCE → REIMAGINE → CREATE → REPEAT → &nbsp; REFERENCE → REIMAGINE → CREATE → REPEAT →</div></section>
-    <section className="landing-bottom"><span>ONE SPACE. LIMITLESS VISUAL STORIES.</span><span>VIDEO / PHOTO / AI-ASSISTED WORKFLOWS</span><span>SCROLL TO EXPLORE <b>↓</b></span></section>
-  </main>;
+  if (!enteredStudio) return <LibraryHome projects={projects} loading={loading} error={error} onCreate={createProject} onOpen={openProject} busy={busy} />;
   return <main className="studio-shell">
     <aside className="sidebar">
       <div className="brand"><span className="brand-mark"><Aperture size={19} strokeWidth={1.7}/></span><span>VILLIAN</span><span className="local-pill">LOCAL</span></div>
@@ -472,7 +470,7 @@ export default function Home() {
       <div className="sidebar-bottom"><button className="side-item" disabled><Settings2 size={17}/> Settings</button><div className="storage"><div className="storage-top"><span>Local workspace</span><span>On this device</span></div><div className="storage-track"><i/></div><small>Files stay on your system</small></div></div>
     </aside>
     <section className="main-area">
-      <header className="topbar"><div className="crumb">Studio <span>/</span> <strong>{currentTitle}</strong></div><div className="top-actions"><span className="privacy"><span/> Local storage enabled</span><button className="icon-button" aria-label="Settings" disabled><Settings2 size={17}/></button><div className="avatar">V</div></div></header>
+      <header className="topbar"><div className="crumb"><button className="back-library" onClick={()=>setEnteredStudio(false)}>VILLIAN <span>/</span> Projects</button><span>/</span> <strong>{currentTitle}</strong></div><div className="top-actions"><span className="privacy"><span/> Local storage enabled</span><button className="icon-button" aria-label="Settings" disabled><Settings2 size={17}/></button><div className="avatar">V</div></div></header>
       <div className="workspace">
         {error && <div className="error-banner" role="alert"><span>{error}</span><button onClick={() => setError('')} aria-label="Dismiss"><X size={15}/></button></div>}
         {loading && <div className="loading-banner"><RefreshCw size={14}/> Loading local projects…</div>}
