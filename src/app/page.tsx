@@ -3,39 +3,18 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Aperture, AudioLines, Clapperboard, FolderOpen, Image as ImageIcon, Layers3,
-  Plus, Settings2, Sparkles, Upload, Video, WandSparkles, X, RefreshCw, Search, ArrowUpRight, Pencil, Trash2,
+  Plus, Settings2, Sparkles, Upload, Video, WandSparkles, X, RefreshCw,
 } from 'lucide-react';
 import MultiClipTimeline from '@/components/MultiClipTimeline';
 import VideoGenerationPanel from '@/components/VideoGenerationPanel';
 import ImageGenerationPanel from '@/components/ImageGenerationPanel';
+import StudioHome from '@/components/StudioHome';
 import { localProjects, type LocalProject, type PhotoViralizeResult, type VideoViralizeResult, type ManualEditResult, type ManualEditOperation, type AssetProfile, type AgentChatResult, type ReferenceRequirements, type VideoGenerationCapabilities } from '@/lib/local-api';
 
 type Mode = 'video' | 'photo';
 const prettySize = (bytes: number) => bytes >= 1024 * 1024 * 1024
   ? `${(bytes / 1024 / 1024 / 1024).toFixed(2)} GB`
   : `${(bytes / 1024 / 1024).toFixed(1)} MB`;
-
-function LibraryHome({ projects, loading, error, onCreate, onOpen, onRename, onDelete, busy }: {
-  projects: LocalProject[];
-  loading: boolean;
-  error: string;
-  onCreate: () => void;
-  onOpen: (id: string) => void;
-  onRename: (project: LocalProject) => void;
-  onDelete: (project: LocalProject) => void;
-  busy: boolean;
-}) {
-  const [query, setQuery] = useState('');
-  const filtered = projects.filter((project) => project.title.toLowerCase().includes(query.toLowerCase()));
-  return <main className="library-shell">
-    <header className="library-header"><a className="library-brand"><span><Aperture size={19}/></span> VILLIAN <i>STUDIO</i></a><div className="library-local"><b/> LOCAL WORKSPACE <span>·</span> ON THIS DEVICE</div><button className="library-create" onClick={onCreate} disabled={busy}><Plus size={17}/> Create a project</button></header>
-    <section className="library-intro"><div><div className="library-kicker">THE CREATIVE ROOM <span>— 01</span></div><h1>Make room for<br/><em>the remarkable.</em></h1><p>Your ideas, your source media, your own visual language. Begin with a project.</p></div><div className="library-note"><span>V / 01</span><b>REFERENCE<br/>→ REIMAGINE<br/>→ REPEAT</b><small>LOCAL BY DESIGN</small></div></section>
-    {error && <div className="library-error" role="alert">{error}</div>}
-    <section className="library-projects"><div className="library-section-head"><div><span className="library-kicker">YOUR WORK</span><h2>Project library <sup>{projects.length.toString().padStart(2,'0')}</sup></h2></div><label className="library-search"><Search size={16}/><input aria-label="Search projects" placeholder="Find a project" value={query} onChange={(event)=>setQuery(event.target.value)}/><kbd>⌘ K</kbd></label></div>
-      {loading ? <div className="library-empty">Connecting to your local studio…</div> : filtered.length ? <div className="project-gallery">{filtered.map((project,index)=>{const cover=project.assets.find(asset=>asset.category==='media'); return <article className="project-card" key={project.id}><button className="project-tile" onClick={()=>onOpen(project.id)} disabled={busy}><div className={`project-cover cover-${index%4}`}>{cover ? cover.media_kind==='photo' ? <img src={localProjects.assetUrl(project.id,cover.id)} alt=""/> : <div className="cover-film"><Video size={28}/><span>FOOTAGE / {project.assets.filter(a=>a.media_kind==='video').length.toString().padStart(2,'0')}</span></div> : <div className="cover-art"><span>VILLIAN / WORK IN PROGRESS</span><b>{project.title.slice(0,1).toUpperCase()}</b><i>✳</i></div>}<span className="tile-open"><ArrowUpRight size={17}/></span></div><div className="tile-meta"><span><strong>{project.title}</strong><small>{project.assets.length} source {project.assets.length===1?'asset':'assets'} · edited {new Date(project.updated_at).toLocaleDateString(undefined,{month:'short',day:'numeric'})}</small></span><span className="tile-status"><i/> LOCAL</span></div></button><div className="project-card-actions"><button type="button" onClick={()=>onRename(project)} disabled={busy} aria-label={`Rename ${project.title}`}><Pencil size={13}/> Rename</button><button type="button" className="project-delete-action" onClick={()=>onDelete(project)} disabled={busy} aria-label={`Delete ${project.title}`}><Trash2 size={13}/> Delete</button></div></article>})}</div> : <div className="library-empty"><span>{query ? 'No projects match that search.' : 'A blank canvas, with your name on it.'}</span>{!query && <button onClick={onCreate} disabled={busy}><Plus size={16}/> Start your first project</button>}</div>}
-    </section><footer className="library-footer"><span>VILLIAN — VIRAL MEDIA STUDIO</span><span>ORIGINALS STAY YOURS <i>✳</i></span></footer>
-  </main>;
-}
 
 export default function Home() {
   const [mode, setMode] = useState<Mode>('video');
@@ -221,12 +200,13 @@ export default function Home() {
     setAgentChatMessage(''); setAgentChatRemoteConsent(false); setAgentChatResult(null);
   };
 
-  const createProject = async () => {
+  const createProject = async (title = 'Untitled project', initialMode: Mode = 'video') => {
     setBusy(true); setError('');
     try {
-      const created = await localProjects.create('Untitled project');
+      const created = await localProjects.create(title.trim() || 'Untitled project');
       setProjects((rows) => [created, ...rows]);
       setProject(created);
+      setMode(initialMode);
       setEnteredStudio(true);
       resetEditorUI();
       setProjectsOpen(false);
@@ -234,6 +214,45 @@ export default function Home() {
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Could not create project');
     } finally { setBusy(false); }
+  };
+
+  const createProjectFromFiles = async (fileList: FileList) => {
+    const files = Array.from(fileList);
+    if (!files.length) return;
+    const unsupported = files.find((file) => !file.type.startsWith('image/') && !file.type.startsWith('video/'));
+    if (unsupported) {
+      setError(`“${unsupported.name}” is not a supported photo or video file.`);
+      return;
+    }
+
+    const firstMode: Mode = files[0].type.startsWith('image/') ? 'photo' : 'video';
+    const suggestedTitle = files.length === 1 ? files[0].name.replace(/\\.[^.]+$/, '') : 'New media project';
+    setBusy(true); setError('');
+    let latestProject: LocalProject | null = null;
+    try {
+      latestProject = await localProjects.create(suggestedTitle || 'New media project');
+      for (const file of files) {
+        const kind: Mode = file.type.startsWith('image/') ? 'photo' : 'video';
+        latestProject = await localProjects.importAsset(latestProject.id, file, kind, 'media');
+      }
+      setProjects((rows) => [latestProject!, ...rows.filter((row) => row.id !== latestProject!.id)]);
+      setProject(latestProject);
+      setMode(firstMode);
+      setEnteredStudio(true);
+      resetEditorUI();
+      setProjectsOpen(false);
+    } catch (cause) {
+      if (latestProject) {
+        setProjects((rows) => [latestProject!, ...rows.filter((row) => row.id !== latestProject!.id)]);
+        setProject(latestProject);
+        setMode(firstMode);
+        setEnteredStudio(true);
+        resetEditorUI();
+      }
+      setError(cause instanceof Error ? cause.message : 'Could not create a project from those files');
+    } finally {
+      setBusy(false);
+    }
   };
 
   const openProject = async (id: string) => {
@@ -496,7 +515,17 @@ export default function Home() {
   const currentTitle = project?.title ?? (loading ? 'Loading project…' : 'No project');
   const analyzedReference = project?.references.find((item) => item.asset_id === selectedBlueprintAssetId && item.status === 'ready') ?? project?.references.find((item) => item.media_kind === mode && item.status === 'ready' && item.asset_id);
   const blueprintValues = analyzedReference?.blueprint as Record<string, unknown> | undefined;
-  if (!enteredStudio) return <LibraryHome projects={projects} loading={loading} error={error} onCreate={createProject} onOpen={openProject} onRename={renameLibraryProject} onDelete={deleteLibraryProject} busy={busy} />;
+  if (!enteredStudio) return <StudioHome
+    projects={projects}
+    loading={loading}
+    error={error}
+    busy={busy}
+    onCreate={createProject}
+    onOpen={openProject}
+    onRename={renameLibraryProject}
+    onDelete={deleteLibraryProject}
+    onImportFiles={createProjectFromFiles}
+  />;
   return <main className="studio-shell">
     <aside className="sidebar">
       <div className="brand"><span className="brand-mark"><Aperture size={19} strokeWidth={1.7}/></span><span>VILLIAN</span><span className="local-pill">LOCAL</span></div>
