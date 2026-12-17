@@ -19,7 +19,7 @@ const prettySize = (bytes: number) => bytes >= 1024 * 1024 * 1024
 export default function Home() {
   const [mode, setMode] = useState<Mode>('video');
   const [enteredStudio, setEnteredStudio] = useState(false);
-  const [workspaceView, setWorkspaceView] = useState<'prepare' | 'create'>('prepare');
+  const [workspaceView, setWorkspaceView] = useState<'prepare' | 'edit' | 'timeline' | 'generate' | 'agent'>('prepare');
   const [project, setProject] = useState<LocalProject | null>(null);
   const [projects, setProjects] = useState<LocalProject[]>([]);
   const [referenceUrl, setReferenceUrl] = useState('');
@@ -544,13 +544,16 @@ export default function Home() {
       <div className="workspace">
         {error && <div className="error-banner" role="alert"><span>{error}</span><button onClick={() => setError('')} aria-label="Dismiss"><X size={15}/></button></div>}
         {loading && <div className="loading-banner"><RefreshCw size={14}/> Loading local projects…</div>}
-        <div className="welcome-row"><div><div className="eyebrow">CREATIVE WORKSPACE</div><h1>Make the style. <em>Make it yours.</em></h1><p>Analyze what makes a reference stand out, then apply its creative blueprint to your media.</p></div><button className="project-name" onClick={renameProject} disabled={!project || busy}><FolderOpen size={16}/>{currentTitle}</button></div>
-        <div className="mode-switch"><button className={mode==='video'?'selected':''} onClick={()=>{setMode('video');setViralizeResult(null);setManualPhotoResult(null);}}><Clapperboard size={16}/> Video studio</button><button className={mode==='photo'?'selected':''} onClick={()=>{setMode('photo');setViralizeVideoResult(null);setManualVideoResult(null);}}><ImageIcon size={16}/> Photo studio</button><span className="mode-note">Shared blueprint engine · media-specific tools</span></div>
-        <nav className="workspace-view-switch" aria-label="Project stages">
-          <button id="workspace-tab-prepare" type="button" aria-pressed={workspaceView === 'prepare'} aria-controls="workspace-prepare" onClick={() => setWorkspaceView('prepare')}><span>01</span><strong>Prepare</strong><small>References &amp; source media</small></button>
-          <button id="workspace-tab-create" type="button" aria-pressed={workspaceView === 'create'} aria-controls="workspace-create" onClick={() => setWorkspaceView('create')}><span>02</span><strong>Create</strong><small>Editing &amp; generation tools</small></button>
+        <div className="workspace-project-head"><div><div className="eyebrow">PROJECT WORKSPACE <span>·</span> {mode === 'video' ? 'VIDEO' : 'PHOTO'}</div><h1>{currentTitle}</h1><p><i/> Local project · Original media preserved</p></div><button className="project-name" onClick={renameProject} disabled={!project || busy}><FolderOpen size={15}/> Rename project</button></div>
+        <div className="mode-switch"><button className={mode==='video'?'selected':''} onClick={()=>{setMode('video');setWorkspaceView('prepare');setViralizeResult(null);setManualPhotoResult(null);}}><Clapperboard size={16}/> Video studio</button><button className={mode==='photo'?'selected':''} onClick={()=>{setMode('photo');setWorkspaceView('prepare');setViralizeVideoResult(null);setManualVideoResult(null);}}><ImageIcon size={16}/> Photo studio</button><span className="mode-note">Shared blueprint engine · media-specific tools</span></div>
+        <nav className="editor-stage-nav" aria-label="Project workflow">
+          <button type="button" className={workspaceView === 'prepare' ? 'selected' : ''} aria-pressed={workspaceView === 'prepare'} onClick={() => setWorkspaceView('prepare')}><span>01</span><strong>Prepare</strong><small>Media &amp; references</small></button>
+          <button type="button" className={workspaceView === 'edit' ? 'selected' : ''} aria-pressed={workspaceView === 'edit'} onClick={() => setWorkspaceView('edit')}><span>02</span><strong>Edit</strong><small>VIRALIZE &amp; adjustments</small></button>
+          {mode === 'video' && <button type="button" className={workspaceView === 'timeline' ? 'selected' : ''} aria-pressed={workspaceView === 'timeline'} onClick={() => setWorkspaceView('timeline')}><span>03</span><strong>Timeline</strong><small>Arrange your clips</small></button>}
+          <button type="button" className={workspaceView === 'generate' ? 'selected' : ''} aria-pressed={workspaceView === 'generate'} onClick={() => setWorkspaceView('generate')}><span>{mode === 'video' ? '04' : '03'}</span><strong>Generate</strong><small>Make new visuals</small></button>
+          <button type="button" className={workspaceView === 'agent' ? 'selected' : ''} aria-pressed={workspaceView === 'agent'} onClick={() => setWorkspaceView('agent')}><span>{mode === 'video' ? '05' : '04'}</span><strong>Agent</strong><small>Direct a precise edit</small></button>
         </nav>
-        <div className="studio-grid" id="workspace-prepare" aria-label="Prepare stage" hidden={workspaceView !== 'prepare'}>
+        <div className="studio-grid editor-stage-grid editor-prepare-grid" hidden={workspaceView !== 'prepare'}>
 <section className="panel reference-panel"><div className="panel-heading"><div><span className="step">01</span><h2>Reference</h2></div><span className="tag">STYLE SOURCE</span></div><p className="panel-desc">Add a {mode==='video'?'viral video':'viral photo'} to extract its creative blueprint.</p>
             <div className="reference-drop"><div className="drop-icon"><Sparkles size={21}/></div><strong>Bring in your reference</strong><span>Paste a supported link or import a local file</span><div className="reference-input"><input value={referenceUrl} onChange={(e)=>setReferenceUrl(e.target.value)} placeholder="Paste reference URL…" disabled={busy}/><button title="Save reference link" onClick={()=>{void saveReferenceUrl();}} disabled={busy || !referenceUrl.trim()}><WandSparkles size={16}/></button></div>
               <label className="outline-button"><Upload size={15}/> Import reference<input type="file" accept={mode==='video'?'video/*':'image/*'} hidden onChange={(e)=>{void importFiles(e.target.files,'reference');e.currentTarget.value='';}} disabled={busy}/></label>
@@ -607,8 +610,53 @@ export default function Home() {
           
         </div>
         <div className="studio-grid" id="workspace-create" aria-label="Create stage" hidden={workspaceView !== 'create'}>
+<section className="panel blueprint-panel"><div className="panel-heading"><div><span className="step">03</span><h2>Creative blueprint</h2></div><span className="tag muted-tag">{blueprintValues ? "BLUEPRINT READY" : "AWAITING ANALYSIS"}</span></div>{blueprintValues ? <div className="asset-list"><strong>Reference creative blueprint</strong>{Object.entries(blueprintValues).filter(([key, value]) => !['kind', 'limitations'].includes(key) && value !== null && value !== undefined && value !== '').map(([key, value]) => <div className="asset-row" key={key}><span className="asset-name">{key.replaceAll('_', ' ')}<small>{String(value)}</small></span></div>)}<small>Confidence: {String(blueprintValues.confidence ?? 'low')}. {String(analyzedReference?.provider ?? 'local-measurements').endsWith('-vision') ? `AI visual interpretation completed via ${remoteAiProvider.toUpperCase()}.` : 'Only local objective measurements were used.'}</small>{Array.isArray(blueprintValues.limitations) && blueprintValues.limitations.map((item, index) => <small key={index}>{String(item)}</small>)}</div> : <div className="blueprint-empty"><div className="blueprint-graphic"><div className="graphic-ring ring-one"/><div className="graphic-ring ring-two"/><div className="graphic-center"><WandSparkles size={25}/></div></div><strong>Your blueprint takes shape here</strong><span>Import a local reference file and select Analyze. Local measurements run by default; optional consented AI vision can interpret visual style when configured.</span></div>}</section>
+          
+{mode === 'video' && selectedVideoReference && <section className="panel blueprint-panel requirements-panel">
+            <div className="panel-heading"><div><span className="step">04</span><h2>What your video needs</h2></div><span className="tag muted-tag">{requirementsLoading || (!requirementsError && (referenceRequirements?.referenceId !== selectedVideoReference.id || referenceRequirements?.sourceAssetId !== (selectedVideoSource?.id ?? null) || referenceRequirements?.remoteAiConsent !== effectivePreflightConsent)) ? 'UPDATING' : requirementsError ? 'UNAVAILABLE' : 'GUIDANCE'}</span></div>
+            <p className="panel-desc">Reference-informed expectations before VIRALIZE. This is flexible guidance, not a rigid gate.</p>
+            {videoGenerationCapabilities && <small className="generation-status">Shot generation: {videoGenerationCapabilities.configured ? videoGenerationCapabilities.display_name + ' available' : videoGenerationCapabilities.display_name + ' placeholder — no generated footage yet.'} {videoGenerationCapabilities.notes.join(' ')}</small>}
+            {(requirementsLoading || (!requirementsError && (referenceRequirements?.referenceId !== selectedVideoReference.id || referenceRequirements?.sourceAssetId !== (selectedVideoSource?.id ?? null) || referenceRequirements?.remoteAiConsent !== effectivePreflightConsent))) && <small>Checking the selected reference and source footage…</small>}
+            {requirementsError && <small>Requirements unavailable: {requirementsError}</small>}
+            {viralizeVideoRemoteConsent && !selectedVideoSource && <small>Select a source video to run consented AI semantic compatibility analysis.</small>}
+            {referenceRequirements?.referenceId === selectedVideoReference.id && referenceRequirements.sourceAssetId === (selectedVideoSource?.id ?? null) && referenceRequirements.remoteAiConsent === effectivePreflightConsent && <div className="asset-list">
+              {referenceRequirements.result.requirements.map((item) => <div className="asset-row requirement-row" key={item.key}>
+                <span className="asset-name"><strong>{item.title}</strong><small>{item.expectation}</small><small>{item.rationale}</small>
+                  {item.source_observation && <small>Selected source: {item.source_observation}</small>}
+                  <small>{item.source_status.replaceAll('_', ' ')} · confidence {item.confidence}</small>
+                  {item.villian_can.length > 0 && <small>Villian can: {item.villian_can.join('; ')}</small>}
+                  {item.user_may_need.length > 0 && <small>You may need: {item.user_may_need.join('; ')}</small>}
+                </span><span className="tag muted-tag">{item.tier.toUpperCase()}</span>
+              </div>)}
+              {referenceRequirements.result.preflight && <div className="asset-list">
+                <strong>Preflight: {referenceRequirements.result.preflight.decision.replaceAll('_', ' ')}</strong>
+                <small>Confidence: {referenceRequirements.result.preflight.confidence} · This evaluates measurable feasibility, not semantic creative similarity.</small>
+                {referenceRequirements.result.preflight.limitations.map((item) => <div className="asset-row" key={item.key}><span className="asset-name"><strong>{item.title}</strong><small>{item.detail}</small><small>Suggested remedy: {item.remedy}</small></span><span className="tag muted-tag">{item.severity.replaceAll('_', ' ')}</span></div>)}
+                {referenceRequirements.result.preflight.semantic_review && <div className="asset-list">
+                  <strong>AI semantic comparison: {referenceRequirements.result.preflight.semantic_review.compatibility.replaceAll('_', ' ')}</strong>
+                  <small>Confidence: {referenceRequirements.result.preflight.semantic_review.confidence} · {referenceRequirements.result.preflight.semantic_review.summary}</small>
+                  {referenceRequirements.result.preflight.semantic_review.creative_objective_match !== null && <small>Creative objective match: {referenceRequirements.result.preflight.semantic_review.creative_objective_match ? 'yes' : 'no'}</small>}
+                  {referenceRequirements.result.preflight.semantic_review.scene_setting_is_essential && <small>Scene setting is considered essential. Match: {referenceRequirements.result.preflight.semantic_review.scene_setting_match === null ? 'not determined' : referenceRequirements.result.preflight.semantic_review.scene_setting_match ? 'yes' : 'no'}</small>}
+                  {referenceRequirements.result.preflight.semantic_review.content_beat_coverage !== null && <small>Estimated reference beat coverage: {Math.round(referenceRequirements.result.preflight.semantic_review.content_beat_coverage * 100)}%</small>}
+                  {referenceRequirements.result.preflight.semantic_review.missing_essential_elements.map((item) => <small key={item}>Missing essential element: {item}</small>)}
+                  {referenceRequirements.result.preflight.semantic_review.adaptation_recommendations.map((item) => <small key={item}>AI recommendation: {item}</small>)}
+                  {referenceRequirements.result.preflight.semantic_review.soft_stop_reason && <small>Soft-stop reason: {referenceRequirements.result.preflight.semantic_review.soft_stop_reason}</small>}
+                </div>}
+                {referenceRequirements.result.preflight.adaptation_actions.map((item) => <small key={item}>Adaptation: {item}</small>)}
+                {referenceRequirements.result.preflight.unknown_dimensions.map((item) => <small key={item.key}>{item.key.replaceAll('_', ' ')}: {item.status} — {item.detail}</small>)}
+                <small>{referenceRequirements.result.preflight.notice}</small>
+              </div>}
+              <small>{referenceRequirements.result.notice}</small>
+            </div>}
+          </section>}
+          
+        </div>
+        <div className="studio-grid" id="workspace-create" aria-label="Create stage" hidden={workspaceView !== 'create'}>
 {mode === 'photo' && project && <ImageGenerationPanel key={project.id} project={project} configured={xaiImageGenerationConfigured} onProjectUpdated={setProject} onGeneratedAsset={setSelectedPhotoSourceId} />}
           
+
+        </div>
+        <div className="studio-grid editor-stage-grid editor-edit-grid" hidden={workspaceView !== 'edit'}>
 {((mode === 'photo' && selectedPhotoSource) || (mode === 'video' && selectedVideoSource)) && <section className="panel manual-panel">
             <div className="panel-heading"><div><span className="step">05</span><h2>Manual edit controls</h2></div><span className="tag muted-tag">LOCAL ADJUSTMENTS</span></div>
             <p className="panel-desc">Adjust the media yourself before or after VIRALIZE. Each apply replaces the current manual plan from a stable source/VIRALIZE base and saves a recovery snapshot, so slider changes do not stack.</p>
@@ -637,10 +685,6 @@ export default function Home() {
             </div>}
           </section>}
           
-{mode === 'video' && project && <MultiClipTimeline key={project.id} project={project} videoAssets={videoSourceAssets} setProject={setProject} />}
-          
-{mode === 'video' && project && videoGenerationCapabilities && <VideoGenerationPanel key={project.id} project={project} photoAssets={project.assets.filter((asset) => asset.media_kind === 'photo')} capabilities={videoGenerationCapabilities} referenceBlueprint={selectedVideoBlueprint} plannedMissingShots={viralizeVideoResult?.plan.shot_coverage.filter((shot) => shot.coverage === 'generation_needed') ?? []} onProjectUpdated={setProject} />}
-          
 <section className="panel viralize-panel">
             <div className="viralize-content"><div className="viralize-icon"><Sparkles size={20}/></div><div><h2>{mode === 'photo' ? 'VIRALIZE Photo' : 'VIRALIZE Video'}</h2><p>{mode === 'photo' ? 'Run a restrained creative plan against your original photo. A recovery snapshot is saved before the edit state changes.' : 'Run the video creative planner and FFmpeg editing engine against your source and reference. The original video remains untouched.'}</p></div></div>
             {mode === 'photo' && <div className="asset-list">
@@ -659,6 +703,19 @@ export default function Home() {
           </section>
         
         </div>
+        {mode === 'video' && <div className="studio-grid editor-stage-grid editor-timeline-grid" hidden={workspaceView !== 'timeline'}>
+{mode === 'video' && project && <MultiClipTimeline key={project.id} project={project} videoAssets={videoSourceAssets} setProject={setProject} />}
+          
+
+        </div>}
+        <div className="studio-grid editor-stage-grid editor-generation-grid" hidden={workspaceView !== 'generate'}>
+{mode === 'photo' && project && <ImageGenerationPanel key={project.id} project={project} configured={xaiImageGenerationConfigured} onProjectUpdated={setProject} onGeneratedAsset={setSelectedPhotoSourceId} />}
+          
+{mode === 'video' && project && videoGenerationCapabilities && <VideoGenerationPanel key={project.id} project={project} photoAssets={project.assets.filter((asset) => asset.media_kind === 'photo')} capabilities={videoGenerationCapabilities} referenceBlueprint={selectedVideoBlueprint} plannedMissingShots={viralizeVideoResult?.plan.shot_coverage.filter((shot) => shot.coverage === 'generation_needed') ?? []} onProjectUpdated={setProject} />}
+          
+
+        </div>
+        <div className="studio-grid editor-stage-grid editor-agent-grid" hidden={workspaceView !== 'agent'}>
         <section className="panel agent-panel" hidden={workspaceView !== 'create'}>
           <div className="panel-heading"><div><span className="step">06</span><h2>Editing agent</h2></div><span className="tag muted-tag">TARGETED REFINEMENT</span></div>
           <p className="panel-desc">Describe one specific change to the selected {mode} source. The agent returns a bounded replacement edit plan; it does not generate new video footage. Your source stays unchanged and a recovery snapshot is created.</p>
@@ -675,6 +732,8 @@ export default function Home() {
             {agentChatResult.plan.limitations.map((item,index)=><small key={index}>{item}</small>)}
           </div>}
         </section>
+
+        </div>
         <footer className="workspace-footer"><span><AudioLines size={14}/> {mode==='video'?'Timeline, audio & visual controls':'Image, lens & portrait controls'} will live in the unified editor</span><span>Villian · Local-first creative tools</span></footer>
       </div>
     </section>
