@@ -517,11 +517,11 @@ export default function Home() {
         {loading && <div className="loading-banner"><RefreshCw size={14}/> Loading local projects…</div>}
         <div className="welcome-row"><div><div className="eyebrow">CREATIVE WORKSPACE</div><h1>Make the style. <em>Make it yours.</em></h1><p>Analyze what makes a reference stand out, then apply its creative blueprint to your media.</p></div><button className="project-name" onClick={renameProject} disabled={!project || busy}><FolderOpen size={16}/>{currentTitle}</button></div>
         <div className="mode-switch"><button className={mode==='video'?'selected':''} onClick={()=>{setMode('video');setViralizeResult(null);setManualPhotoResult(null);}}><Clapperboard size={16}/> Video studio</button><button className={mode==='photo'?'selected':''} onClick={()=>{setMode('photo');setViralizeVideoResult(null);setManualVideoResult(null);}}><ImageIcon size={16}/> Photo studio</button><span className="mode-note">Shared blueprint engine · media-specific tools</span></div>
-        <div className="workspace-view-switch" role="tablist" aria-label="Project workspace">
-          <button id="workspace-tab-prepare" type="button" role="tab" aria-selected={workspaceView === 'prepare'} aria-controls="workspace-prepare" onClick={() => setWorkspaceView('prepare')}><span>01</span><strong>Prepare</strong><small>References &amp; source media</small></button>
-          <button id="workspace-tab-create" type="button" role="tab" aria-selected={workspaceView === 'create'} aria-controls="workspace-create" onClick={() => setWorkspaceView('create')}><span>02</span><strong>Create</strong><small>Editing &amp; generation tools</small></button>
-        </div>
-        <div className="studio-grid" id="workspace-prepare" role="tabpanel" aria-labelledby="workspace-tab-prepare" hidden={workspaceView !== 'prepare'}>
+        <nav className="workspace-view-switch" aria-label="Project stages">
+          <button id="workspace-tab-prepare" type="button" aria-pressed={workspaceView === 'prepare'} aria-controls="workspace-prepare" onClick={() => setWorkspaceView('prepare')}><span>01</span><strong>Prepare</strong><small>References &amp; source media</small></button>
+          <button id="workspace-tab-create" type="button" aria-pressed={workspaceView === 'create'} aria-controls="workspace-create" onClick={() => setWorkspaceView('create')}><span>02</span><strong>Create</strong><small>Editing &amp; generation tools</small></button>
+        </nav>
+        <div className="studio-grid" id="workspace-prepare" aria-label="Prepare stage" hidden={workspaceView !== 'prepare'}>
 <section className="panel reference-panel"><div className="panel-heading"><div><span className="step">01</span><h2>Reference</h2></div><span className="tag">STYLE SOURCE</span></div><p className="panel-desc">Add a {mode==='video'?'viral video':'viral photo'} to extract its creative blueprint.</p>
             <div className="reference-drop"><div className="drop-icon"><Sparkles size={21}/></div><strong>Bring in your reference</strong><span>Paste a supported link or import a local file</span><div className="reference-input"><input value={referenceUrl} onChange={(e)=>setReferenceUrl(e.target.value)} placeholder="Paste reference URL…" disabled={busy}/><button title="Save reference link" onClick={()=>{void saveReferenceUrl();}} disabled={busy || !referenceUrl.trim()}><WandSparkles size={16}/></button></div>
               <label className="outline-button"><Upload size={15}/> Import reference<input type="file" accept={mode==='video'?'video/*':'image/*'} hidden onChange={(e)=>{void importFiles(e.target.files,'reference');e.currentTarget.value='';}} disabled={busy}/></label>
@@ -577,7 +577,7 @@ export default function Home() {
           </section>}
           
         </div>
-        <div className="studio-grid" id="workspace-create" role="tabpanel" aria-labelledby="workspace-tab-create" hidden={workspaceView !== 'create'}>
+        <div className="studio-grid" id="workspace-create" aria-label="Create stage" hidden={workspaceView !== 'create'}>
 {mode === 'photo' && project && <ImageGenerationPanel key={project.id} project={project} configured={xaiImageGenerationConfigured} onProjectUpdated={setProject} onGeneratedAsset={setSelectedPhotoSourceId} />}
           
 {((mode === 'photo' && selectedPhotoSource) || (mode === 'video' && selectedVideoSource)) && <section className="panel manual-panel">
