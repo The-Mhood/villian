@@ -38,11 +38,15 @@ from PIL import Image
 from app.projects import (
     LocalProject,
     ProjectCreate,
+    ProjectDuplicate,
+    ProjectSummary,
     ProjectUpdate,
     create_project,
     delete_project,
+    duplicate_project,
     get_project,
     list_projects,
+    list_project_summaries,
     project_directory,
     update_project,
 )
@@ -490,12 +494,29 @@ def projects_index() -> list[LocalProject]:
     return list_projects()
 
 
+@app.get("/api/projects/overview", response_model=list[ProjectSummary])
+def projects_overview() -> list[ProjectSummary]:
+    return list_project_summaries()
+
+
 @app.post("/api/projects", response_model=LocalProject, status_code=201)
 def projects_create(payload: ProjectCreate) -> LocalProject:
     try:
         return create_project(payload.title)
     except OSError as exc:
         raise HTTPException(status_code=500, detail="Unable to create local project") from exc
+
+
+@app.post("/api/projects/{project_id}/duplicate", response_model=LocalProject, status_code=201)
+def projects_duplicate(project_id: str, payload: ProjectDuplicate | None = None) -> LocalProject:
+    try:
+        return duplicate_project(project_id, payload.title if payload else None)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail="Project not found") from exc
+    except OSError as exc:
+        raise HTTPException(status_code=500, detail="Unable to duplicate local project") from exc
 
 
 @app.get("/api/projects/{project_id}", response_model=LocalProject)
