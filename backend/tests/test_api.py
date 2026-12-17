@@ -176,3 +176,131 @@ def test_reference_requirements_endpoint_caches_and_enforces_consent_semantic_so
     assert viralize.status_code == 409
     assert "Preflight soft stop" in viralize.json()["detail"]
     assert "landscape montage while the reference is a step-by-step tutorial" in viralize.json()["detail"]
+
+
+
+def test_project_duplicate_copies_assets_state_and_rebases_recovery_snapshots(tmp_path, monkeypatch):
+    import json
+    from app.projects import project_directory
+
+    monkeypatch.setenv("VILLIAN_HOME", str(tmp_path / "local-projects"))
+    client = TestClient(app)
+    project = client.post("/api/projects", json={"title": "Campaign master"}).json()
+    project_id = project["id"]
+
+    media_upload = client.post(
+        f"/api/projects/{project_id}/assets",
+        data={"media_kind": "photo", "category": "media"},
+        files={"file": ("source.jpg", b"original-source-bytes", "image/jpeg")},
+    )
+    reference_upload = client.post(
+        f"/api/projects/{project_id}/assets",
+        data={"media_kind": "photo", "category": "reference"},
+        files={"file": ("reference.jpg", b"reference-bytes", "image/jpeg")},
+    )
+    assert media_upload.status_code == 201
+    assert reference_upload.status_code == 201
+    media_asset = next(asset for asset in media_upload.json()["assets"] if asset["category"] == "media")
+    reference_asset = next(asset for asset in reference_upload.json()["assets"] if asset["category"] == "reference")
+
+    updated = client.put(
+        f"/api/projects/{project_id}",
+        json={
+            "edit_state": {"mode": "manual", "exposure": 0.8},
+            "references": [{
+                "asset_id": reference_asset["id"],
+                "status": "ready",
+                "media_kind": "photo",
+                "blueprint": {"lighting": "soft", "palette": ["warm"]},
+            }],
+        },
+    )
+    assert updated.status_code == 200
+
+    source_directory = project_directory(project_id)
+    snapshot_id = "a" * 32
+    (source_directory / "snapshots" / f"{snapshot_id}.json").write_text(
+        json.dumps({
+            "snapshot_id": snapshot_id,
+            "project_id": project_id,
+            "reason": "before-manual-edit",
+            "edit_state": {"mode": "original", "exposure": 0.1},
+        }),
+        encoding="utf-8",
+    )
+    (source_directory / "generation_jobs.json").write_text(
+        json.dumps({"provider-job-1": {"status": "running"}}),
+        encoding="utf-8",
+    )
+    (source_directory / "cache").mkdir(exist_ok=True)
+    (source_directory / "cache" / "temporary.bin").write_bytes(b"temporary-cache")
+
+    duplicated_response = client.post(f"/api/projects/{project_id}/duplicate")
+    assert duplicated_response.status_code == 201, duplicated_response.text
+    duplicated = duplicated_response.json()
+    duplicate_id = duplicated["id"]
+
+    assert duplicate_id != project_id
+    assert duplicated["title"] == "Copy of Campaign master"
+    assert duplicated["assets"] == updated.json()["assets"]
+    assert duplicated["references"] == updated.json()["references"]
+    assert duplicated["edit_state"] == updated.json()["edit_state"]
+    assert duplicated["created_at"] != project["created_at"]
+
+    duplicate_media = client.get(
+        f"/api/projects/{duplicate_id}/assets/{media_asset['id']}"
+    )
+    original_media = client.get(
+        f"/api/projects/{project_id}/assets/{media_asset['id']}"
+    )
+    assert duplicate_media.status_code == 200
+    assert duplicate_media.content == b"original-source-bytes"
+    assert original_media.content == b"original-source-bytes"
+
+    duplicate_directory = project_directory(duplicate_id)
+    assert (
+        duplicate_directory / media_asset["storage_path"]
+    ).resolve() != (source_directory / media_asset["storage_path"]).resolve()
+    assert not (duplicate_directory / "cache").exists()
+
+    # Provider jobs are intentionally not cloned: they belong to the original
+    # project and must not be polled or downloaded twice from a copied workspace.
+    jobs = client.get(f"/api/projects/{duplicate_id}/video-generation/jobs")
+    assert jobs.status_code == 200
+    assert jobs.json() == []
+
+    # The copied recovery point must belong to the new project and remain restorable.
+    copied_snapshot = json.loads(
+        (duplicate_directory / "snapshots" / f"{snapshot_id}.json").read_text(encoding="utf-8")
+    )
+    assert copied_snapshot["project_id"] == duplicate_id
+    restored = client.post(f"/api/projects/{duplicate_id}/snapshots/{snapshot_id}/restore")
+    assert restored.status_code == 200
+    assert restored.json()["edit_state"] == {"mode": "original", "exposure": 0.1}
+
+    # Restoring the duplicate must not change the original project's edit state.
+    original_after_restore = client.get(f"/api/projects/{project_id}").json()
+    assert original_after_restore["edit_state"] == {"mode": "manual", "exposure": 0.8}
+
+
+def test_project_duplicate_accepts_custom_title_and_handles_missing_projects(tmp_path, monkeypatch):
+    monkeypatch.setenv("VILLIAN_HOME", str(tmp_path / "local-projects"))
+    client = TestClient(app)
+    project = client.post("/api/projects", json={"title": "Original project"}).json()
+
+    duplicated = client.post(
+        f"/api/projects/{project['id']}/duplicate",
+        json={"title": "Spring campaign alternate"},
+    )
+    assert duplicated.status_code == 201
+    assert duplicated.json()["title"] == "Spring campaign alternate"
+
+    assert client.post("/api/projects/not-a-project-id/duplicate").status_code == 400
+    missing_id = "f" * 32
+    assert client.post(f"/api/projects/{missing_id}/duplicate").status_code == 404
+
+    empty_title = client.post(
+        f"/api/projects/{project['id']}/duplicate",
+        json={"title": "   "},
+    )
+    assert empty_title.status_code == 400
