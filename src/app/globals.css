@@ -370,3 +370,25 @@ body{background:var(--ink-950)!important;color:var(--paper)!important}
 @media(prefers-reduced-motion:reduce){
   .library-shell *,.studio-shell *{scroll-behavior:auto!important;transition:none!important;animation:none!important}
 }
+
+
+/* Project-card actions: discoverable on hover, keyboard focus and touch. */
+.project-card{min-width:0;display:flex;flex-direction:column}
+.project-card-actions{
+  display:flex;justify-content:flex-end;gap:14px;
+  padding:0 2px 2px;opacity:0;transform:translateY(-3px);
+  transition:opacity .18s ease,transform .18s ease;
+}
+.project-card:hover .project-card-actions,.project-card:focus-within .project-card-actions{
+  opacity:1;transform:translateY(0);
+}
+.project-card-actions button{
+  display:inline-flex;align-items:center;gap:6px;
+  padding:5px 1px;border:0;background:none;
+  color:#B7AEB0;font-size:10px;letter-spacing:.03em;
+}
+.project-card-actions button:hover:not(:disabled){color:#FF8DAF}
+.project-card-actions .project-delete-action:hover:not(:disabled){color:#F06A6A}
+@media(hover:none),(max-width:800px){
+  .project-card-actions{opacity:1;transform:none}
+}
