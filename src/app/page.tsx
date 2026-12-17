@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Aperture, AudioLines, Clapperboard, FolderOpen, Image as ImageIcon, Layers3,
-  Plus, Settings2, Sparkles, Upload, Video, WandSparkles, X, RefreshCw, Search, ArrowUpRight,
+  Plus, Settings2, Sparkles, Upload, Video, WandSparkles, X, RefreshCw, Search, ArrowUpRight, Pencil, Trash2,
 } from 'lucide-react';
 import MultiClipTimeline from '@/components/MultiClipTimeline';
 import VideoGenerationPanel from '@/components/VideoGenerationPanel';
@@ -15,7 +15,16 @@ const prettySize = (bytes: number) => bytes >= 1024 * 1024 * 1024
   ? `${(bytes / 1024 / 1024 / 1024).toFixed(2)} GB`
   : `${(bytes / 1024 / 1024).toFixed(1)} MB`;
 
-function LibraryHome({ projects, loading, error, onCreate, onOpen, busy }: { projects: LocalProject[]; loading: boolean; error: string; onCreate: () => void; onOpen: (id: string) => void; busy: boolean }) {
+function LibraryHome({ projects, loading, error, onCreate, onOpen, onRename, onDelete, busy }: {
+  projects: LocalProject[];
+  loading: boolean;
+  error: string;
+  onCreate: () => void;
+  onOpen: (id: string) => void;
+  onRename: (project: LocalProject) => void;
+  onDelete: (project: LocalProject) => void;
+  busy: boolean;
+}) {
   const [query, setQuery] = useState('');
   const filtered = projects.filter((project) => project.title.toLowerCase().includes(query.toLowerCase()));
   return <main className="library-shell">
@@ -23,7 +32,7 @@ function LibraryHome({ projects, loading, error, onCreate, onOpen, busy }: { pro
     <section className="library-intro"><div><div className="library-kicker">THE CREATIVE ROOM <span>— 01</span></div><h1>Make room for<br/><em>the remarkable.</em></h1><p>Your ideas, your source media, your own visual language. Begin with a project.</p></div><div className="library-note"><span>V / 01</span><b>REFERENCE<br/>→ REIMAGINE<br/>→ REPEAT</b><small>LOCAL BY DESIGN</small></div></section>
     {error && <div className="library-error" role="alert">{error}</div>}
     <section className="library-projects"><div className="library-section-head"><div><span className="library-kicker">YOUR WORK</span><h2>Project library <sup>{projects.length.toString().padStart(2,'0')}</sup></h2></div><label className="library-search"><Search size={16}/><input aria-label="Search projects" placeholder="Find a project" value={query} onChange={(event)=>setQuery(event.target.value)}/><kbd>⌘ K</kbd></label></div>
-      {loading ? <div className="library-empty">Connecting to your local studio…</div> : filtered.length ? <div className="project-gallery">{filtered.map((project,index)=>{const cover=project.assets.find(asset=>asset.category==='media'); return <button className="project-tile" key={project.id} onClick={()=>onOpen(project.id)} disabled={busy}><div className={`project-cover cover-${index%4}`}>{cover ? cover.media_kind==='photo' ? <img src={localProjects.assetUrl(project.id,cover.id)} alt=""/> : <div className="cover-film"><Video size={28}/><span>FOOTAGE / {project.assets.filter(a=>a.media_kind==='video').length.toString().padStart(2,'0')}</span></div> : <div className="cover-art"><span>VILLIAN / WORK IN PROGRESS</span><b>{project.title.slice(0,1).toUpperCase()}</b><i>✳</i></div>}<span className="tile-open"><ArrowUpRight size={17}/></span></div><div className="tile-meta"><span><strong>{project.title}</strong><small>{project.assets.length} source {project.assets.length===1?'asset':'assets'} · edited {new Date(project.updated_at).toLocaleDateString(undefined,{month:'short',day:'numeric'})}</small></span><span className="tile-status"><i/> LOCAL</span></div></button>})}</div> : <div className="library-empty"><span>{query ? 'No projects match that search.' : 'A blank canvas, with your name on it.'}</span>{!query && <button onClick={onCreate} disabled={busy}><Plus size={16}/> Start your first project</button>}</div>}
+      {loading ? <div className="library-empty">Connecting to your local studio…</div> : filtered.length ? <div className="project-gallery">{filtered.map((project,index)=>{const cover=project.assets.find(asset=>asset.category==='media'); return <article className="project-card" key={project.id}><button className="project-tile" onClick={()=>onOpen(project.id)} disabled={busy}><div className={`project-cover cover-${index%4}`}>{cover ? cover.media_kind==='photo' ? <img src={localProjects.assetUrl(project.id,cover.id)} alt=""/> : <div className="cover-film"><Video size={28}/><span>FOOTAGE / {project.assets.filter(a=>a.media_kind==='video').length.toString().padStart(2,'0')}</span></div> : <div className="cover-art"><span>VILLIAN / WORK IN PROGRESS</span><b>{project.title.slice(0,1).toUpperCase()}</b><i>✳</i></div>}<span className="tile-open"><ArrowUpRight size={17}/></span></div><div className="tile-meta"><span><strong>{project.title}</strong><small>{project.assets.length} source {project.assets.length===1?'asset':'assets'} · edited {new Date(project.updated_at).toLocaleDateString(undefined,{month:'short',day:'numeric'})}</small></span><span className="tile-status"><i/> LOCAL</span></div></button><div className="project-card-actions"><button type="button" onClick={()=>onRename(project)} disabled={busy} aria-label={`Rename ${project.title}`}><Pencil size={13}/> Rename</button><button type="button" className="project-delete-action" onClick={()=>onDelete(project)} disabled={busy} aria-label={`Delete ${project.title}`}><Trash2 size={13}/> Delete</button></div></article>})}</div> : <div className="library-empty"><span>{query ? 'No projects match that search.' : 'A blank canvas, with your name on it.'}</span>{!query && <button onClick={onCreate} disabled={busy}><Plus size={16}/> Start your first project</button>}</div>}
     </section><footer className="library-footer"><span>VILLIAN — VIRAL MEDIA STUDIO</span><span>ORIGINALS STAY YOURS <i>✳</i></span></footer>
   </main>;
 }
@@ -452,10 +461,40 @@ export default function Home() {
     finally { setBusy(false); }
   };
 
+  const renameLibraryProject = async (target: LocalProject) => {
+    const name = window.prompt('Rename project', target.title);
+    if (name === null || !name.trim() || name.trim() === target.title) return;
+    setBusy(true); setError('');
+    try {
+      const updated = await localProjects.update(target.id, { title: name.trim() });
+      setProjects((rows) => rows.map((row) => row.id === updated.id ? updated : row));
+      if (project?.id === updated.id) setProject(updated);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Could not rename project');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const deleteLibraryProject = async (target: LocalProject) => {
+    const confirmed = window.confirm(`Delete "${target.title}" and its locally stored project files? This cannot be undone.`);
+    if (!confirmed) return;
+    setBusy(true); setError('');
+    try {
+      await localProjects.delete(target.id);
+      setProjects((rows) => rows.filter((row) => row.id !== target.id));
+      if (project?.id === target.id) setProject(null);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Could not delete project');
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const currentTitle = project?.title ?? (loading ? 'Loading project…' : 'No project');
   const analyzedReference = project?.references.find((item) => item.asset_id === selectedBlueprintAssetId && item.status === 'ready') ?? project?.references.find((item) => item.media_kind === mode && item.status === 'ready' && item.asset_id);
   const blueprintValues = analyzedReference?.blueprint as Record<string, unknown> | undefined;
-  if (!enteredStudio) return <LibraryHome projects={projects} loading={loading} error={error} onCreate={createProject} onOpen={openProject} busy={busy} />;
+  if (!enteredStudio) return <LibraryHome projects={projects} loading={loading} error={error} onCreate={createProject} onOpen={openProject} onRename={renameLibraryProject} onDelete={deleteLibraryProject} busy={busy} />;
   return <main className="studio-shell">
     <aside className="sidebar">
       <div className="brand"><span className="brand-mark"><Aperture size={19} strokeWidth={1.7}/></span><span>VILLIAN</span><span className="local-pill">LOCAL</span></div>
