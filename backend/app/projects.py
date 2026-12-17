@@ -2,6 +2,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import shutil
 import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
@@ -35,6 +36,9 @@ class ProjectUpdate(BaseModel):
     edit_state: dict[str, object] | None = None
     assets: list[dict[str, object]] | None = None
     references: list[dict[str, object]] | None = None
+
+class ProjectDuplicate(BaseModel):
+    title: str | None = Field(default=None, min_length=1, max_length=120)
 
 def _project_dir(project_id: str) -> Path:
     if not ID_PATTERN.fullmatch(project_id):
@@ -103,10 +107,77 @@ def update_project(project_id: str, changes: ProjectUpdate) -> LocalProject:
     _write_manifest(current)
     return current
 
+def duplicate_project(project_id: str, title: str | None = None) -> LocalProject:
+    """Create an independent copy of a project's durable files and edit history.
+
+    Project identifiers and asset identifiers remain stable inside the copy so
+    persisted edit-state references continue to resolve. Snapshot ownership is
+    rewritten to the new project ID. Transient caches and provider jobs are not
+    copied because jobs belong to the original project/provider submission.
+    """
+    source_project = get_project(project_id)
+    source_directory = project_directory(project_id)
+    root = projects_root()
+
+    if title is None:
+        duplicate_title = f"Copy of {source_project.title}"[:120]
+    else:
+        duplicate_title = title.strip()
+        if not duplicate_title:
+            raise ValueError("Duplicate project title cannot be empty")
+
+    new_id = uuid4().hex
+    now = datetime.now(timezone.utc)
+    duplicate = source_project.model_copy(update={
+        "id": new_id,
+        "title": duplicate_title,
+        "created_at": now,
+        "updated_at": now,
+    })
+
+    # Do not follow symlinks from project-managed content during a copy.
+    for candidate in source_directory.rglob("*"):
+        if candidate.is_symlink():
+            raise ValueError("Project contains a symbolic link and cannot be duplicated safely")
+
+    staging = Path(tempfile.mkdtemp(prefix=f".{new_id}-", dir=root))
+    destination = root / new_id
+    try:
+        for child in source_directory.iterdir():
+            if child.name in {"cache", "generation_jobs.json"}:
+                continue
+            target = staging / child.name
+            if child.is_dir():
+                shutil.copytree(child, target, symlinks=False)
+            elif child.is_file():
+                shutil.copy2(child, target)
+
+        snapshot_directory = staging / "snapshots"
+        if snapshot_directory.exists():
+            for snapshot_path in snapshot_directory.glob("*.json"):
+                try:
+                    snapshot = json.loads(snapshot_path.read_text(encoding="utf-8"))
+                except (OSError, json.JSONDecodeError) as exc:
+                    raise ValueError("Project contains an unreadable recovery snapshot") from exc
+                if not isinstance(snapshot, dict) or snapshot.get("project_id") != project_id:
+                    raise ValueError("Project contains a recovery snapshot with invalid ownership")
+                snapshot["project_id"] = new_id
+                snapshot_path.write_text(json.dumps(snapshot, indent=2), encoding="utf-8")
+
+        # Write the new manifest inside the staging directory. The directory is
+        # made visible only after all durable project data has been copied.
+        (staging / "project.json").write_text(duplicate.model_dump_json(indent=2), encoding="utf-8")
+        os.rename(staging, destination)
+    except Exception:
+        shutil.rmtree(staging, ignore_errors=True)
+        raise
+
+    return duplicate
+
+
 def delete_project(project_id: str) -> None:
     directory = _project_dir(project_id)
     if not directory.exists():
         raise FileNotFoundError("Project not found")
     # Intentional project deletion is scoped to its validated generated ID folder.
-    import shutil
     shutil.rmtree(directory)
