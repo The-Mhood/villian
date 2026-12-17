@@ -609,53 +609,6 @@ export default function Home() {
           </section>}
           
         </div>
-        <div className="studio-grid" id="workspace-create" aria-label="Create stage" hidden={workspaceView !== 'create'}>
-<section className="panel blueprint-panel"><div className="panel-heading"><div><span className="step">03</span><h2>Creative blueprint</h2></div><span className="tag muted-tag">{blueprintValues ? "BLUEPRINT READY" : "AWAITING ANALYSIS"}</span></div>{blueprintValues ? <div className="asset-list"><strong>Reference creative blueprint</strong>{Object.entries(blueprintValues).filter(([key, value]) => !['kind', 'limitations'].includes(key) && value !== null && value !== undefined && value !== '').map(([key, value]) => <div className="asset-row" key={key}><span className="asset-name">{key.replaceAll('_', ' ')}<small>{String(value)}</small></span></div>)}<small>Confidence: {String(blueprintValues.confidence ?? 'low')}. {String(analyzedReference?.provider ?? 'local-measurements').endsWith('-vision') ? `AI visual interpretation completed via ${remoteAiProvider.toUpperCase()}.` : 'Only local objective measurements were used.'}</small>{Array.isArray(blueprintValues.limitations) && blueprintValues.limitations.map((item, index) => <small key={index}>{String(item)}</small>)}</div> : <div className="blueprint-empty"><div className="blueprint-graphic"><div className="graphic-ring ring-one"/><div className="graphic-ring ring-two"/><div className="graphic-center"><WandSparkles size={25}/></div></div><strong>Your blueprint takes shape here</strong><span>Import a local reference file and select Analyze. Local measurements run by default; optional consented AI vision can interpret visual style when configured.</span></div>}</section>
-          
-{mode === 'video' && selectedVideoReference && <section className="panel blueprint-panel requirements-panel">
-            <div className="panel-heading"><div><span className="step">04</span><h2>What your video needs</h2></div><span className="tag muted-tag">{requirementsLoading || (!requirementsError && (referenceRequirements?.referenceId !== selectedVideoReference.id || referenceRequirements?.sourceAssetId !== (selectedVideoSource?.id ?? null) || referenceRequirements?.remoteAiConsent !== effectivePreflightConsent)) ? 'UPDATING' : requirementsError ? 'UNAVAILABLE' : 'GUIDANCE'}</span></div>
-            <p className="panel-desc">Reference-informed expectations before VIRALIZE. This is flexible guidance, not a rigid gate.</p>
-            {videoGenerationCapabilities && <small className="generation-status">Shot generation: {videoGenerationCapabilities.configured ? videoGenerationCapabilities.display_name + ' available' : videoGenerationCapabilities.display_name + ' placeholder — no generated footage yet.'} {videoGenerationCapabilities.notes.join(' ')}</small>}
-            {(requirementsLoading || (!requirementsError && (referenceRequirements?.referenceId !== selectedVideoReference.id || referenceRequirements?.sourceAssetId !== (selectedVideoSource?.id ?? null) || referenceRequirements?.remoteAiConsent !== effectivePreflightConsent))) && <small>Checking the selected reference and source footage…</small>}
-            {requirementsError && <small>Requirements unavailable: {requirementsError}</small>}
-            {viralizeVideoRemoteConsent && !selectedVideoSource && <small>Select a source video to run consented AI semantic compatibility analysis.</small>}
-            {referenceRequirements?.referenceId === selectedVideoReference.id && referenceRequirements.sourceAssetId === (selectedVideoSource?.id ?? null) && referenceRequirements.remoteAiConsent === effectivePreflightConsent && <div className="asset-list">
-              {referenceRequirements.result.requirements.map((item) => <div className="asset-row requirement-row" key={item.key}>
-                <span className="asset-name"><strong>{item.title}</strong><small>{item.expectation}</small><small>{item.rationale}</small>
-                  {item.source_observation && <small>Selected source: {item.source_observation}</small>}
-                  <small>{item.source_status.replaceAll('_', ' ')} · confidence {item.confidence}</small>
-                  {item.villian_can.length > 0 && <small>Villian can: {item.villian_can.join('; ')}</small>}
-                  {item.user_may_need.length > 0 && <small>You may need: {item.user_may_need.join('; ')}</small>}
-                </span><span className="tag muted-tag">{item.tier.toUpperCase()}</span>
-              </div>)}
-              {referenceRequirements.result.preflight && <div className="asset-list">
-                <strong>Preflight: {referenceRequirements.result.preflight.decision.replaceAll('_', ' ')}</strong>
-                <small>Confidence: {referenceRequirements.result.preflight.confidence} · This evaluates measurable feasibility, not semantic creative similarity.</small>
-                {referenceRequirements.result.preflight.limitations.map((item) => <div className="asset-row" key={item.key}><span className="asset-name"><strong>{item.title}</strong><small>{item.detail}</small><small>Suggested remedy: {item.remedy}</small></span><span className="tag muted-tag">{item.severity.replaceAll('_', ' ')}</span></div>)}
-                {referenceRequirements.result.preflight.semantic_review && <div className="asset-list">
-                  <strong>AI semantic comparison: {referenceRequirements.result.preflight.semantic_review.compatibility.replaceAll('_', ' ')}</strong>
-                  <small>Confidence: {referenceRequirements.result.preflight.semantic_review.confidence} · {referenceRequirements.result.preflight.semantic_review.summary}</small>
-                  {referenceRequirements.result.preflight.semantic_review.creative_objective_match !== null && <small>Creative objective match: {referenceRequirements.result.preflight.semantic_review.creative_objective_match ? 'yes' : 'no'}</small>}
-                  {referenceRequirements.result.preflight.semantic_review.scene_setting_is_essential && <small>Scene setting is considered essential. Match: {referenceRequirements.result.preflight.semantic_review.scene_setting_match === null ? 'not determined' : referenceRequirements.result.preflight.semantic_review.scene_setting_match ? 'yes' : 'no'}</small>}
-                  {referenceRequirements.result.preflight.semantic_review.content_beat_coverage !== null && <small>Estimated reference beat coverage: {Math.round(referenceRequirements.result.preflight.semantic_review.content_beat_coverage * 100)}%</small>}
-                  {referenceRequirements.result.preflight.semantic_review.missing_essential_elements.map((item) => <small key={item}>Missing essential element: {item}</small>)}
-                  {referenceRequirements.result.preflight.semantic_review.adaptation_recommendations.map((item) => <small key={item}>AI recommendation: {item}</small>)}
-                  {referenceRequirements.result.preflight.semantic_review.soft_stop_reason && <small>Soft-stop reason: {referenceRequirements.result.preflight.semantic_review.soft_stop_reason}</small>}
-                </div>}
-                {referenceRequirements.result.preflight.adaptation_actions.map((item) => <small key={item}>Adaptation: {item}</small>)}
-                {referenceRequirements.result.preflight.unknown_dimensions.map((item) => <small key={item.key}>{item.key.replaceAll('_', ' ')}: {item.status} — {item.detail}</small>)}
-                <small>{referenceRequirements.result.preflight.notice}</small>
-              </div>}
-              <small>{referenceRequirements.result.notice}</small>
-            </div>}
-          </section>}
-          
-        </div>
-        <div className="studio-grid" id="workspace-create" aria-label="Create stage" hidden={workspaceView !== 'create'}>
-{mode === 'photo' && project && <ImageGenerationPanel key={project.id} project={project} configured={xaiImageGenerationConfigured} onProjectUpdated={setProject} onGeneratedAsset={setSelectedPhotoSourceId} />}
-          
-
-        </div>
         <div className="studio-grid editor-stage-grid editor-edit-grid" hidden={workspaceView !== 'edit'}>
 {((mode === 'photo' && selectedPhotoSource) || (mode === 'video' && selectedVideoSource)) && <section className="panel manual-panel">
             <div className="panel-heading"><div><span className="step">05</span><h2>Manual edit controls</h2></div><span className="tag muted-tag">LOCAL ADJUSTMENTS</span></div>
@@ -716,7 +669,7 @@ export default function Home() {
 
         </div>
         <div className="studio-grid editor-stage-grid editor-agent-grid" hidden={workspaceView !== 'agent'}>
-        <section className="panel agent-panel" hidden={workspaceView !== 'create'}>
+        <section className="panel agent-panel">
           <div className="panel-heading"><div><span className="step">06</span><h2>Editing agent</h2></div><span className="tag muted-tag">TARGETED REFINEMENT</span></div>
           <p className="panel-desc">Describe one specific change to the selected {mode} source. The agent returns a bounded replacement edit plan; it does not generate new video footage. Your source stays unchanged and a recovery snapshot is created.</p>
           <textarea className="agent-input" value={agentChatMessage} onChange={(e)=>setAgentChatMessage(e.target.value)} placeholder={mode === 'video' ? "Example: Slightly increase contrast and keep the original framing." : "Example: Warm the white balance slightly and preserve the subject."} rows={3} disabled={busy}/>
