@@ -364,3 +364,22 @@ def test_project_library_overview_returns_compact_media_and_storage_metadata(tmp
     assert summary["latest_media_asset_id"] != photo_id
     # The compact library response must not leak internal storage paths.
     assert "storage_path" not in summary
+
+
+
+def test_project_duplicate_rejects_symbolic_links_without_creating_a_copy(tmp_path, monkeypatch):
+    from app.projects import project_directory
+
+    monkeypatch.setenv("VILLIAN_HOME", str(tmp_path / "local-projects"))
+    client = TestClient(app)
+    project = client.post("/api/projects", json={"title": "Symlink safety"}).json()
+    project_directory_path = project_directory(project["id"])
+
+    external_file = tmp_path / "outside-project.txt"
+    external_file.write_text("must not be followed", encoding="utf-8")
+    (project_directory_path / "external-link.txt").symlink_to(external_file)
+
+    response = client.post(f"/api/projects/{project['id']}/duplicate")
+    assert response.status_code == 400
+    assert "symbolic link" in response.json()["detail"]
+    assert [item["id"] for item in client.get("/api/projects").json()] == [project["id"]]
