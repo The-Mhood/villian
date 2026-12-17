@@ -40,6 +40,19 @@ class ProjectUpdate(BaseModel):
 class ProjectDuplicate(BaseModel):
     title: str | None = Field(default=None, min_length=1, max_length=120)
 
+class ProjectSummary(BaseModel):
+    id: str
+    title: str
+    created_at: datetime
+    updated_at: datetime
+    asset_count: int
+    photo_count: int
+    video_count: int
+    reference_count: int
+    stored_bytes: int
+    render_count: int
+    latest_media_asset_id: str | None = None
+
 def _project_dir(project_id: str) -> Path:
     if not ID_PATTERN.fullmatch(project_id):
         raise ValueError("Invalid project id")
@@ -90,6 +103,57 @@ def create_project(title: str) -> LocalProject:
     for folder in ("assets/originals", "assets/references", "assets/proxies", "snapshots", "renders", "cache"):
         (_project_dir(manifest.id) / folder).mkdir(parents=True, exist_ok=True)
     return manifest
+
+def summarize_project(project: LocalProject) -> ProjectSummary:
+    """Build lightweight project-library metadata without exposing filesystem paths."""
+    media_assets = [
+        asset for asset in project.assets
+        if asset.get("category") == "media"
+    ]
+    references = [
+        asset for asset in project.assets
+        if asset.get("category") == "reference"
+    ]
+    photos = [asset for asset in media_assets if asset.get("media_kind") == "photo"]
+    videos = [asset for asset in media_assets if asset.get("media_kind") == "video"]
+    stored_bytes = sum(
+        value for asset in project.assets
+        if isinstance((value := asset.get("size_bytes")), int) and not isinstance(value, bool) and value > 0
+    )
+
+    latest_media_asset_id = next(
+        (
+            str(asset["id"]) for asset in reversed(media_assets)
+            if isinstance(asset.get("id"), str) and asset.get("id")
+        ),
+        None,
+    )
+    render_directory = _project_dir(project.id) / "renders"
+    render_count = 0
+    if render_directory.is_dir():
+        render_count = sum(
+            1 for path in render_directory.iterdir()
+            if path.is_file() and not path.is_symlink()
+        )
+
+    return ProjectSummary(
+        id=project.id,
+        title=project.title,
+        created_at=project.created_at,
+        updated_at=project.updated_at,
+        asset_count=len(media_assets),
+        photo_count=len(photos),
+        video_count=len(videos),
+        reference_count=len(references),
+        stored_bytes=stored_bytes,
+        render_count=render_count,
+        latest_media_asset_id=latest_media_asset_id,
+    )
+
+
+def list_project_summaries() -> list[ProjectSummary]:
+    return [summarize_project(project) for project in list_projects()]
+
 
 def get_project(project_id: str) -> LocalProject:
     path = _manifest_path(project_id)
