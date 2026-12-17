@@ -90,6 +90,9 @@ def _write_manifest(manifest: LocalProject) -> None:
 def list_projects() -> list[LocalProject]:
     found: list[LocalProject] = []
     for manifest_path in projects_root().glob("*/project.json"):
+        # Ignore temporary staging directories and any non-project folders.
+        if not ID_PATTERN.fullmatch(manifest_path.parent.name):
+            continue
         try:
             found.append(LocalProject.model_validate_json(manifest_path.read_text(encoding="utf-8")))
         except (OSError, ValueError):
