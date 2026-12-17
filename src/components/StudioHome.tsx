@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type FormEvent } from 'react';
 import {
   Aperture,
   ArrowUpRight,
@@ -144,7 +144,7 @@ export default function StudioHome({
     [projects],
   );
 
-  const submitCreate = (event: React.FormEvent<HTMLFormElement>) => {
+  const submitCreate = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     onCreate(projectName.trim() || 'Untitled project', newProjectMode);
     setCreateOpen(false);
