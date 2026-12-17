@@ -304,3 +304,56 @@ def test_project_duplicate_accepts_custom_title_and_handles_missing_projects(tmp
         json={"title": "   "},
     )
     assert empty_title.status_code == 400
+
+
+
+def test_project_library_overview_returns_compact_media_and_storage_metadata(tmp_path, monkeypatch):
+    from app.projects import project_directory
+
+    monkeypatch.setenv("VILLIAN_HOME", str(tmp_path / "local-projects"))
+    client = TestClient(app)
+    project = client.post("/api/projects", json={"title": "Project library card"}).json()
+    project_id = project["id"]
+
+    photo = client.post(
+        f"/api/projects/{project_id}/assets",
+        data={"media_kind": "photo", "category": "media"},
+        files={"file": ("portrait.jpg", b"photo-bytes", "image/jpeg")},
+    )
+    video = client.post(
+        f"/api/projects/{project_id}/assets",
+        data={"media_kind": "video", "category": "media"},
+        files={"file": ("cut.mp4", b"video-bytes", "video/mp4")},
+    )
+    reference = client.post(
+        f"/api/projects/{project_id}/assets",
+        data={"media_kind": "photo", "category": "reference"},
+        files={"file": ("style.jpg", b"reference-bytes", "image/jpeg")},
+    )
+    assert photo.status_code == video.status_code == reference.status_code == 201
+
+    photo_id = next(asset["id"] for asset in photo.json()["assets"] if asset["category"] == "media")
+    video_id = next(asset["id"] for asset in video.json()["assets"] if asset["category"] == "media")
+    render_directory = project_directory(project_id) / "renders"
+    (render_directory / "render-output.mp4").write_bytes(b"rendered-output")
+
+    response = client.get("/api/projects/overview")
+    assert response.status_code == 200
+    assert len(response.json()) == 1
+    summary = response.json()[0]
+    assert summary == {
+        "id": project_id,
+        "title": "Project library card",
+        "created_at": project["created_at"],
+        "updated_at": summary["updated_at"],
+        "asset_count": 2,
+        "photo_count": 1,
+        "video_count": 1,
+        "reference_count": 1,
+        "stored_bytes": len(b"photo-bytes") + len(b"video-bytes") + len(b"reference-bytes"),
+        "render_count": 1,
+        "latest_media_asset_id": video_id,
+    }
+    assert summary["latest_media_asset_id"] != photo_id
+    # The compact library response must not leak internal storage paths.
+    assert "storage_path" not in summary
