@@ -337,6 +337,13 @@ def test_project_library_overview_returns_compact_media_and_storage_metadata(tmp
     render_directory = project_directory(project_id) / "renders"
     (render_directory / "render-output.mp4").write_bytes(b"rendered-output")
 
+    # A concurrent duplicate operation stages its manifest before an atomic
+    # directory rename. Staging folders must never appear as real projects.
+    staging_directory = project_directory(project_id).parent / ".copy-in-progress"
+    staging_directory.mkdir()
+    staging_manifest = client.get(f"/api/projects/{project_id}").text
+    (staging_directory / "project.json").write_text(staging_manifest, encoding="utf-8")
+
     response = client.get("/api/projects/overview")
     assert response.status_code == 200
     assert len(response.json()) == 1
