@@ -392,3 +392,39 @@ body{background:var(--ink-950)!important;color:var(--paper)!important}
 @media(hover:none),(max-width:800px){
   .project-card-actions{opacity:1;transform:none}
 }
+
+
+/* Progressive disclosure: keep preparation and creation tools in distinct,
+   persistent workspace stages instead of exposing every panel at once. */
+.workspace-view-switch{
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;
+  margin:22px 0 18px;
+}
+.workspace-view-switch button{
+  display:grid;grid-template-columns:34px minmax(0,1fr);grid-template-rows:auto auto;
+  align-items:center;column-gap:10px;row-gap:3px;text-align:left;
+  min-height:66px;padding:12px 15px;border:1px solid #30252B;
+  background:linear-gradient(145deg,#111011,#0D0B0C);color:#C9C1C0;
+  transition:border-color .18s ease,background .18s ease,transform .18s ease;
+}
+.workspace-view-switch button>span{
+  grid-row:1 / span 2;display:grid;place-items:center;align-self:stretch;
+  border-right:1px solid #39232D;padding-right:10px;
+  color:#E66A91;font:10px var(--mono);
+}
+.workspace-view-switch button strong{font:600 13px var(--sans);color:#F3F1ED}
+.workspace-view-switch button small{font:10px var(--sans);color:#91898A}
+.workspace-view-switch button[aria-selected="true"]{
+  border-color:#8E2A50;
+  background:linear-gradient(112deg,rgba(111,23,56,.42),rgba(225,48,108,.11));
+  box-shadow:inset 3px 0 var(--brand-crimson),0 8px 22px rgba(0,0,0,.14);
+}
+.workspace-view-switch button[aria-selected="true"]>span{color:#FF8DAF;border-right-color:#743047}
+.workspace-view-switch button:hover:not([aria-selected="true"]){border-color:#64404E;transform:translateY(-1px)}
+.studio-grid[hidden],.agent-panel[hidden]{display:none!important}
+@media(max-width:520px){
+  .workspace-view-switch{gap:7px;margin:18px 0 14px}
+  .workspace-view-switch button{min-height:62px;padding:10px 9px;grid-template-columns:27px minmax(0,1fr);column-gap:8px}
+  .workspace-view-switch button small{font-size:9px}
+}
+@media(prefers-reduced-motion:reduce){.workspace-view-switch button{transition:none!important}}
