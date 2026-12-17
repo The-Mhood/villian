@@ -39,12 +39,14 @@ from app.projects import (
     LocalProject,
     ProjectCreate,
     ProjectDuplicate,
+    ProjectSummary,
     ProjectUpdate,
     create_project,
     delete_project,
     duplicate_project,
     get_project,
     list_projects,
+    list_project_summaries,
     project_directory,
     update_project,
 )
@@ -490,6 +492,11 @@ def projects_generate_image(project_id: str, payload: GenerateImageRequest) -> d
 @app.get("/api/projects", response_model=list[LocalProject])
 def projects_index() -> list[LocalProject]:
     return list_projects()
+
+
+@app.get("/api/projects/overview", response_model=list[ProjectSummary])
+def projects_overview() -> list[ProjectSummary]:
+    return list_project_summaries()
 
 
 @app.post("/api/projects", response_model=LocalProject, status_code=201)
